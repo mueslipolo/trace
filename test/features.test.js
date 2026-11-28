@@ -1137,14 +1137,10 @@ test('going down, unlinked members of a zone stand side by side, across the flow
   assert.ok(Math.max(...ys) - Math.min(...ys) < 2, `the managed services in one row (${ys.map(Math.round)})`);
 });
 
-test('automatic rows of zones: zones fed by one node stand side by side when that draws clearer; a written row or column stops the guess', async () => {
-  const k8s = await compileFile('examples/holdout/k8s-platform.trace');
-  assert.deepStrictEqual(k8s.rm.autoRows, [['web', 'api']], 'the web and api namespaces, both fed by the ingress, in one row');
-  const f = id => k8s.rm.frames.find(z => z.f.id === id);
-  assert.ok(Math.abs(f('web').y - f('api').y) < 1, 'side by side, sharing their top');
-  const src = fs.readFileSync(path.join(root, 'examples/holdout/k8s-platform.trace'), 'utf8');
-  const off = await compile(src, measure, ELK, { off: ['rows'] });
-  assert.ok(!off.rm.autoRows);
-  const written = await compile('direction down\nrow {\n  frame a "A" {\n    x: X\n  }\n}\nframe b "B" {\n  y: Y\n}\nframe c "C" {\n  z: Z\n}\ns: S\ns -> y\ns -> z\ns -> x', measure, ELK, {});
-  assert.ok(!written.rm.autoRows, 'a row of zones written by the author is placement written');
+
+test('a row or column of zones written by the author is placement written: the direction stays the author\'s', async () => {
+  const src = 'row {\n  frame a "A" {\n    x: X\n  }\n  frame b "B" {\n    y: Y\n  }\n}\ns: S\ns -> x\ns -> y';
+  const res = await compile(src, measure, ELK, {});
+  assert.deepStrictEqual(res.errors, []);
+  assert.ok(!res.rm.autoDirection);
 });

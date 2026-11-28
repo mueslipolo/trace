@@ -5609,47 +5609,6 @@ function placementHinted(model) {
   return false;
 }
 
-// Rows of zones the author did not write (part 2, rule 3): in each container, the sibling zones fed by one node
-// outside them are put in a row across the flow (a lane, as the parser makes it), in the order written. Returns
-// whether any was made; compile keeps the rows only when the drawing is clearer.
-function autoRows(model) {
-  const zoneOf = new Map();       // node id -> the zones it stands in, innermost last
-  for (const n of model.nodes.values()) { const zs = []; for (let p = n.parent; p; p = p.parent) if (p.type === 'frame') zs.unshift(p); zoneOf.set(n.id, zs); }
-  const inZone = (id, F) => model.frames.get(id) === F || (zoneOf.get(id) || []).includes(F);
-  const containers = [model.root, ...model.frames.values()];
-  let made = 0;
-  for (const C of containers) {
-    const zones = (C.items || []).filter(i => i.type === 'frame' && !i.side);
-    if (zones.length < 2) continue;
-    // what feeds each zone from outside (zones fed by one node stand side by side, even when linked to each other:
-    // two regions with replication between them)
-    const nb = new Map(zones.map(F => [F, new Set()]));
-    for (const e of model.edges) {
-      const za = zones.find(F => inZone(e.a, F)), zb = zones.find(F => inZone(e.b, F));
-      if (zb && !za) nb.get(zb).add(e.a);
-    }
-    // the node that feeds most zones: those zones make the row
-    const count = new Map();
-    for (const F of zones) for (const x of nb.get(F)) count.set(x, (count.get(x) || 0) + 1);
-    let best = null;
-    for (const [x, c] of [...count.entries()].sort((u, v) => v[1] - u[1])) {
-      if (c < 2) break;
-      const group = [];
-      for (const F of zones) if (nb.get(F).has(x)) group.push(F);
-      if (group.length >= 2 && (!best || group.length > best.length)) best = group;
-    }
-    if (!best) continue;
-    // (a row that holds zones is a lane, as the parser makes it)
-    const g = { type: 'lane', id: '_auto' + (++made), axis: model.direction === 'DOWN' ? 'h' : 'v', title: '', items: best, parent: C, line: 0, auto: true };
-    const at = C.items.indexOf(best[0]);
-    C.items = C.items.filter(i => !best.includes(i));
-    C.items.splice(Math.min(at, C.items.length), 0, g);
-    for (const F of best) F.parent = g;
-    (model.autoLanes = model.autoLanes || []).push(g);
-  }
-  return made > 0;
-}
-
 // a link's label box crossed by a link (its own too: a label lying on its own line cannot be read), over a box or
 // across a zone's border
 function labelBlocked(rm, r) {
@@ -5742,24 +5701,12 @@ async function compile(src, measure, ELK, opts) {
   // No direction and no placement written: the diagram is also drawn going down, and the clearer of the two is
   // kept (going right unless going down is clearly better). A direction line fixes it.
   const off = (opts && opts.off) || [];
-  const unhinted = !placementHinted(model);
-  if (!off.includes('direction') && unhinted) {
+  if (!off.includes('direction') && !placementHinted(model)) {
     const down = parse(src);
     down.direction = 'DOWN';
     await prepare(down);
     const rmDown = await layout(down, measure, ELK, opts);
     if (drawingCost(rmDown) < drawingCost(rm) - 3) { model = down; rm = rmDown; rm.autoDirection = 'down'; }
-  }
-  // Zones side by side: sibling zones with no link between them that serve the same thing go in a row across the
-  // flow, as an author would write it, when that draws clearer
-  if (!off.includes('rows') && unhinted && model.mode === 'flow') {
-    const cand = parse(src);
-    cand.direction = model.direction;
-    if (autoRows(cand)) {
-      await prepare(cand);
-      const rmRows = await layout(cand, measure, ELK, opts);
-      if (drawingCost(rmRows) < drawingCost(rm) - 3) { model = cand; const dir = rm.autoDirection; rm = rmRows; rm.autoDirection = dir; rm.autoRows = cand.autoLanes.map(g => g.items.map(f => f.id)); }
-    }
   }
   rm.head = measureHead(model, rm, measure);
   rm.annot = layoutNotes(model, rm, measure);
