@@ -13,9 +13,12 @@ What is left to do, by theme, the most wanted first. What is done is described i
 2. **From Mermaid** (the owner's picks). Done: link styles (`==>` or `[main]` thick, `-x` or `[refused]` a cross
    end) and text formatting (`**bold**`, `*italic*`, `` `code` ``). Left: a monospace font for code in the PNGs on
    systems without DejaVu Sans Mono, Menlo or Consolas (they fall back to Inter, a little narrower than measured).
-3. **Layout recommendations**: analyse a diagram and suggest the hint that would improve it (a row across the
-   flow, `align`, a side zone, `span`, `bridge`), from the rules in `docs/manual.md`; applied by the author,
-   or tried and compared with the engine's own cost. Not designed in detail.
+3. **A smarter automatic layout** (the owner, November 2026: rather than recommend hints, find them). Hints that
+   only place things are tried by the engine and kept when the drawing is clearer (`drawingCost`); hints that carry
+   meaning stay opt-in; what the author writes wins. Under way: the direction (a diagram with no direction and no
+   placement written is also drawn going down). Next: siblings in a row across the flow, `align` for linked pairs, a
+   watching zone to the side, `span`, a firewall bridging a border. Target: close the gap between each held-out
+   diagram and its `full/` version.
 
 ## Layout quality: open problems
 

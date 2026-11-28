@@ -117,7 +117,8 @@ function examples() {
 const holdout = () => fs.readdirSync(path.join(root, 'examples', 'holdout')).filter(f => f.endsWith('.trace')).sort()
   .map(f => ({ name: `holdout/${f}`, src: fs.readFileSync(path.join(root, 'examples', 'holdout', f), 'utf8') }));
 
-(async () => {
+module.exports = { measureOne, NAMES };
+if (require.main === module) (async () => {
   const args = process.argv.slice(2);
   const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
   const only = opt('--only', null), worst = opt('--worst', null);

@@ -10,9 +10,12 @@ layout) and add what makes the drawing look good. Two rules follow, and every ch
   well as Mermaid's. That is what the held-out set measures (`examples/holdout/`, `npm run metrics`), and no
   engine change may make it worse. A hint must never be needed for a drawing to be correct.
 - **Hints take it to the next level.** Every layout feature is optional and says something the engine cannot
-  guess (this belongs beside that, these links are one, this is a hierarchy). Nothing a hint does is turned on by
-  default when it changes what the reader sees (the owner turned the org-chart drawing into the `tree` line for
-  that reason). The `full/` versions of the held-out diagrams show what the hints add. The rendered cases in `examples/cases/` are the quality bar: when in doubt
+  guess (these links are one, this is a hierarchy, this is the main path). A hint that carries meaning is never
+  turned on by default (`tree`, `gather`, `[main]`, a reversed link; the owner turned the org-chart drawing into the
+  `tree` line for that reason). A hint that only places things (a direction, rows and columns, `align`, a side
+  zone, `span`, `bridge`) is what the engine should find by itself: it tries it, and keeps it when the drawing is
+  clearer by its own cost (`drawingCost`). What the author writes always wins over what the engine guesses
+  (decided by the owner, November 2026). The `full/` versions of the held-out diagrams show what the hints add. The rendered cases in `examples/cases/` are the quality bar: when in doubt
 about how something should look, follow the style rules below and look at those.
 
 The project started in a claude.ai conversation. Everything decided there is captured in this

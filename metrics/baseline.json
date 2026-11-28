@@ -6,14 +6,14 @@
         "crash": 0,
         "through": 0,
         "near": 0,
-        "overlap": 1,
-        "crossings": 42,
-        "bends": 692,
+        "overlap": 0,
+        "crossings": 38,
+        "bends": 672,
         "border": 1,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 1,
-        "wide": 10,
+        "wide": 9,
         "hug": 2
       }
     },
@@ -22,16 +22,16 @@
       "total": {
         "crash": 0,
         "through": 0,
-        "near": 1,
-        "overlap": 4,
-        "crossings": 152,
-        "bends": 596,
+        "near": 0,
+        "overlap": 1,
+        "crossings": 122,
+        "bends": 566,
         "border": 1,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 0,
-        "wide": 4,
-        "hug": 2
+        "wide": 3,
+        "hug": 0
       }
     }
   }

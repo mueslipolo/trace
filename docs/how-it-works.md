@@ -229,19 +229,7 @@ A side zone slides back beside the zones level with it, whatever sticks out else
 </tr>
 </table>
 
-<details><summary>In a real diagram</summary>
-
-<table>
-<tr><th>Before</th><th>After</th></tr>
-<tr>
-<td valign="top"><img src="images/algo/pullSides.before.png" alt="Side zones come close: before" width="100%"></td>
-<td valign="top"><img src="images/algo/pullSides.after.png" alt="Side zones come close: after" width="100%"></td>
-</tr>
-</table>
-
-<sub>From [Zero trust and security operations](#examples-holdout-security-operations-trace), the clearest case among the diagrams in `examples/`.</sub>
-
-</details>
+<sub>No diagram in `examples/` shows it visibly at the moment.</sub>
 
 <!-- step: clearFrames -->
 ### 6. Off the borders
@@ -509,7 +497,7 @@ Two links that cross twice swap their steps and cross no more.
 </tr>
 </table>
 
-<sub>From [File services and backup, 3-2-1](#examples-holdout-file-backup-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Head office network](#examples-holdout-office-network-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -590,7 +578,7 @@ A link crossing a sibling of its own node is routed again, kept only if it cross
 </tr>
 </table>
 
-<sub>From [Branch office LAN with dual ISPs](#examples-cases-simple-office-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Build graph of a monorepo](#examples-cases-simple-monorepo-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -686,7 +674,7 @@ Zones side by side put their titles on the same edge.
 </tr>
 </table>
 
-<sub>From [Home network: UniFi, four VLANs](#examples-holdout-unifi-home-vlans-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Head office network](#examples-holdout-office-network-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -793,56 +781,54 @@ airflow --> gold [muted]
 </details>
 <!-- /source -->
 
-<a id="examples-cases-simple-office-trace"></a>
-**Branch office LAN with dual ISPs** (`examples/cases/simple/office.trace`)
+<a id="examples-cases-simple-monorepo-trace"></a>
+**Build graph of a monorepo** (`examples/cases/simple/monorepo.trace`)
 
-<!-- source examples/cases/simple/office.trace -->
+<!-- source examples/cases/simple/monorepo.trace -->
 <details><summary>Trace source</summary>
 
 ```
-title "Branch office LAN with dual ISPs"
-direction down
+title "Build graph of a monorepo"
 
-pill isp1: ISP A | fiber 1 Gb
-pill isp2: ISP B | LTE backup
+app-web: app-web
+app-mobile: app-mobile
+app-admin: app-admin
+ui: ui-kit
+forms: forms
+charts: charts
+auth: auth-client
+api: api-client
+http: http
+logger: logger
+config: config
+types: types
+utils: utils
 
-frame edge "edge" [orange] {
-  r1: Edge router A
-  r2: Edge router B
-  fw: Firewall HA pair | active / passive
-}
-
-frame core "core" [blue] {
-  coresw: Core switch stack | L3, inter-VLAN routing
-}
-
-frame access "access layer" [green] {
-  staff: VLAN 10 | staff
-  voip: VLAN 20 | VoIP phones
-  iot: VLAN 40 | printers, cameras
-  guest [dashed]: VLAN 30 | guest, internet only
-}
-
-frame sec "security services" [purple] {
-  proxy: Web proxy | TLS inspection, category filter
-  nac: NAC | 802.1X, RADIUS
-}
-
-isp1 -> r1 : BGP 179/tcp, 1 Gb
-isp2 --> r2 : LTE, IPsec 4500/udp
-r1 -> fw : VLAN 100
-r2 --> fw : VLAN 101
-fw -> coresw : 802.1Q trunk
-coresw -> staff : VLAN 10
-coresw -> voip : VLAN 20, SIP 5060/udp
-coresw -> guest : VLAN 30
-coresw -> iot : VLAN 40
-staff -> proxy : 3128/tcp web traffic
-proxy -> fw : 443/tcp inspected egress
-guest -> fw [dashed] : 80/tcp, 443/tcp straight out, isolated
-nac -> staff [muted] : RADIUS 1812/udp, assigns VLAN
-
-key box [dashed] : isolated VLAN
+app-web -> ui
+app-web -> forms
+app-web -> charts
+app-web -> auth
+app-mobile -> ui
+app-mobile -> auth
+app-mobile -> api
+app-admin -> ui
+app-admin -> forms
+app-admin -> charts
+app-admin -> api
+ui -> utils
+ui -> types
+forms -> ui
+forms -> utils
+charts -> utils
+charts -> types
+auth -> api
+auth -> logger
+api -> http
+api -> types
+http -> logger
+http -> config
+logger -> config
+logger -> utils
 ```
 
 </details>
@@ -1096,61 +1082,94 @@ data -> bi
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-file-backup-trace"></a>
-**File services and backup, 3-2-1** (`examples/holdout/file-backup.trace`)
+<a id="examples-holdout-office-network-trace"></a>
+**Head office network** (`examples/holdout/office-network.trace`)
 
-<!-- source examples/holdout/file-backup.trace -->
+<!-- source examples/holdout/office-network.trace -->
 <details><summary>Trace source</summary>
 
 ```
-# Written for Trace, modelled on a common small-business file and backup setup (NAS shares, hypervisor cluster, backup server, immutable object storage, offsite copy over VPN, disaster-recovery site); frozen at its first draft
-title "File services and backup, 3-2-1"
+# Written for Trace, modelled on a typical head-office network (dual ISP, firewall pair, core and access switching, VLANs, server room with NAS and backup, DMZ); frozen at its first draft
+title "Head office network"
+direction down
 
-frame office "Main office" [blue] {
-  users [users]: Staff PCs
-  frame cluster "Hypervisor cluster" [grey] {
-    hv1 [server]: Host 1
-    hv2 [server]: Host 2
-    hv3 [server]: Host 3
-  }
-  store san [hard-drive]: Shared storage | iSCSI
-  store nas [hard-drive]: NAS | SMB shares, hourly snapshots
-  backup [archive]: Backup server | jobs, catalogue
-  store repo [hard-drive]: Backup repository | local disks, 14 days
-  router [router]: Office router | site-to-site VPN
+pill isp1 [globe]: ISP 1 | fibre 1 Gb/s
+pill isp2 [signal]: ISP 2 | 4G backup
+
+frame dmz "DMZ — VLAN 50, 10.50.0.0/24" [orange] {
+  web [server]: Public web server
+  mailrelay [mail]: Mail relay | SMTP
+  vpn [lock]: VPN gateway | remote staff
 }
 
-frame cloud "Cloud" [orange] {
-  store s3 [cloud]: Object storage | immutable, 90 days
-  sync [refresh-cw]: File sync service | M365
+fw [firewall]: Firewall pair | HA, active/passive
+
+frame core "Core" [grey] {
+  core1 [switch]: Core switch 1 | L3
+  core2 [switch]: Core switch 2 | L3
 }
 
-frame dr "DR site" [purple] {
-  router2 [router]: DR router
-  drhost [server]: Standby host
-  store drnas [hard-drive]: DR NAS | replica
+frame floor1 "Floor 1" [blue] {
+  acc1 [switch]: Access switch F1 | PoE
+}
+frame floor2 "Floor 2" [blue] {
+  acc2 [switch]: Access switch F2 | PoE
 }
 
-admin [user]: IT admin
-monitor [bell]: Monitoring | backup alerts
+frame vlans "User VLANs" [green] {
+  staff [laptop]: VLAN 10 staff | 10.10.0.0/22
+  voip [phone]: VLAN 20 VoIP | 10.20.0.0/24
+  printers [printer]: VLAN 30 printers | 10.30.0.0/24
+  guest [wifi]: VLAN 40 guest Wi-Fi | internet only
+  cams [cctv]: VLAN 60 cameras | 10.60.0.0/24
+}
 
-users -> nas : SMB
-users -> sync : OneDrive
-hv1 -> san : iSCSI
-hv2 -> san : iSCSI
-hv3 -> san : iSCSI
-backup -> hv1 : VM snapshots
-backup -> hv2 : VM snapshots
-backup -> hv3 : VM snapshots
-backup -> nas : file backup
-backup -> repo : copy 1
-backup -> s3 : copy 2, nightly
-nas -> drnas : replication, hourly
-router -- router2 : IPsec VPN
-drnas -> drhost : restore target
-admin -> backup : restore tests
-backup -> monitor [dashed] : job status
-sync -> s3 [dashed] : retention copy
+wlc [wifi]: Wi-Fi controller
+aps [radio-tower]: Access points | x 12
+
+frame servers "Server room — VLAN 100, 10.100.0.0/24" [purple] {
+  hv1 [server]: Hypervisor 1
+  hv2 [server]: Hypervisor 2
+  dc [users]: Domain controller | AD, DNS, DHCP
+  radius [key]: RADIUS / NAC | 802.1X
+  store nas [hard-drive]: NAS | file shares, 40 TB
+  backup [archive]: Backup server
+  nvr [cctv]: Video recorder
+}
+
+siem [monitor]: SIEM | cloud
+store offsite [cloud]: Offsite backup | object storage
+
+isp1 -> fw : WAN 1
+isp2 -> fw : WAN 2
+fw -> web : 443
+fw -> mailrelay : 25
+fw -> vpn : IPsec
+fw -> core1 : trunk
+fw -> core2 : trunk
+core1 -- core2 : stack
+core1 -> acc1 : 10 Gb/s
+core2 -> acc2 : 10 Gb/s
+acc1 -> staff
+acc1 -> voip
+acc2 -> printers
+acc2 -> cams
+acc1 -> aps : PoE
+aps -> guest
+wlc -> aps : CAPWAP
+core1 -> hv1
+core2 -> hv2
+hv1 -> dc
+hv2 -> radius
+staff -> nas : SMB
+backup -> nas : snapshots
+backup -> hv1 : VM backups
+backup -> hv2 : VM backups
+backup -> offsite : nightly copy
+cams -> nvr : RTSP
+acc1 -> radius [dashed] : 802.1X
+fw -> siem [dashed] : syslog
+dc -> siem [dashed] : events
 ```
 
 </details>
@@ -1247,79 +1266,6 @@ ap -> cam
 ap -> lamp
 pc -> nas [dashed] : backup
 laptop -> nas [dashed] : backup
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-unifi-home-vlans-trace"></a>
-**Home network: UniFi, four VLANs** (`examples/holdout/unifi-home-vlans.trace`)
-
-<!-- source examples/holdout/unifi-home-vlans.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Adapted from romvek/home-network-diagram, diagrams/network.mmd (MIT); converted with tools/mermaid-to-trace.js, original in unifi-home-vlans.mmd
-title "Home network: UniFi, four VLANs"
-direction down
-
-pill ISP [internet]: ISP Fiber Modem / ONT | WAN handoff
-UDM [router]: UniFi Dream Machine SE | Router · Firewall · IDS/IPS · Controller\nVLAN_TRUSTED · YOUR_TRUSTED_SUBNET
-frame CORE "Core switching" [blue] {
-  USW [switch]: USW-24-G2 | 24-port · PoE+ · VLAN trunk
-  FM1 [switch]: "Flex Mini #1" | 5-port cluster A
-  FM2 [switch]: "Flex Mini #2" | 5-port cluster B
-}
-frame WIFI "Wi-Fi — 2× U7 Pro (Wi-Fi 7 · 2.4 / 5 / 6 GHz)" [blue] {
-  SSID1 [wifi]: Trusted 2.4 GHz | VLAN_TRUSTED · YOUR_TRUSTED_SUBNET
-  SSID2 [wifi]: Trusted 5 GHz | VLAN_TRUSTED · YOUR_TRUSTED_SUBNET
-  SSID3 [wifi]: IoT SSID | VLAN_IOT · YOUR_IOT_SUBNET
-  SSID4 [wifi]: Kids SSID | VLAN_KIDS · YOUR_KIDS_SUBNET
-}
-frame VLAN1W "VLAN_TRUSTED — wireless" [purple] {
-  PH [smartphone]: Phones
-  LAP [laptop]: Laptops
-}
-frame VLAN65W "VLAN_IOT — IoT wireless" [orange] {
-  ECH [speaker]: Echo speakers
-  WLED [lightbulb]: WLED strips
-  CAM [camera]: IP cameras
-  PLUG [plug]: Smart plugs
-}
-frame VLAN64W "VLAN_KIDS — Kids" [orange] {
-  KIDS [tablet]: Kids devices
-}
-frame VLAN1W2 "VLAN_TRUSTED — wired" [purple] {
-  PC [monitor]: Desktop PC
-  ATV [tv]: Apple TV
-  CON [gamepad-2]: Gaming console
-  TV [tv]: Smart TV
-}
-frame VLAN62 "VLAN_SERVERS — Secure Server Net · YOUR_SERVER_SUBNET" [green] {
-  NAS [hard-drive]: NAS / home server
-}
-frame VLAN65W2 "VLAN_IOT — IoT wired" [orange] {
-  HUE [lightbulb]: Philips Hue bridge
-}
-
-ISP -> UDM : WAN
-USW -> FM1 : trunk
-USW -> FM2 : trunk
-UDM -> USW : trunk all VLANs
-UDM -> WIFI : VLAN-tagged SSIDs
-SSID1 -> PH
-SSID2 -> LAP
-SSID3 -> ECH
-SSID3 -> WLED
-SSID3 -> CAM
-SSID3 -> PLUG
-SSID4 -> KIDS
-FM1 -> PC
-FM1 -> NAS
-FM2 -> ATV
-FM2 -> CON
-FM2 -> TV
-USW -> HUE
 ```
 
 </details>
@@ -1669,87 +1615,6 @@ tech -> eng : yes
 tech -> done : no
 eng -> done
 kb -> done
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-security-operations-trace"></a>
-**Zero trust and security operations** (`examples/holdout/security-operations.trace`)
-
-<!-- source examples/holdout/security-operations.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Written for Trace, modelled on a common zero-trust and security-operations setup (MDM and EDR on devices, SSO with MFA, access proxy, log pipeline, SIEM, SOAR, privileged access); frozen at its first draft
-title "Zero trust and security operations"
-direction down
-
-frame endpoints "Endpoints" [blue] {
-  laptops [laptop]: Staff laptops | MDM enrolled
-  phones [smartphone]: Mobile phones
-  edr [shield]: EDR agent | on every device
-}
-
-frame identity "Identity" [purple] {
-  idp [key]: SSO / IdP | SAML, OIDC
-  mfa [fingerprint]: MFA | push, FIDO2
-  mdm [tablet-smartphone]: MDM | device posture
-}
-
-ztna [lock]: Zero-trust access proxy
-waf [shield]: WAF | public apps
-
-frame apps "Applications" [green] {
-  hr [users]: HR system
-  crm [contact]: CRM
-  git [git-branch]: Git hosting
-  wiki [book-open]: Wiki
-}
-
-frame admin "Privileged access" [orange] {
-  pam [vault]: PAM vault | session recording
-  bastion [terminal]: Jump host
-  prod [server]: Production servers
-}
-
-frame soc "Security operations" [grey] {
-  collector [funnel]: Log collector
-  siem [monitor]: SIEM | correlation, detections
-  soar [workflow]: SOAR | playbooks
-  ti [radar]: Threat intelligence feed
-  vuln [scan]: Vulnerability scanner
-  tickets [ticket]: Ticketing
-}
-
-analysts [user]: SOC analysts
-
-laptops -> ztna : every request
-phones -> ztna : every request
-ztna -> idp : who is it?
-idp -> mfa : second factor
-ztna -> mdm : device healthy?
-ztna -> hr
-ztna -> crm
-ztna -> git
-ztna -> wiki
-waf -> crm
-pam -> bastion : brokered session
-bastion -> prod : SSH
-idp -> pam : SSO
-edr -> collector [dashed] : telemetry
-idp -> collector [dashed] : sign-in logs
-ztna -> collector [dashed] : access logs
-waf -> collector [dashed] : WAF logs
-pam -> collector [dashed] : session logs
-collector -> siem
-ti -> siem : indicators
-vuln -> prod : weekly scan
-vuln -> siem : findings
-siem -> soar : alerts
-soar -> tickets : cases
-soar -> edr : isolate device
-analysts -> tickets : triage
 ```
 
 </details>

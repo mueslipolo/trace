@@ -13,7 +13,7 @@ One statement per line. `#` starts a comment (outside quotes, at line start or a
 ### Whole-diagram settings
 
 ```
-direction down        # right (default, also lr) or down (also td, tb)
+direction down        # right (also lr) or down (also td, tb); without it Trace chooses
 spacing 1.3           # multiplies layout spacing, 0.5 to 3
 gather 4              # alike links into one node drawn as one bus: 5 by default, 2 up, or off
 title "Job states"    # drawn above the diagram; also the SVG's aria-label and the download file name
@@ -37,7 +37,9 @@ you like, in the order you write them.
 ### Layout is automatic
 
 Write nodes and links and nothing else: the engine places everything, folds a long chain into rows, and draws
-zones around their members. When a drawing does not look right, [part 2](#part-2-making-a-diagram-look-right) says
+zones around their members. With no `direction` line and no placement written (rows, columns, `align`, a side zone,
+`span`, `bridge`, a reversed link), it draws the diagram both ways and keeps the clearer one: fewer crossings and
+bends, and a shape that fits a page. It goes right unless going down is clearly better. What you write always wins. When a drawing does not look right, [part 2](#part-2-making-a-diagram-look-right) says
 what to add.
 
 #### Hierarchies: `tree`
@@ -437,11 +439,11 @@ with the hint; the source shown is the one with it.
 
 ### 1. Choose the direction from the shape of the story
 
-Layers that something crosses in order go **down**; a sequence of steps goes **right** (the default). Write
-`direction down`.
+Layers that something crosses in order go **down**; a sequence of steps goes **right**. Write `direction down` or
+`direction right`: without either, the engine picks the clearer drawing, but you know the story.
 
 <table>
-<tr><th align="left">To the right (default)</th><th align="left"><code>direction down</code></th></tr>
+<tr><th align="left"><code>direction right</code></th><th align="left"><code>direction down</code></th></tr>
 <tr><td valign="top"><img src="images/direction.before.png" alt="A request path as one long strip" width="100%"></td>
 <td valign="top"><img src="images/direction.after.png" alt="The same request path top to bottom" width="120"></td></tr>
 </table>

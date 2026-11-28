@@ -508,7 +508,8 @@ test('arrowheads on one side of a node are not crowded by the next link (office 
 
 test('hub: links between one node and five or more members of a zone it is not in meet at a bar inside the zone; one link crosses its edge', async () => {
   for (const f of ['examples/cases/hub.trace', 'examples/cases/simple/hub.trace']) {
-    const res = await compile(fs.readFileSync(path.join(root, f), 'utf8'), measure, ELK, {});
+    // (going right: the bars are upright)
+    const res = await compile(fs.readFileSync(path.join(root, f), 'utf8'), measure, ELK, { off: ['direction'] });
     assert.deepStrictEqual(res.errors, []);
     const zone = res.rm.frames.find(z => z.f.id === 'services');
     const bars = res.rm.nodes.filter(n => n.kind === 'junction');
@@ -544,13 +545,14 @@ test('links leaving one short side of a node share the room out; stretches of di
 
 test('a chain much wider than tall folds into rows; a zoned strip is only folded when the return link is short', async () => {
   const src = fs.readFileSync(path.join(root, 'examples/features/fold.after.trace'), 'utf8');
-  const res = await compile(src, measure, ELK, {});
+  // (a chain that flows right: drawn down it would not be a strip at all)
+  const res = await compile(src, measure, ELK, { off: ['direction'] });
   assert.deepStrictEqual(res.errors, []);
   assert.ok(res.rm.width / res.rm.height < 2.5, `page-shaped (${Math.round(res.rm.width)}x${Math.round(res.rm.height)})`);
-  const strip0 = await compile(src, measure, ELK, { off: ['wrap', 'fold'] });
+  const strip0 = await compile(src, measure, ELK, { off: ['wrap', 'fold', 'direction'] });
   assert.ok(strip0.rm.width / strip0.rm.height > 4, 'a strip without the fold');
   process.env.TRACE_NOFOLD = '1';
-  try { const strip = await compile(src, measure, ELK, { off: ['wrap'] }); assert.ok(strip.rm.width / strip.rm.height > 4, 'a strip without the fold');
+  try { const strip = await compile(src, measure, ELK, { off: ['wrap', 'direction'] }); assert.ok(strip.rm.width / strip.rm.height > 4, 'a strip without the fold');
   } finally { delete process.env.TRACE_NOFOLD; }
   // k8s would fold into a page shape, but with a return link of 900px: the strip is kept
   const k8s = await compileFile('examples/cases/k8s.trace');
@@ -1103,4 +1105,24 @@ test('text formatting: **bold**, *italic* and `code` become tspans, measured wit
   const long = await compile('a: A | *one two three four five six seven eight nine ten eleven twelve thirteen*', measure, ELK, {});
   const lines = long.svg.match(/<text class="note[^>]*>.*?<\/text>/g);
   assert.ok(lines.length > 1 && lines.every(l => /^<text[^>]*><tspan font-style="italic">[^<]*<\/tspan><\/text>$/.test(l)), lines.join('\n'));
+});
+
+test('automatic direction: no direction and no placement written, the clearer of right and down is kept; what the author writes wins', async () => {
+  const k8s = await compileFile('examples/holdout/k8s-platform.trace');
+  assert.strictEqual(k8s.rm.autoDirection, 'down', 'the held-out platform diagram reads better going down, as its author drew it in full/');
+  assert.strictEqual(k8s.model.direction, 'DOWN');
+  const src = fs.readFileSync(path.join(root, 'examples/holdout/k8s-platform.trace'), 'utf8');
+  const pinned = await compile('direction right\n' + src, measure, ELK, {});
+  assert.strictEqual(pinned.model.direction, 'RIGHT');
+  assert.ok(!pinned.rm.autoDirection, 'a direction line is kept');
+  const hinted = await compile('row {\n  a: A\n  b: B\n}\nc: C\na -> c\nb -> c', measure, ELK, {});
+  assert.ok(!hinted.rm.autoDirection, 'a row is placement written: the direction stays the author\'s');
+  const off = await compile(src, measure, ELK, { off: ['direction'] });
+  assert.strictEqual(off.model.direction, 'RIGHT');
+});
+
+test('going down, unlinked members of a zone stand side by side, across the flow (ELK packs them one under the other)', async () => {
+  const res = await compileFile('examples/holdout/k8s-platform.trace');
+  const ys = ['pg', 'redis', 'queue', 'blob'].map(id => res.rm.nodes.find(n => n.id === id)).map(n => n.y + n.h / 2);
+  assert.ok(Math.max(...ys) - Math.min(...ys) < 2, `the managed services in one row (${ys.map(Math.round)})`);
 });
