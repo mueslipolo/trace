@@ -240,6 +240,37 @@ function richSVG(svg) {
     .replace(/\uE004/g, `<tspan font-family="${MONO.replace(/"/g, "'")}">`).replace(/[\uE001\uE003\uE005]/g, '</tspan>');
 }
 
+// The tuned line, written by npm run tune: the layout parameters the genetic search found clearest for this diagram,
+// so it is drawn the same way every time without searching again. Keys, each once, comma separated:
+//   direction right|down   across on|off   seed N   place simplex|brandes|linear   order nodes|edges|none
+//   cycles greedy|order    layout zones|flat|compound    spacing 0.5..3
+const TUNED = {
+  direction: v => ['right', 'down'].includes(v) ? v : null,
+  across: v => ['on', 'off'].includes(v) ? v : null,
+  seed: v => /^\d{1,9}$/.test(v) ? +v : null,
+  place: v => ({ simplex: 'NETWORK_SIMPLEX', brandes: 'BRANDES_KOEPF', linear: 'LINEAR_SEGMENTS' })[v] || null,
+  order: v => ({ nodes: 'NODES_AND_EDGES', edges: 'PREFER_EDGES', none: 'NONE' })[v] || null,
+  cycles: v => ({ greedy: 'GREEDY', order: 'MODEL_ORDER' })[v] || null,
+  layout: v => ({ zones: 'hier', flat: 'flat', compound: 'compound' })[v] || null,
+  spacing: v => /^[\d.]+$/.test(v) && +v >= 0.5 && +v <= 3 ? +v : null,
+};
+function parseTuned(text, ln) {
+  const t = { line: ln, raw: {} };
+  for (const part of text.split(',').map(x => x.trim()).filter(Boolean)) {
+    const [k, v, extra] = part.split(/\s+/);
+    if (!TUNED[k] || v === undefined || extra !== undefined) throw new TraceError(`The tuned line holds key value pairs, comma separated (${Object.keys(TUNED).join(', ')}): "${part}" is not one. It is written by npm run tune: delete the line and tune again`);
+    const val = TUNED[k](v.toLowerCase());
+    if (val === null) throw new TraceError(`tuned: "${v}" is not a value for ${k}. Delete the line and run npm run tune again`);
+    t[k] = val; t.raw[k] = v.toLowerCase();
+  }
+  return t;
+}
+// the ELK options a tuned line sets (seed, node placement, model order)
+const tunedOpts = model => {
+  const t = model.tuned || {};
+  return { ...(t.seed !== undefined ? { 'elk.randomSeed': String(t.seed) } : {}), ...(t.place ? { 'elk.layered.nodePlacement.strategy': t.place } : {}), ...(t.order ? { 'elk.layered.considerModelOrder.strategy': t.order } : {}) };
+};
+
 function unquote(s) {
   s = s.trim();
   if (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') return s.slice(1, -1);
@@ -394,6 +425,11 @@ function parse(src) {
     }
     if ((m = line.match(/^spacing\s+([\d.]+)$/i))) {
       model.spacing = Math.min(3, Math.max(0.5, parseFloat(m[1]) || 1));
+      model.spacingSet = ln;
+      return;
+    }
+    if ((m = line.match(/^tuned\b\s*(.*)$/i))) {
+      model.tuned = parseTuned(m[1], ln);
       return;
     }
     if ((m = line.match(/^title\s+(.+)$/i))) { model.title = unquote(m[1]); return; }
@@ -632,6 +668,12 @@ function parse(src) {
       else throw e;
     }
   });
+  // the layout the tuner chose (npm run tune), for what the author has not written: a direction or spacing written
+  // by the author wins
+  if (model.tuned) {
+    if (model.tuned.direction && !model.directionSet) { model.direction = model.tuned.direction === 'down' ? 'DOWN' : 'RIGHT'; model.directionSet = model.tuned.line; }
+    if (model.tuned.spacing && !model.spacingSet) model.spacing = model.tuned.spacing;
+  }
   if (inTitleBlock) model.errors.push({ line: src.split('\n').findIndex(l => /^\s*title-block\s*\{\s*$/i.test(l)) + 1, msg: 'The title-block is never closed with }' });
   if (stack.length > 1) {
     const open = stack[stack.length - 1];
@@ -2564,7 +2606,10 @@ async function layout(model, measure, ELK, opts) {
 
   // going down, unlinked parts of a zone side by side (across the flow) rather than one under the other, when
   // that draws clearer (the model holds the last try: draw again when the first one wins)
-  if (!flowH && !off.has('across')) {
+  if (!flowH && model.tuned && model.tuned.across) {
+    const want = model.tuned.across === 'on';
+    if (want) { model.partsAcross = true; rm = await run(); }
+  } else if (!flowH && !off.has('across')) {
     model.partsAcross = true;
     const across = await run();
     if (drawingCost(across) < drawingCost(rm)) rm = across;
@@ -2916,8 +2961,9 @@ async function chooseLayout(model, measure, ELK) {
     rm.notes = ['This diagram could not be placed in the rows and columns you wrote, so they were ignored.'];
     return rm;
   }
-  const forced = modes[env.TRACE_LAYOUT];
-  if (forced) return (await layoutOnce(model, measure, ELK, forced[0], forced[1])) || layoutOnce(model, measure, ELK, false, false);
+  const forced = modes[env.TRACE_LAYOUT || (model.tuned && model.tuned.layout)];
+  const tunedCyc = model.tuned && model.tuned.cycles === 'MODEL_ORDER' ? 'MODEL_ORDER' : undefined;
+  if (forced) return (await layoutOnce(model, measure, ELK, forced[0], forced[1], forced[2], tunedCyc)) || layoutOnce(model, measure, ELK, false, false, false, tunedCyc);
   const tried = [];
   let last = null;
   // A link written against the order of the nodes (a -> b, with b above a) makes a cycle. ELK can break
@@ -2925,7 +2971,7 @@ async function chooseLayout(model, measure, ELK) {
   // layout is also tried that way (it has to win by a margin, so a fine diagram keeps its layout).
   const order = [...model.nodes.keys()];
   const hasBack = model.edges.some(e => e.a !== e.b && order.indexOf(e.a) > order.indexOf(e.b));
-  const cycles = hasBack && !env.TRACE_NOCYCLE ? [undefined, 'MODEL_ORDER'] : [undefined];
+  const cycles = model.tuned && model.tuned.cycles ? [model.tuned.cycles === 'GREEDY' ? undefined : model.tuned.cycles] : hasBack && !env.TRACE_NOCYCLE ? [undefined, 'MODEL_ORDER'] : [undefined];
   // without frames the three ways are the same layout, so only the plain one is tried
   for (const m of model.frames.size ? ['hier', 'hierwrap', 'flat', 'compound'] : ['compound', 'hierwrap']) {
     // folding into rows is only tried for a strip much wider than it is tall
@@ -3446,6 +3492,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
       ...(CYC ? { 'elk.layered.cycleBreaking.strategy': CYC } : {}),
       'elk.layered.thoroughness': '30',
       'elk.layered.unnecessaryBendpoints': 'true',
+      ...(isTree(model) ? {} : tunedOpts(model)),
     },
     children: build(model.root),
     edges: elkEdges,
@@ -3601,6 +3648,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       ...(CYC ? { 'elk.layered.cycleBreaking.strategy': CYC } : {}),
       'elk.layered.thoroughness': '30', 'elk.layered.unnecessaryBendpoints': 'true',
+      ...tunedOpts(model),
     });
     // a port on frame T where link e reaches member m: a straight, unobstructed line to m
     function portFor(T, e, end, m, reqs, dirH) {

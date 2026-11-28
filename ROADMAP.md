@@ -19,7 +19,10 @@ What is left to do, by theme, the most wanted first. What is done is described i
    written is also drawn going down), unlinked members of a zone side by side going down, link labels beside their
    link going down (a row only when there is no room). Tried and dropped: zones fed by one node side by side
    (rows alone, without span and bridge, help as often as they hurt; kept only when clearer, only one diagram
-   changed). Next: a firewall bridging a border, `span`, `align` for linked pairs, a watching zone to the side.
+   changed). The score sees order (boxes on few edge lines, evenly spread: what the full versions win). Tuning:
+   `npm run tune` runs a genetic search over the layout parameters and saves the winner as a `tuned` line (k8s-platform:
+   cost 229 to 175). Next: tuning in the playground (a button, searching in the background), more genes (candidate
+   rows, span, bridge, the order of siblings), then a firewall bridging a border, `align` for linked pairs.
    Target: close the gap between each held-out diagram and its `full/` version.
 
 ## Layout quality: open problems

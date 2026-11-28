@@ -74,7 +74,8 @@ the code they concern ("ELK lesson").
   (`tools/doc-sources.js`) writes the file between them; a test fails when a block is out of date.
 - `tools/`: `build-playground.js`, `build-showcase.js`, `build-features.js`, `build-compare.js` (the pages, to `dist/`),
   `build-icons.js` (icon and logo data), `render.js` (one file to SVG or PNG), `snapshots.js` (all examples to `out/`),
-  `simplify.js` (the simple forms), `metrics.js` (layout quality), `mermaid-to-trace.js` (Mermaid to Trace, plainly),
+  `simplify.js` (the simple forms), `metrics.js` (layout quality), `tune.js` (`npm run tune`: a genetic search over the
+  layout parameters, written into the diagram as a `tuned` line), `mermaid-to-trace.js` (Mermaid to Trace, plainly),
   `measure.js` and `png.js` (text widths and PNGs in Node).
 - `test/`: `layout.test.js` (every example lays out with no errors, no overlapping nodes, no frame covering a node
   that isn't its own, no link through a node, no two links on top of each other, no slanted link), `features.test.js`

@@ -1146,3 +1146,29 @@ test('a row or column of zones written by the author is placement written: the d
   assert.deepStrictEqual(res.errors, []);
   assert.ok(!res.rm.autoDirection);
 });
+
+test('tuned: the line npm run tune writes sets the layout; what the author wrote wins; a bad line says what to do', async () => {
+  const m = parse('tuned direction down, across on, seed 7, place brandes, order none, cycles order, layout flat, spacing 1.2\na: A\nb: B\na -> b');
+  assert.deepStrictEqual(m.errors, []);
+  assert.strictEqual(m.direction, 'DOWN');
+  assert.strictEqual(m.spacing, 1.2);
+  const res = await compile('tuned direction down, seed 3\na: A\nb: B\na -> b', measure, ELK, {});
+  assert.ok(!res.rm.autoDirection, 'a tuned direction is not guessed again');
+  const author = parse('direction right\nspacing 1.5\ntuned direction down, spacing 0.8\na: A');
+  assert.strictEqual(author.direction, 'RIGHT', 'a written direction wins');
+  assert.strictEqual(author.spacing, 1.5, 'a written spacing wins');
+  assert.match(parse('tuned direction sideways\na: A').errors[0].msg, /not a value for direction.*npm run tune/);
+  assert.match(parse('tuned colour blue\na: A').errors[0].msg, /key value pairs/);
+});
+
+test('tune: the genetic search finds a tuned line no worse than the engine on its own, and writes it', async () => {
+  const { tune } = require('../tools/tune.js');
+  const tmp = path.join(require('os').tmpdir(), `tune-${process.pid}.trace`);
+  fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'examples/holdout/message-bus.trace'), 'utf8'));
+  try {
+    const r = await tune(tmp, { time: 2, pop: 6, log: () => {} });
+    const text = fs.readFileSync(tmp, 'utf8');
+    if (r) { assert.ok(r.after <= r.before); assert.match(text, /\ntuned (across|seed) /, "written; no direction, since the diagram has one"); }
+    else assert.doesNotMatch(text, /\ntuned /, 'nothing written when nothing better was found');
+  } finally { fs.unlinkSync(tmp); }
+});
