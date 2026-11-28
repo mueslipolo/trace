@@ -1174,3 +1174,19 @@ test('tune: the genetic search finds a tuned line no worse than the engine on it
     else assert.doesNotMatch(text, /\ntuned /, 'nothing written when nothing better was found');
   } finally { fs.unlinkSync(tmp); }
 });
+
+test('tuned structure: rows of boxes or zones, span and bridge are applied as if written; ids that are gone are skipped', async () => {
+  const src = 'direction down\nframe c "cluster" {\n  svc: Service\n  p1: Pod\n  p2: Pod\n}\nlb: LB\nlb -> svc\nsvc -> p1\nsvc -> p2';
+  const m = parse(src + '\ntuned rows p1+p2, span svc');
+  assert.deepStrictEqual(m.errors, []);
+  assert.strictEqual(m.groups.length, 1, 'the two pods in a row');
+  assert.deepStrictEqual(m.groups[0].items.map(i => i.id), ['p1', 'p2']);
+  assert.ok(m.nodes.get('svc').tags.includes('span'));
+  const res = await compile(src + '\ntuned rows p1+p2, span svc', measure, ELK, {});
+  const P1 = res.rm.nodes.find(n => n.id === 'p1'), P2 = res.rm.nodes.find(n => n.id === 'p2');
+  assert.ok(Math.abs(P1.y - P2.y) < 1, 'side by side');
+  const gone = parse(src + '\ntuned rows p1+nope, span ghost');
+  assert.deepStrictEqual(gone.errors, []);
+  assert.strictEqual(gone.groups.length, 0, 'a row with a missing id is skipped');
+  assert.match(parse(src + '\ntuned rows p1').errors[0].msg, /not a value for rows/);
+});

@@ -45,12 +45,14 @@ bends, and a shape that fits a page. It goes right unless going down is clearly 
 
 When the automatic drawing is close but not quite right, let the engine search: `npm run tune -- diagram.trace`
 tries hundreds of layouts (a genetic search over the direction, ELK's seed and placement, how loops are broken,
-spacing and more) for about a minute (`--time 300` for longer, `--dry` to only report) and keeps the clearest by its
+spacing, and structure: rows of boxes or zones fed by one node, `span` for the node that feeds such a row, `bridge`
+for a box standing between two zones) for about a minute (`--time 300` for longer, `--dry` to only report) and keeps the clearest by its
 own measure: few crossings and bends, boxes lined up and evenly spread. It writes the result as one line at the end
 of the file, so the diagram is drawn the same way every time, at once:
 
 ```
 tuned direction down, across off, seed 5834, place simplex, order edges, cycles greedy, layout compound, spacing 0.8
+tuned direction down, rows eu+us/eudb+eucache+euq, span euapp      # structure: rows (+ between members, / between rows)
 ```
 
 In the playground, the **Tune** button does the same for about 30 seconds (Stop keeps the best found so far) and

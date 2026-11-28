@@ -22,8 +22,10 @@ What is left to do, by theme, the most wanted first. What is done is described i
    changed). The score sees order (boxes on few edge lines, evenly spread: what the full versions win). Tuning:
    `npm run tune` runs a genetic search over the layout parameters and saves the winner as a `tuned` line (k8s-platform:
    cost 229 to 175). The playground has a Tune button (30 seconds,
-   Stop keeps the best so far, the line goes into the source). Next: more genes (candidate
-   rows, span, bridge, the order of siblings), then a firewall bridging a border, `align` for linked pairs.
+   Stop keeps the best so far, the line goes into the source). The tuner also tries structure
+   (rows of boxes or zones fed by one node, span for the node that feeds a chosen row, bridge for a box between two
+   zones): online-boutique 26%, multi-region-saas 19%, office-network 17% clearer. Next: the order of siblings as a
+   gene, `align` for linked pairs; a placement solver (an exact model of positions, given ELK's order) is an option.
    Target: close the gap between each held-out diagram and its `full/` version.
 
 ## Layout quality: open problems
