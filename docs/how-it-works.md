@@ -254,7 +254,7 @@ A link running along a zone border moves off it.
 </tr>
 </table>
 
-<sub>From [CI/CD with canary releases](#examples-cases-simple-cicd-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [eShopOnContainers reference application](#examples-holdout-eshop-containers-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -585,8 +585,35 @@ Every stretch is made exactly horizontal or vertical.
 
 <sub>No diagram in `examples/` shows it visibly at the moment.</sub>
 
+<!-- step: sameSizeLines -->
+### 20. Lined-up boxes the same size
+
+Boxes side by side take the height of the tallest, boxes one above the other the width of the widest.
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td valign="top"><img src="images/algo/sameSizeLines.sketch-before.png" alt="Lined-up boxes the same size, sketched: before" width="100%"></td>
+<td valign="top"><img src="images/algo/sameSizeLines.sketch-after.png" alt="Lined-up boxes the same size, sketched: after" width="100%"></td>
+</tr>
+</table>
+
+<details><summary>In a real diagram</summary>
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td valign="top"><img src="images/algo/sameSizeLines.before.png" alt="Lined-up boxes the same size: before" width="100%"></td>
+<td valign="top"><img src="images/algo/sameSizeLines.after.png" alt="Lined-up boxes the same size: after" width="100%"></td>
+</tr>
+</table>
+
+<sub>From [Hybrid cloud: datacenter to AWS](#examples-cases-hybrid-trace), the clearest case among the diagrams in `examples/`.</sub>
+
+</details>
+
 <!-- step: placeLabels -->
-### 20. Labels placed
+### 21. Labels placed
 
 Each label goes beside its link where it covers nothing.
 
@@ -608,12 +635,12 @@ Each label goes beside its link where it covers nothing.
 </tr>
 </table>
 
-<sub>From [CQRS with event sourcing](#examples-cases-cqrs-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Who may delete audit rows](#examples-playground-who-may-delete-audit-rows-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
 <!-- step: roomForTitles -->
-### 21. Room for titles
+### 22. Room for titles
 
 A link through the title corner slides along its box; failing that, the zone grows a band for its title.
 
@@ -640,7 +667,7 @@ A link through the title corner slides along its box; failing that, the zone gro
 </details>
 
 <!-- step: alignTitleEdges -->
-### 22. Titles in line
+### 23. Titles in line
 
 Zones side by side put their titles on the same edge.
 
@@ -667,7 +694,7 @@ Zones side by side put their titles on the same edge.
 </details>
 
 <!-- step: sameSizeFrames -->
-### 23. Same size
+### 24. Same size
 
 Zones written `same-width` or `same-height` grow to one size.
 
@@ -682,7 +709,7 @@ Zones written `same-width` or `same-height` grow to one size.
 <sub>No diagram in `examples/` shows it visibly at the moment.</sub>
 
 <!-- step: fitCanvas -->
-### 24. Cut to size
+### 25. Cut to size
 
 The drawing is cut to what it holds, with a margin.
 
@@ -980,50 +1007,6 @@ events -> agg [dashed] : rebuild state
 </details>
 <!-- /source -->
 
-<a id="examples-cases-cqrs-trace"></a>
-**CQRS with event sourcing** (`examples/cases/cqrs.trace`)
-
-<!-- source examples/cases/cqrs.trace -->
-<details><summary>Trace source</summary>
-
-```
-title "CQRS with event sourcing"
-
-client [user]: Client
-frame write "write side" [blue] {
-  cmd [terminal]: Command API
-  agg [box]: Order aggregate | validates rules
-  store events [database]: Event store | append only
-}
-bus [arrow-right-left]: Event bus
-frame read "read side" [green] {
-  proj [wand-sparkles]: Projector
-  store view [database]: Read model | denormalised
-  query [search]: Query API
-}
-frame side "side effects" [purple] {
-  mail [mail]: Email sender
-  search [search]: Search indexer
-  bill [credit-card]: Invoicing
-}
-
-client -> cmd : place order
-cmd -> agg
-agg -> events : append OrderPlaced
-events -> bus : publish
-bus -> proj
-proj -> view : update
-client <- query : orders
-query -> view : read
-bus -> mail
-bus -> search
-bus -> bill
-agg <- events [dashed] : rebuild state
-```
-
-</details>
-<!-- /source -->
-
 <a id="examples-holdout-bigbank-deployment-trace"></a>
 **Deployment: Internet Banking System, live** (`examples/holdout/bigbank-deployment.trace`)
 
@@ -1206,6 +1189,82 @@ webhooksapi -> webhooksdb
 </details>
 <!-- /source -->
 
+<a id="examples-holdout-eshop-containers-trace"></a>
+**eShopOnContainers reference application** (`examples/holdout/eshop-containers.trace`)
+
+<!-- source examples/holdout/eshop-containers.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Adapted from the architecture diagram of dotnet-architecture/eShopOnContainers, README, img/eShopOnContainers-architecture.png (MIT)
+title "eShopOnContainers reference application"
+
+frame clients "Client apps" [blue dashed] {
+  mobile [mobile]: eShop mobile app | Xamarin.Forms, C#
+  mvcweb [browser]: eShop traditional Web app | HTML
+  spa [browser]: eShop SPA Web app | TypeScript/Angular 2
+}
+
+frame host "Docker Host" [blue dashed] {
+  frame mvcframe "eShop WebApp MVC" [grey dashed] {
+    mvc: WebApp MVC | ASP.NET Core MVC
+  }
+  frame gateways "API Gateways/BFF" [grey dashed] {
+    mobileshopping [api]: Mobile-Shopping
+    webshopping [api]: Web-Shopping
+  }
+  frame identity "Identity microservice (STS+users)" [dashed] {
+    identityapi: Identity.API
+    store identitydb [database]: SQL Server database
+  }
+  frame catalog "Catalog microservice" [dashed] {
+    catalogapi: Catalog.API
+    store catalogdb [database]: SQL Server database
+  }
+  frame ordering "Ordering microservice" [dashed] {
+    orderingapi: Ordering.API
+    orderingtasks: Ordering.BackgroundTasks
+    store orderingdb [database]: SQL Server database
+  }
+  frame basket "Basket microservice" [dashed] {
+    basketapi: Basket.API
+    store redis [cache]: Redis cache
+  }
+  store eventbus [queue]: Event Bus | Publish/Subscribe Channel, RabbitMQ or Azure Service Bus
+  frame admin "Admin Services" [grey dashed] {
+    webstatus [monitor]: Web Status
+    seq [document]: Seq Logging
+    webhooks [api]: Webhooks API
+  }
+}
+
+mobile -> mobileshopping
+spa -> webshopping
+mvc -> webshopping
+mvc -> mvcweb
+mobileshopping -> catalogapi
+mobileshopping -> orderingapi
+mobileshopping -> basketapi
+webshopping -> catalogapi
+webshopping -> orderingapi
+webshopping -> basketapi
+webstatus -> catalogapi
+webstatus -> orderingapi
+webstatus -> basketapi
+identityapi -> identitydb
+catalogapi -> catalogdb
+orderingapi -> orderingdb
+orderingtasks -> orderingdb
+basketapi -> redis
+identityapi <-> eventbus
+catalogapi <-> eventbus
+orderingapi <-> eventbus
+basketapi <-> eventbus
+```
+
+</details>
+<!-- /source -->
+
 <a id="examples-cases-simple-home-trace"></a>
 **Home network** (`examples/cases/simple/home.trace`)
 
@@ -1321,6 +1380,79 @@ FM2 -> ATV
 FM2 -> CON
 FM2 -> TV
 USW -> HUE
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-hybrid-trace"></a>
+**Hybrid cloud: datacenter to AWS** (`examples/cases/hybrid.trace`)
+
+<!-- source examples/cases/hybrid.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Hybrid cloud: datacenter to AWS"
+
+frame dc "on-prem datacenter" [grey] {
+  column {
+    row {
+      ad [users]: Active Directory
+      erp [database]: ERP | Oracle
+    }
+    core [switch]: Core switch
+    dcfw [firewall]: Datacenter firewall | IPsec peer
+  }
+}
+
+column {
+  pill users [user]: Internet users
+  frame aws "AWS eu-west-1" [orange] {
+    tgw [bridge router]: Transit gateway
+    frame vpc "VPC 10.20.0.0/16" [blue] {
+     column {
+      frame pub "public subnets" [green] {
+        igw [internet]: Internet gateway
+        alb [loadbalancer]: Application load balancer
+      }
+      frame priv "private subnets" [green] {
+        row {
+          app1 [server]: app ASG | az-a
+          app2 [server]: app ASG | az-b
+        }
+        nat [arrow-right-left]: NAT gateway
+      }
+      frame dbs "database subnets" [purple] {
+        row {
+          store rds [database]: RDS primary
+          store rdss [database]: RDS standby
+        }
+      }
+     }
+    }
+  }
+}
+pill internet [internet]: Internet | egress
+
+ad -> core : 389/tcp, 636/tcp LDAP(S)
+erp -> core : 1521/tcp
+core -> dcfw : 802.1Q trunk
+dcfw -> tgw : BGP 179/tcp, Direct Connect 10 Gb
+dcfw --> tgw : IPsec 500/udp, 4500/udp, backup
+users -> igw : 443/tcp
+igw -> alb : 443/tcp
+alb -> app1 : 8080/tcp
+alb -> app2 : 8080/tcp
+app1 -> rds : 5432/tcp
+app2 -> rds : 5432/tcp
+rds -> rdss : 5432/tcp, sync replication
+tgw <- app1 [muted] : LDAPS 636/tcp to AD
+app1 -> nat : any/tcp
+app2 -> nat : any/tcp
+nat -> internet : 443/tcp egress
+
+same-width pub priv dbs
+same-height dc aws
 ```
 
 </details>
@@ -1660,6 +1792,37 @@ app2 -> s3 : 443/tcp
 app1 -> nat
 app2 -> nat
 nat -> ext : 443/tcp
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-playground-who-may-delete-audit-rows-trace"></a>
+**Who may delete audit rows** (`examples/playground/who-may-delete-audit-rows.trace`)
+
+<!-- source examples/playground/who-may-delete-audit-rows.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Who may delete audit rows"
+direction down
+
+stmt: statement on audit_event
+ask who: connected as?
+app: SELECT and INSERT only | UPDATE, DELETE, TRUNCATE, DDL refused by privilege
+purge: SELECT, INSERT and DELETE
+ask trig: row trigger? | DELETE and habeas.audit_purge = on in this transaction
+deleted [ok]: row deleted | any row
+refuse [bad]: RAISE | audit_event is append-only
+owner [dashed]: outside the guarantee | can drop or disable the triggers, skip them with session_replication_role
+
+stmt -> who
+who -> app : habeas_app: api, worker, console
+who -> purge : habeas_purge: habeas purge
+who -> owner [dashed] : owner or superuser
+purge -> trig
+trig -> deleted [ok] : yes
+trig -> refuse [bad] : no
 ```
 
 </details>

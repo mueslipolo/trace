@@ -7,17 +7,17 @@
         "through": 0,
         "near": 0,
         "overlap": 0,
-        "crossings": 38,
-        "bends": 682,
+        "crossings": 39,
+        "bends": 694,
         "border": 0,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 1,
         "wide": 9,
         "hug": 1,
-        "cost": 4227,
-        "lines": 908,
-        "spread": 3370
+        "cost": 4084,
+        "lines": 827,
+        "spread": 3460
       }
     },
     "holdout": {
@@ -27,17 +27,17 @@
         "through": 0,
         "near": 0,
         "overlap": 0,
-        "crossings": 94,
+        "crossings": 90,
         "bends": 560,
-        "border": 1,
+        "border": 3,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 0,
         "wide": 2,
-        "hug": 0,
-        "cost": 2987,
-        "lines": 566,
-        "spread": 1670
+        "hug": 1,
+        "cost": 2822,
+        "lines": 506,
+        "spread": 1638
       }
     }
   }

@@ -130,8 +130,9 @@ test('links written against the order of the nodes are laid out sensibly without
     const at = new Map(r.rm.nodes.map(n => [n.id, n])), order = [...r.model.nodes.keys()], flowH = r.model.direction === 'RIGHT';
     return r.rm.edges.filter(({ e }) => { const A = at.get(e.a), B = at.get(e.b); return A && B && e.a !== e.b && order.indexOf(e.a) < order.indexOf(e.b) && (flowH ? B.x + B.w <= A.x : B.y + B.h <= A.y); }).length;
   };
+  // (going down: folded into rows, a strip's links to the next row run back across it, which is not the point here)
   const both = async file => {
-    const src = fs.readFileSync(path.join(root, file), 'utf8');
+    const src = 'direction down\n' + fs.readFileSync(path.join(root, file), 'utf8');
     const withCycle = await compile(src, measure, ELK, {});
     process.env.TRACE_NOCYCLE = '1';
     try { return [withCycle, await compile(src, measure, ELK, {})]; } finally { delete process.env.TRACE_NOCYCLE; }
@@ -724,8 +725,9 @@ test('mark: the links into the node are not drawn; each source carries its icon,
   assert.ok(!res.rm.edges.some(r => r.e.b === 'flagd' || r.e.a === 'flagd'), 'no link into flagd is drawn');
   assert.strictEqual((res.svg.match(/class="mki ink-purple"/g) || []).length, 5 + 1, 'five marked nodes and the legend');
   assert.match(res.svg, /reads its feature flags from Flagd/);
-  const plain = await compile(src.replace(/^mark .*$/m, ''), measure, ELK, {});
-  const w = id => res.rm.nodes.find(n => n.id === id).w - plain.rm.nodes.find(n => n.id === id).w;
+  // (lined-up boxes off: equal widths would hide the growth)
+  const marked = await compile(src, measure, ELK, { off: ['same'] }), plain = await compile(src.replace(/^mark .*$/m, ''), measure, ELK, { off: ['same'] });
+  const w = id => marked.rm.nodes.find(n => n.id === id).w - plain.rm.nodes.find(n => n.id === id).w;
   assert.ok(w('orders') > 0, 'a marked node grows to hold the icon');
   assert.strictEqual(w('db'), 0, 'an unmarked node keeps its size');
 });

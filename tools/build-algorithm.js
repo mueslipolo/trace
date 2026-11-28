@@ -37,6 +37,7 @@ const STEPS = [
   ['slideToStraighten', 'Nodes slide to their links', 'A node whose links all arrive with a short step slides so they arrive straight.'],
   ['rerouteSiblings', 'A second look', 'A link crossing a sibling of its own node is routed again, kept only if it crosses less.'],
   ['squareUp', 'Square', 'Every stretch is made exactly horizontal or vertical.'],
+  ['sameSizeLines', 'Lined-up boxes the same size', 'Boxes side by side take the height of the tallest, boxes one above the other the width of the widest.'],
   ['placeLabels', 'Labels placed', 'Each label goes beside its link where it covers nothing.'],
   ['roomForTitles', 'Room for titles', 'A link through the title corner slides along its box; failing that, the zone grows a band for its title.'],
   ['alignTitleEdges', 'Titles in line', 'Zones side by side put their titles on the same edge.'],
