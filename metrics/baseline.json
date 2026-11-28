@@ -8,14 +8,14 @@
         "near": 0,
         "overlap": 0,
         "crossings": 39,
-        "bends": 694,
+        "bends": 695,
         "border": 0,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 1,
         "wide": 9,
         "hug": 1,
-        "cost": 4084,
+        "cost": 4088,
         "lines": 827,
         "spread": 3460
       }

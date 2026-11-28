@@ -433,7 +433,19 @@ Ends on one side of a node are pushed apart, in the order their links go.
 </tr>
 </table>
 
-<sub>No diagram in `examples/` shows it visibly at the moment.</sub>
+<details><summary>In a real diagram</summary>
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td valign="top"><img src="images/algo/spreadEnds.before.png" alt="Arrowheads apart: before" width="100%"></td>
+<td valign="top"><img src="images/algo/spreadEnds.after.png" alt="Arrowheads apart: after" width="100%"></td>
+</tr>
+</table>
+
+<sub>From [Analytics platform, sources to dashboards](#examples-cases-data-trace), the clearest case among the diagrams in `examples/`.</sub>
+
+</details>
 
 <!-- step: separateParallels -->
 ### 14. Parallel links apart
