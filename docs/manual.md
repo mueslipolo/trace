@@ -39,7 +39,8 @@ you like, in the order you write them.
 Write nodes and links and nothing else: the engine places everything, folds a long chain into rows, and draws
 zones around their members. With no `direction` line and no placement written (rows, columns, `align`, a side zone,
 `span`, `bridge`, a reversed link), it draws the diagram both ways and keeps the clearer one: fewer crossings and
-bends, and a shape that fits a page. It goes right unless going down is clearly better. What you write always wins. When a drawing does not look right, [part 2](#part-2-making-a-diagram-look-right) says
+bends, and a shape that fits a page. It goes right unless going down is clearly better. In the same way it tries the
+zones fed by one node side by side, across the flow, and keeps that when it is clearer. What you write always wins. When a drawing does not look right, [part 2](#part-2-making-a-diagram-look-right) says
 what to add.
 
 #### Hierarchies: `tree`

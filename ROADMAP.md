@@ -17,7 +17,8 @@ What is left to do, by theme, the most wanted first. What is done is described i
    only place things are tried by the engine and kept when the drawing is clearer (`drawingCost`); hints that carry
    meaning stay opt-in; what the author writes wins. Done: the direction (a diagram with no direction and no placement
    written is also drawn going down), unlinked members of a zone side by side going down, link labels beside their
-   link going down (a row only when there is no room). Next: siblings in a row across the flow, `align` for linked pairs, a
+   link going down (a row only when there is no room), zones fed by one node side by side (rows alone, without
+   span and bridge, help as often as they hurt: kept only when clearer). Next: siblings in a row across the flow, `align` for linked pairs, a
    watching zone to the side, `span`, a firewall bridging a border. Target: close the gap between each held-out
    diagram and its `full/` version.
 
