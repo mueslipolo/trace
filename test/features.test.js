@@ -125,14 +125,24 @@ test('simple cases use none of the advanced commands', () => {
 });
 
 test('links written against the order of the nodes are laid out sensibly without <-', async () => {
-  const src = fs.readFileSync(path.join(root, 'examples/cases/simple/office.trace'), 'utf8');
-  const bends = r => r.rm.edges.reduce((t, e) => t + Math.max(0, e.pts.length - 2), 0);
-  const withCycle = await compile(src, measure, ELK, {});
-  process.env.TRACE_NOCYCLE = '1';
-  let without;
-  try { without = await compile(src, measure, ELK, {}); } finally { delete process.env.TRACE_NOCYCLE; }
-  // the routing passes after the layout add a few bends on both sides (routes round nodes), so the margin is smaller than it was
-  assert.ok(bends(withCycle) < bends(without), `fewer bends when cycles are broken by declaration order (${bends(withCycle)} against ${bends(without)})`);
+  // a link written forward (its source declared first) that the drawing runs backward reads against the story
+  const backward = r => {
+    const at = new Map(r.rm.nodes.map(n => [n.id, n])), order = [...r.model.nodes.keys()], flowH = r.model.direction === 'RIGHT';
+    return r.rm.edges.filter(({ e }) => { const A = at.get(e.a), B = at.get(e.b); return A && B && e.a !== e.b && order.indexOf(e.a) < order.indexOf(e.b) && (flowH ? B.x + B.w <= A.x : B.y + B.h <= A.y); }).length;
+  };
+  const both = async file => {
+    const src = fs.readFileSync(path.join(root, file), 'utf8');
+    const withCycle = await compile(src, measure, ELK, {});
+    process.env.TRACE_NOCYCLE = '1';
+    try { return [withCycle, await compile(src, measure, ELK, {})]; } finally { delete process.env.TRACE_NOCYCLE; }
+  };
+  // the machine learning pipeline has two loops back to training: broken by declaration order it reads from the raw
+  // events to the deployment, without it the flow starts in the middle of a loop
+  const [ml, mlWithout] = await both('examples/cases/simple/mlops.trace');
+  assert.strictEqual(backward(ml), 0, 'the pipeline reads in the written order');
+  assert.ok(backward(mlWithout) > 0, 'ELK alone starts it in the middle of a loop');
+  const [office] = await both('examples/cases/simple/office.trace');
+  assert.ok(backward(office) <= 1, `the office network reads in the written order (${backward(office)} link against it)`);
 });
 
 test('a span node is sized to the stack it feeds, so those links are straight even when a wider stack feeds it', async () => {

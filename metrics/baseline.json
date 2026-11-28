@@ -8,8 +8,8 @@
         "near": 0,
         "overlap": 0,
         "crossings": 38,
-        "bends": 672,
-        "border": 1,
+        "bends": 679,
+        "border": 0,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 1,
@@ -24,13 +24,13 @@
         "through": 0,
         "near": 0,
         "overlap": 1,
-        "crossings": 122,
-        "bends": 566,
+        "crossings": 94,
+        "bends": 558,
         "border": 1,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 0,
-        "wide": 3,
+        "wide": 2,
         "hug": 0
       }
     }

@@ -1088,6 +1088,12 @@ function placeLabels(rm, measure) {
     }
     for (const nd of rm.nodes) if (nd.x !== undefined && b.x < nd.x + nd.w && nd.x < b.x + b.w && b.y < nd.y + nd.h && nd.y < b.y + b.h) n += 2;
     for (const q of placed) if (b.x < q.x + q.w + 2 && q.x < b.x + b.w + 2 && b.y < q.y + q.h + 1 && q.y < b.y + b.h + 1) n += 2;
+    // a zone's title goes in its top right corner (roomForTitles finds it another place only when that is taken)
+    for (const f of rm.frames) {
+      if (!f.f.title) continue;
+      const tw = (f.f.titleW || f.f.title.length * 6.5) + 24;
+      if (b.x < f.x + f.w && f.x + f.w - tw < b.x + b.w && b.y < f.y + 26 && f.y + 4 < b.y + b.h) n += 2;
+    }
     // a label straddling a zone's border reads as belonging to neither side
     for (const f of rm.frames) {
       const inY = b.y < f.y + f.h && f.y < b.y + b.h, inX = b.x < f.x + f.w && f.x < b.x + b.w;
@@ -2119,8 +2125,9 @@ function spreadEnds(rm, gap0 = 22) {
   }
   const groups = new Map();
   for (const e of ends) { const k = e.n.id + '|' + e.side; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  // (6px from any other node, the clearance the router keeps: closer reads as touching it)
   const hitsNode = (x1, y1, x2, y2, skip) => rm.nodes.some(n => n.x !== undefined && n !== skip[0] && n !== skip[1] &&
-    Math.min(x1, x2) < n.x + n.w - 0.5 && n.x + 0.5 < Math.max(x1, x2) && Math.min(y1, y2) < n.y + n.h - 0.5 && n.y + 0.5 < Math.max(y1, y2));
+    Math.min(x1, x2) < n.x + n.w + 5.5 && n.x - 5.5 < Math.max(x1, x2) && Math.min(y1, y2) < n.y + n.h + 5.5 && n.y - 5.5 < Math.max(y1, y2));
   for (const [, list] of groups) {
     if (list.length < 2) continue;
     const horiz = list[0].side === 'top' || list[0].side === 'bottom';
@@ -2551,6 +2558,7 @@ async function layout(model, measure, ELK, opts) {
   };
   const run = async () => finish(await chooseLayout(model, measure, ELK));
   let rm = await run();
+
   // going down, unlinked parts of a zone side by side (across the flow) rather than one under the other, when
   // that draws clearer (the model holds the last try: draw again when the first one wins)
   if (!flowH && !off.has('across')) {
@@ -2558,6 +2566,14 @@ async function layout(model, measure, ELK, opts) {
     const across = await run();
     if (drawingCost(across) < drawingCost(rm)) rm = across;
     else { model.partsAcross = false; rm = await run(); }
+  }
+  // going down, a label drawn beside its link that found no free place there gets its own layer after all
+  // (each new layout can crowd another: three rounds at most)
+  for (let k = 0; k < 3 && !flowH; k++) {
+    const crowded = rm.edges.filter(r => r.e.lab && !r.e.labelLayer && r.e.lab.lines.length <= 3 && labelBlocked(rm, r));
+    if (!crowded.length) break;
+    for (const r of crowded) r.e.labelLayer = true;
+    rm = await run();
   }
   // A strip that is still much wider than tall is folded: the top-level items, in the order they lie, go into
   // two or three rows (items above each other stay one column). Kept only when the finished drawing is
@@ -2918,15 +2934,19 @@ async function chooseLayout(model, measure, ELK) {
       last = m + '|' + (cyc || '');
       if (!rm) continue;
       if (m !== 'compound' && !valid(rm)) { if (env.TRACE_DEBUG) console.error(m, cyc || '', 'INVALID'); continue; }
+      // a link written forward (its source declared first) that the drawing runs backward goes against the story
+      // as written (part 2, rule 8): of two layouts that cost the same, the one with fewer reads in the written order
+      const at = new Map(rm.nodes.map(n => [n.id, n]));
+      const back = rm.edges.filter(({ e }) => { const A = at.get(e.a), B = at.get(e.b); if (!A || !B || e.a === e.b || order.indexOf(e.a) > order.indexOf(e.b)) return false; return flowH ? B.x + B.w <= A.x : B.y + B.h <= A.y; }).length;
       const bends = rm.edges.reduce((t, e) => t + Math.max(0, e.pts.length - 2), 0);
-      tried.push({ m, cyc, id: m + '|' + (cyc || ''), rm, bends, cost: cost(rm, bends) });
+      tried.push({ m, cyc, id: m + '|' + (cyc || ''), rm, bends, back, cost: cost(rm, bends) });
       if (env.TRACE_DEBUG) console.error(m, cyc || '', Math.round(rm.width) + 'x' + Math.round(rm.height), 'bends', bends, 'cost', cost(rm, bends).toFixed(1));
     }
   }
   let best = tried[0];
   // a later candidate has to win by a margin (3%, 8% for folding: its long return links are a real cost),
   // so a near tie keeps the earlier, simpler layout
-  for (const c of tried.slice(1)) if (c.cost < best.cost * (c.m === 'hierwrap' ? 0.92 : 0.97)) best = c;
+  for (const c of tried.slice(1)) if (c.cost < best.cost * (c.m === 'hierwrap' ? 0.92 : 0.97) || (c.cost <= best.cost && c.back < best.back)) best = c;
   // the model carries the state of the last run, so run the winner again if it was not last
   return best.id === last ? best.rm : layoutOnce(model, measure, ELK, modes[best.m][0], modes[best.m][1], modes[best.m][2], best.cyc);
 }
@@ -3055,6 +3075,17 @@ async function foldCandidate(model, rm, choose) {
 }
 
 async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
+  // ELK lesson (above): an edge label gets a layer of its own, which going down costs a whole row (given 1px tall it
+  // still costs the spacing on both sides; TAIL placement still costs some). Going down a label is not given to ELK:
+  // it is drawn beside the link, where it reads next to an upright line, and the boxes stay a row's gap apart. A
+  // label gets its layer back when it found no free place beside its link (layout() asks again). All labels go
+  // beside, long ones too: with only some, links that were the same length are not any more, and zones that stood
+  // in one layer no longer do. A link to or from a side zone keeps its label's layer (without it ELK no longer stands
+  // the side zone level with the tiers), and so does a label tagged with a place (label-end ...): the room is what
+  // lets it go there. ELK lesson: without the labels its cycle breaking can pick another link of a loop, so the
+  // candidates that cost the same are told apart by the written order (chooseLayout).
+  const inSide = id => { for (let p = model.nodes.get(id); p; p = p.parent) if (p.side) return true; return false; };
+  const besideLabel = e => model.direction === 'DOWN' && e.lab && !e.labelLayer && e.lab.lines.length <= 3 && !inSide(e.a) && !inSide(e.b) && !(e.tags || []).some(t => t.startsWith('label-'));
   const S = model.spacing;
   // links to zones go through the per-zone layout only where it is needed: when rows or columns of zones are written
   // (a diagram without them keeps the other layouts, which draw it as before); and a link between a zone and
@@ -3335,7 +3366,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
 // ELK lesson: in layered, an edge label becomes a dummy node with a layer of its own (wide gaps going right, tall
 // going down); TAIL placement avoids the layer but the labels then overlap freely (tried and reverted).
       const L = { id: 'L' + e.i, text: e.label.replace(/\n/g, ' '), width: e.lab.w, height: e.lab.h };
-      ee.labels = [L];
+      if (!besideLabel(e)) ee.labels = [L];
     }
     elkEdges.push(ee);
   }
@@ -3471,9 +3502,18 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
       const viaPts = st => { const O = abs.get((st.T.type === 'lane' ? 'L:' : 'F:') + st.T.id); return [{ x: O.x + st.via.corner.x, y: O.y + st.via.corner.y }, { x: O.x + st.via.border.x, y: O.y + st.via.border.y }]; };
       if (e.stub && e.stub.s) pts.unshift(...(e.stub.s.via ? viaPts(e.stub.s).reverse() : [stubPoint(e.stub.s, pts[0])]));
       if (e.stub && e.stub.t) pts.push(...(e.stub.t.via ? viaPts(e.stub.t) : [stubPoint(e.stub.t, pts[pts.length - 1])]));
-      if (e.lab && r.labels && r.labels[0]) {
+      if (e.lab && r.labels && r.labels[0] && !besideLabel(e)) {
         const L = r.labels[0];
         lab = { x: co.x + L.x + L.width / 2, y: co.y + L.y, anchor: 'middle' };
+      } else if (besideLabel(e) && pts.length > 1) {
+        // a short label going down: beside the longest upright stretch, right of it (placeLabels moves it if taken)
+        let best = null;
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i], len = Math.abs(b.y - a.y);
+          if (Math.abs(a.x - b.x) < 0.5 && (!best || len > best.len)) best = { len, x: a.x, y: (a.y + b.y) / 2 };
+        }
+        const a = pts[0], b = pts[pts.length - 1];
+        lab = best ? { x: best.x + 6, y: best.y - e.lab.h / 2, anchor: 'start' } : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 4 - e.lab.h, anchor: 'middle' };
       }
       const self = e.a === e.b && model.nodes.get(e.a);
       if (self && !e.stub) {
@@ -3714,7 +3754,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
       const edges = edgeEnds.map(([e, ends]) => {
         const ee = { id: 'E' + e.i, sources: [ends.s], targets: [ends.t] };
         if (e.align) ee.layoutOptions = { 'elk.layered.priority.straightness': '100' };
-        if (e.lab) ee.labels = [{ id: 'L' + e.i, text: e.label.replace(/\n/g, ' '), width: e.lab.w, height: e.lab.h }];
+        if (e.lab && !besideLabel(e)) ee.labels = [{ id: 'L' + e.i, text: e.label.replace(/\n/g, ' '), width: e.lab.w, height: e.lab.h }];
         return ee;
       });
       const pad = isLane ? '[top=0,left=0,bottom=0,right=0]' : Fr ? `[top=${Fr.title ? 34 : 18},left=18,bottom=18,right=18]` : '[top=16,left=16,bottom=16,right=16]';
@@ -3742,6 +3782,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
       const sameSized = Fr && Fr.id === '_main' && model.sameSize.some(ss => ss.axis === (dirH ? 'h' : 'w') && r.children.filter(c => ss.ids.some(id => c.id === 'F:' + id)).length >= 2);
       if (isLane && (!/^_(side|fold|main)/.test(String(Fr.id)) || sameSized)) { if (dirH) alignRowTops(r, children); else alignColumnLefts(r, children); }
       else if (!isLane) { if (dirH) alignLayerLefts(r, children); else alignLayerTops(r, children); }
+      if (isLane && /^_side/.test(String(Fr.id))) { if (dirH) keepSidesAlongMain(r, children); else mirrored(r, children, () => keepSidesAlongMain(r, children)); }
       const minW = Fr && !isLane ? Math.ceil(Fr.titleW + 36) : 0;
       const w = Math.max(r.width, minW), dx = (w - r.width) / 2;
       const pos = new Map(r.children.map(c => [c.id, { x: c.x + dx, y: c.y }]));
@@ -3751,13 +3792,13 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
     // a row of zones shares its top: ELK's layered placement slides each one up or down to straighten links,
     // which leaves zones side by side at different heights. Every zone goes to the top of the row, and the
     // links between them are drawn again as plain orthogonal routes (the router later takes any blocked one round)
-    function alignRowTops(r, children, framesOnly, only) {
+    function alignRowTops(r, children, framesOnly, only, given) {
       // zones only: a node in the row keeps the place ELK gave it, level with what it links to (in a column,
-      // only frames: rows and columns stacked in a column keep their own centring)
+      // only frames: rows and columns stacked in a column keep their own centring). given: the moves, already chosen
       const zones = r.children.filter(c => (framesOnly ? /^F:/ : /^[FL]:/).test(c.id) && (!only || only.has(c.id)));
-      if (zones.length < 2) return;
-      const top = Math.min(...zones.map(c => c.y));
-      const dy = new Map(r.children.map(c => [c.id, zones.includes(c) ? top - c.y : 0]));
+      if (!given && zones.length < 2) return;
+      const top = given ? Math.min(...r.children.map(c => c.y + (given.get(c.id) || 0))) : Math.min(...zones.map(c => c.y));
+      const dy = given ? new Map(r.children.map(c => [c.id, given.get(c.id) || 0])) : new Map(r.children.map(c => [c.id, zones.includes(c) ? top - c.y : 0]));
       if ([...dy.values()].every(v => Math.abs(v) < 0.5)) return;
       const owner = new Map(), side = new Map();
       for (const c of children) { owner.set(c.id, c.id); for (const q of c.ports || []) { owner.set(q.id, c.id); side.set(q.id, (q.layoutOptions || {})['elk.port.side']); } }
@@ -3814,6 +3855,19 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
       }
     }
     function alignLayerLefts(r, children) { mirrored(r, children, () => alignLayerTops(r, children)); }
+    // The row that holds the main flow and its side zones: ELK slides a side zone along to line its links' ports up
+    // with the main flow's, which can leave it past the main flow's end (level with nothing). It slides back inside.
+    function keepSidesAlongMain(r, children) {
+      const main = r.children.find(c => c.id === 'L:_main');
+      if (!main) return;
+      const dy = new Map();
+      for (const c of r.children) {
+        if (c === main) continue;
+        const over = c.y + c.height - (main.y + main.height);
+        if (over > 0.5) dy.set(c.id, -Math.min(over, Math.max(0, c.y - main.y)));
+      }
+      if ([...dy.values()].some(v => Math.abs(v) > 0.5)) alignRowTops(r, children, false, null, dy);
+    }
     function mirrored(r, children, fn) {
       const SW = { NORTH: 'WEST', WEST: 'NORTH', SOUTH: 'EAST', EAST: 'SOUTH' };
       const flip = q => { if (!q) return; const { x, y } = q; q.x = y; q.y = x; };
@@ -4994,6 +5048,9 @@ function roomForTitles(rm) {
   for (const fr of rm.frames) {
     if (!fr.f.title || titleSpot(rm, fr)) continue;
     const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
+    // first, a link that drops through the title's strip onto a node in this zone slides along that node's side, far
+    // enough that the title fits beside it (its stretch before keeps its height: only where it turns down moves)
+    if (slideOffTitle(rm, fr, tw) && titleSpot(rm, fr)) continue;
     // the links crossing the strip under the top edge, where the title would go
     const xs = rm.edges.filter(r => r.pts && !r.e.lifeline).flatMap(r => r.pts.flatMap((q, i) => {
       if (!i) return [];
@@ -5106,6 +5163,44 @@ function alignTitleEdges(rm) {
 
 // Where a zone's title goes: the first corner where it clears every node, link and label, then the first free
 // place along the top edge, then the bottom edge, nearest the right. null when there is none.
+function slideOffTitle(rm, fr, tw) {
+  const eq = (a, b) => Math.abs(a - b) < 0.5;
+  const top = fr.y + 9, bot = fr.y + 23;          // the strip under the top edge where the title goes
+  let moved = false;
+  for (const r of rm.edges) {
+    if (!r.pts || r.pts.length < 3 || r.merged || r.e.lifeline) continue;
+    for (const atEnd of [true, false]) {
+      const q = r.pts, n = q.length;
+      const [i0, i1, i2] = atEnd ? [n - 3, n - 2, n - 1] : [2, 1, 0];      // i2 on the node, i1 where it turns down
+      const P = q[i0], A = q[i1], E = q[i2];
+      if (!eq(A.x, E.x) || !eq(P.y, A.y) || Math.min(A.y, E.y) > top || Math.max(A.y, E.y) < bot || A.x <= fr.x || A.x >= fr.x + fr.w) continue;
+      const node = rm.nodes.find(m => m.x !== undefined && m.id === (atEnd ? r.e.b : r.e.a));
+      if (!node || node.cols || node.span || !(node.x >= fr.x && node.x + node.w <= fr.x + fr.w) || !(E.y <= node.y + 1 || E.y >= node.y + node.h - 1)) continue;
+      // places along the node's side, nearest first, where the title fits right or left of the link
+      const fits = x => x <= fr.x + fr.w - 12 - tw - 8 || x >= fr.x + 12 + tw + 8;
+      const xs = [];
+      for (let x = node.x + 10; x <= node.x + node.w - 10; x += 4) if (fits(x)) xs.push(x);
+      xs.sort((u, v) => Math.abs(u - A.x) - Math.abs(v - A.x));
+      const others = rm.edges.filter(o => o !== r && o.pts);
+      const ok = x => {
+        const lo = Math.min(A.y, E.y), hi = Math.max(A.y, E.y), l2 = Math.min(P.x, x), h2 = Math.max(P.x, x);
+        if (rm.nodes.some(m => m.x !== undefined && m !== node && m.x - 6 < x && x < m.x + m.w + 6 && m.y < hi && lo < m.y + m.h)) return false;
+        if (rm.nodes.some(m => m.x !== undefined && m !== node && m.x < h2 && l2 < m.x + m.w && m.y - 6 < A.y && A.y < m.y + m.h + 6)) return false;
+        // not along a zone's border (closer than 8px reads as part of it)
+        if (rm.frames.some(f => [f.x, f.x + f.w].some(v => Math.abs(v - x) < 9) && f.y < hi && lo < f.y + f.h)) return false;
+        // no other link's upright stretch within 10px, nor its end on the node's side within 10px
+        return !others.some(o => o.pts.some((p, k) => k && eq(o.pts[k - 1].x, p.x) && Math.abs(p.x - x) < 10 && Math.min(p.y, o.pts[k - 1].y) < hi && lo < Math.max(p.y, o.pts[k - 1].y)));
+      };
+      const x = xs.find(ok);
+      if (x === undefined) continue;
+      A.x = x; E.x = x;
+      if (r.lab && r.e.lab && Math.abs(r.lab.y + r.e.lab.h / 2 - (A.y + E.y) / 2) < Math.abs(A.y - E.y) / 2 + 2 && r.lab.anchor !== 'middle') r.lab.x += x - (r.lab.anchor === 'start' ? r.lab.x - 6 : r.lab.x + 6);
+      moved = true;
+    }
+  }
+  return moved;
+}
+
 function titleSpot(rm, fr, edge) {
   // first corner where the title clears every node (edge 'top' or 'bottom' keeps to that edge)
   const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
@@ -5511,6 +5606,20 @@ function placementHinted(model) {
   for (const n of model.nodes.values()) if ((n.tags || []).some(t => t === 'span' || t === 'bridge')) return true;
   for (const f of model.frames.values()) if ((f.tags || []).some(t => ['side', 'span', 'top', 'bottom', 'left', 'right'].includes(t))) return true;
   return false;
+}
+
+// a link's label box crossed by a link (its own too: a label lying on its own line cannot be read), over a box or
+// across a zone's border
+function labelBlocked(rm, r) {
+  if (!r.lab || !r.e.lab) return false;
+  const w = r.e.lab.w, h = r.e.lab.h, x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
+  const b = { x: x0 + 1, y: r.lab.y + 1, w: w - 2, h: h - 2 };
+  const hit = (a, p) => Math.min(a.x, p.x) < b.x + b.w && b.x < Math.max(a.x, p.x) && Math.min(a.y, p.y) < b.y + b.h && b.y < Math.max(a.y, p.y);
+  return rm.edges.some(o => o.pts && o.pts.some((p, i) => i && hit(o.pts[i - 1], p)))
+    || rm.nodes.some(n => n.x !== undefined && b.x < n.x + n.w && n.x < b.x + b.w && b.y < n.y + n.h && n.y < b.y + b.h)
+    // across a zone's border it belongs to neither side
+    || rm.frames.some(f => (b.y < f.y + f.h && f.y < b.y + b.h && [f.x, f.x + f.w].some(v => b.x + 1 < v && v < b.x + b.w - 1))
+      || (b.x < f.x + f.w && f.x < b.x + b.w && [f.y, f.y + f.h].some(v => b.y + 1 < v && v < b.y + b.h - 1)));
 }
 
 // What makes a finished drawing hard to read, in one number (lower is better): link crossings, bends, links

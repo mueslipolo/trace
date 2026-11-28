@@ -38,7 +38,7 @@ const STEPS = [
   ['rerouteSiblings', 'A second look', 'A link crossing a sibling of its own node is routed again, kept only if it crosses less.'],
   ['squareUp', 'Square', 'Every stretch is made exactly horizontal or vertical.'],
   ['placeLabels', 'Labels placed', 'Each label goes beside its link where it covers nothing.'],
-  ['roomForTitles', 'Room for titles', 'A zone with no free corner grows a band for its title.'],
+  ['roomForTitles', 'Room for titles', 'A link through the title corner slides along its box; failing that, the zone grows a band for its title.'],
   ['alignTitleEdges', 'Titles in line', 'Zones side by side put their titles on the same edge.'],
   ['sameSizeFrames', 'Same size', 'Zones written `same-width` or `same-height` grow to one size.'],
   ['fitCanvas', 'Cut to size', 'The drawing is cut to what it holds, with a margin.'],

@@ -185,7 +185,7 @@ A question's yes and no leave from different sides.
 </tr>
 </table>
 
-<sub>From [Incident response](#examples-cases-simple-incident-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [CI/CD with canary releases](#examples-cases-simple-cicd-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -281,7 +281,7 @@ Links into one node take their step at the same height.
 </tr>
 </table>
 
-<sub>From [Support ticket triage](#examples-cases-simple-triage-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [System landscape: Widgets Limited](#examples-holdout-enterprise-context-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -308,7 +308,7 @@ A link that zigzags more than it needs takes the shorter route.
 </tr>
 </table>
 
-<sub>From [Payment lifecycle](#examples-cases-payment-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [CQRS with event sourcing](#examples-cases-simple-cqrs-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -362,7 +362,7 @@ A link through or along a node, or on top of another link, is routed again on a 
 </tr>
 </table>
 
-<sub>From [Home network](#examples-cases-home-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Web stack in one VPC across two zones](#examples-cases-aws-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -389,7 +389,7 @@ A step of a few pixels is not worth a bend: the end slides and the link is strai
 </tr>
 </table>
 
-<sub>From [Components: API Application](#examples-holdout-bigbank-components-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [eShop reference application](#examples-holdout-eshop-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -416,7 +416,7 @@ Links leaving one side of a node take the order that crosses least.
 </tr>
 </table>
 
-<sub>From [Payment lifecycle](#examples-cases-payment-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Payment lifecycle](#examples-cases-simple-payment-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -433,19 +433,7 @@ Ends on one side of a node are pushed apart, in the order their links go.
 </tr>
 </table>
 
-<details><summary>In a real diagram</summary>
-
-<table>
-<tr><th>Before</th><th>After</th></tr>
-<tr>
-<td valign="top"><img src="images/algo/spreadEnds.before.png" alt="Arrowheads apart: before" width="100%"></td>
-<td valign="top"><img src="images/algo/spreadEnds.after.png" alt="Arrowheads apart: after" width="100%"></td>
-</tr>
-</table>
-
-<sub>From [Kubernetes ingress, service mesh and egress](#examples-cases-simple-k8s-trace), the clearest case among the diagrams in `examples/`.</sub>
-
-</details>
+<sub>No diagram in `examples/` shows it visibly at the moment.</sub>
 
 <!-- step: separateParallels -->
 ### 14. Parallel links apart
@@ -470,7 +458,7 @@ Two links running side by side too close are pulled apart.
 </tr>
 </table>
 
-<sub>From [Components: API Application](#examples-holdout-bigbank-components-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Three-tier network behind a DMZ](#examples-cases-simple-dmz-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -497,7 +485,7 @@ Two links that cross twice swap their steps and cross no more.
 </tr>
 </table>
 
-<sub>From [Head office network](#examples-holdout-office-network-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Three-tier network behind a DMZ](#examples-cases-simple-dmz-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -551,7 +539,7 @@ A node whose links all arrive with a short step slides so they arrive straight.
 </tr>
 </table>
 
-<sub>From [CQRS with event sourcing](#examples-cases-simple-cqrs-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Incident response](#examples-cases-incident-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -578,7 +566,7 @@ A link crossing a sibling of its own node is routed again, kept only if it cross
 </tr>
 </table>
 
-<sub>From [Build graph of a monorepo](#examples-cases-simple-monorepo-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Deployment: Internet Banking System, live](#examples-holdout-bigbank-deployment-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -620,14 +608,14 @@ Each label goes beside its link where it covers nothing.
 </tr>
 </table>
 
-<sub>From [Analytics platform, sources to dashboards](#examples-cases-data-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [CQRS with event sourcing](#examples-cases-cqrs-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
 <!-- step: roomForTitles -->
 ### 21. Room for titles
 
-A zone with no free corner grows a band for its title.
+A link through the title corner slides along its box; failing that, the zone grows a band for its title.
 
 <table>
 <tr><th>Before</th><th>After</th></tr>
@@ -647,7 +635,7 @@ A zone with no free corner grows a band for its title.
 </tr>
 </table>
 
-<sub>From [Production Kubernetes platform](#examples-holdout-k8s-platform-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Analytics platform, sources to dashboards](#examples-cases-simple-data-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -674,7 +662,7 @@ Zones side by side put their titles on the same edge.
 </tr>
 </table>
 
-<sub>From [Head office network](#examples-holdout-office-network-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Network boundaries](#examples-playground-network-boundaries-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -716,7 +704,7 @@ The drawing is cut to what it holds, with a margin.
 </tr>
 </table>
 
-<sub>From [Job states](#examples-playground-job-states-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Components: API Application](#examples-holdout-bigbank-components-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -781,54 +769,54 @@ airflow --> gold [muted]
 </details>
 <!-- /source -->
 
-<a id="examples-cases-simple-monorepo-trace"></a>
-**Build graph of a monorepo** (`examples/cases/simple/monorepo.trace`)
+<a id="examples-cases-simple-data-trace"></a>
+**Analytics platform, sources to dashboards** (`examples/cases/simple/data.trace`)
 
-<!-- source examples/cases/simple/monorepo.trace -->
+<!-- source examples/cases/simple/data.trace -->
 <details><summary>Trace source</summary>
 
 ```
-title "Build graph of a monorepo"
+title "Analytics platform, sources to dashboards"
 
-app-web: app-web
-app-mobile: app-mobile
-app-admin: app-admin
-ui: ui-kit
-forms: forms
-charts: charts
-auth: auth-client
-api: api-client
-http: http
-logger: logger
-config: config
-types: types
-utils: utils
+store app: App Postgres
+logs: Clickstream | via Kafka
+saas: SaaS tools | Salesforce, Stripe, Zendesk
 
-app-web -> ui
-app-web -> forms
-app-web -> charts
-app-web -> auth
-app-mobile -> ui
-app-mobile -> auth
-app-mobile -> api
-app-admin -> ui
-app-admin -> forms
-app-admin -> charts
-app-admin -> api
-ui -> utils
-ui -> types
-forms -> ui
-forms -> utils
-charts -> utils
-charts -> types
-auth -> api
-auth -> logger
-api -> http
-api -> types
-http -> logger
-http -> config
-logger -> config
-logger -> utils
+debezium: Debezium | CDC
+flink: Flink | streaming
+fivetran: Fivetran | hourly syncs
+
+frame lake "lakehouse, Iceberg on S3" [blue] {
+  store bronze: bronze | raw, append-only
+  store silver: silver | cleaned, deduplicated
+  store gold: gold | business marts
+}
+
+bi: BI dashboards | Looker
+ml: ML features | Feast
+rev: Reverse ETL | to CRM
+
+frame ops "orchestration and quality" [grey] {
+  airflow [muted]: Airflow | schedules dbt runs
+  dq: Data quality checks | Great Expectations
+  alert [bad]: Alert data on-call
+}
+
+app -> debezium
+logs -> flink
+saas -> fivetran
+debezium -> bronze
+flink -> bronze
+fivetran -> bronze
+bronze -> silver : dbt
+silver -> gold : dbt
+gold -> bi
+gold -> ml
+gold -> rev
+silver -> dq
+dq -> alert [bad] : fail
+airflow --> silver [muted]
+airflow --> gold [muted]
 ```
 
 </details>
@@ -1028,6 +1016,93 @@ events -> agg [dashed] : rebuild state
 </details>
 <!-- /source -->
 
+<a id="examples-cases-cqrs-trace"></a>
+**CQRS with event sourcing** (`examples/cases/cqrs.trace`)
+
+<!-- source examples/cases/cqrs.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "CQRS with event sourcing"
+
+client [user]: Client
+frame write "write side" [blue] {
+  cmd [terminal]: Command API
+  agg [box]: Order aggregate | validates rules
+  store events [database]: Event store | append only
+}
+bus [arrow-right-left]: Event bus
+frame read "read side" [green] {
+  proj [wand-sparkles]: Projector
+  store view [database]: Read model | denormalised
+  query [search]: Query API
+}
+frame side "side effects" [purple] {
+  mail [mail]: Email sender
+  search [search]: Search indexer
+  bill [credit-card]: Invoicing
+}
+
+client -> cmd : place order
+cmd -> agg
+agg -> events : append OrderPlaced
+events -> bus : publish
+bus -> proj
+proj -> view : update
+client <- query : orders
+query -> view : read
+bus -> mail
+bus -> search
+bus -> bill
+agg <- events [dashed] : rebuild state
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-bigbank-deployment-trace"></a>
+**Deployment: Internet Banking System, live** (`examples/holdout/bigbank-deployment.trace`)
+
+<!-- source examples/holdout/bigbank-deployment.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Adapted from C4-PlantUML, samples/C4_Deployment Diagram Sample - bigbankplc.puml (MIT)
+direction down
+title "Deployment: Internet Banking System, live"
+
+frame plc "Big Bank plc data center" [grey] {
+  frame dn "bigbank-api x8, Ubuntu 16.04" [blue] {
+    api [api]: API Application | Java, Spring MVC, Tomcat 8
+  }
+  frame db01 "bigbank-db01, Oracle primary" [purple] {
+    store db [database]: Database | relational schema
+  }
+  frame db02 "bigbank-db02, Oracle secondary" [purple dashed] {
+    store db2 [muted database]: Database | relational schema
+  }
+  frame bb2 "bigbank-web x4, Ubuntu 16.04" [blue] {
+    web [server]: Web Application | Java, Spring MVC, Tomcat 8
+  }
+}
+frame mob "Customer's mobile device" [grey] {
+  mobile [mobile]: Mobile App | Xamarin
+}
+frame comp "Customer's computer, web browser" [grey] {
+  spa [browser]: Single Page Application | JavaScript, Angular
+}
+
+mobile -> api : API calls, json/HTTPS
+spa -> api : API calls, json/HTTPS
+web -> spa : delivers to the browser
+api -> db : reads and writes, JDBC
+api --> db2 [muted] : reads and writes, JDBC
+db -> db2 : replicates data to
+```
+
+</details>
+<!-- /source -->
+
 <a id="examples-cases-orgchart-trace"></a>
 **Engineering organisation** (`examples/cases/orgchart.trace`)
 
@@ -1082,94 +1157,86 @@ data -> bi
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-office-network-trace"></a>
-**Head office network** (`examples/holdout/office-network.trace`)
+<a id="examples-holdout-eshop-trace"></a>
+**eShop reference application** (`examples/holdout/eshop.trace`)
 
-<!-- source examples/holdout/office-network.trace -->
+<!-- source examples/holdout/eshop.trace -->
 <details><summary>Trace source</summary>
 
 ```
-# Written for Trace, modelled on a typical head-office network (dual ISP, firewall pair, core and access switching, VLANs, server room with NAS and backup, DMZ); frozen at its first draft
-title "Head office network"
-direction down
+# Adapted from the architecture diagram of dotnet/eShop (eShop reference application), README, img/eshop_architecture.png (MIT)
+title "eShop reference application"
 
-pill isp1 [globe]: ISP 1 | fibre 1 Gb/s
-pill isp2 [signal]: ISP 2 | 4G backup
-
-frame dmz "DMZ — VLAN 50, 10.50.0.0/24" [orange] {
-  web [server]: Public web server
-  mailrelay [mail]: Mail relay | SMTP
-  vpn [lock]: VPN gateway | remote staff
+frame clients "Client Apps" [blue] {
+  mobileapp [mobile]: Mobile App
+  browser [browser]: Browser
 }
 
-fw [firewall]: Firewall pair | HA, active/passive
-
-frame core "Core" [grey] {
-  core1 [switch]: Core switch 1 | L3
-  core2 [switch]: Core switch 2 | L3
+frame cloud "Cloud Services: Aspire orchestration" [purple] {
+  frame bff "Mobile BFF" [grey] {
+    mobileapi: Mobile API
+  }
+  frame web "Web App" [grey] {
+    blazor: Blazor App
+  }
+  frame identity "Identity Service" {
+    identityapi: Identity API
+    store identitydb [database]: PostgreSQL
+  }
+  frame catalog "Catalog Service" {
+    catalogapi: Catalog API
+    store catalogdb [database]: PostgreSQL
+  }
+  frame order "Order Service" {
+    orderingapi: Ordering API
+    orderprocessor: Order Processor
+    store orderingdb [database]: PostgreSQL
+  }
+  frame basket "Basket Service" {
+    basketapi: Basket API | gRPC
+    store redis [cache]: Redis
+  }
+  frame payment "Payment Service" {
+    paymentprocessor: Payment Processor
+  }
+  store eventbus [queue]: Event Bus | RabbitMQ
+  frame admin "Admin Services" [grey] {
+    webhookclient: Webhook Client
+    frame webhooks "Webhooks Service" {
+      webhooksapi: Webhooks API
+      store webhooksdb [database]: PostgreSQL
+    }
+    observability: Observability
+  }
 }
 
-frame floor1 "Floor 1" [blue] {
-  acc1 [switch]: Access switch F1 | PoE
-}
-frame floor2 "Floor 2" [blue] {
-  acc2 [switch]: Access switch F2 | PoE
-}
+engine openai: OpenAI
 
-frame vlans "User VLANs" [green] {
-  staff [laptop]: VLAN 10 staff | 10.10.0.0/22
-  voip [phone]: VLAN 20 VoIP | 10.20.0.0/24
-  printers [printer]: VLAN 30 printers | 10.30.0.0/24
-  guest [wifi]: VLAN 40 guest Wi-Fi | internet only
-  cams [cctv]: VLAN 60 cameras | 10.60.0.0/24
-}
-
-wlc [wifi]: Wi-Fi controller
-aps [radio-tower]: Access points | x 12
-
-frame servers "Server room — VLAN 100, 10.100.0.0/24" [purple] {
-  hv1 [server]: Hypervisor 1
-  hv2 [server]: Hypervisor 2
-  dc [users]: Domain controller | AD, DNS, DHCP
-  radius [key]: RADIUS / NAC | 802.1X
-  store nas [hard-drive]: NAS | file shares, 40 TB
-  backup [archive]: Backup server
-  nvr [cctv]: Video recorder
-}
-
-siem [monitor]: SIEM | cloud
-store offsite [cloud]: Offsite backup | object storage
-
-isp1 -> fw : WAN 1
-isp2 -> fw : WAN 2
-fw -> web : 443
-fw -> mailrelay : 25
-fw -> vpn : IPsec
-fw -> core1 : trunk
-fw -> core2 : trunk
-core1 -- core2 : stack
-core1 -> acc1 : 10 Gb/s
-core2 -> acc2 : 10 Gb/s
-acc1 -> staff
-acc1 -> voip
-acc2 -> printers
-acc2 -> cams
-acc1 -> aps : PoE
-aps -> guest
-wlc -> aps : CAPWAP
-core1 -> hv1
-core2 -> hv2
-hv1 -> dc
-hv2 -> radius
-staff -> nas : SMB
-backup -> nas : snapshots
-backup -> hv1 : VM backups
-backup -> hv2 : VM backups
-backup -> offsite : nightly copy
-cams -> nvr : RTSP
-acc1 -> radius [dashed] : 802.1X
-fw -> siem [dashed] : syslog
-dc -> siem [dashed] : events
+mobileapp -> mobileapi
+browser -> blazor
+mobileapi -> identityapi
+mobileapi -> catalogapi
+mobileapi -> orderingapi
+mobileapi -> basketapi
+blazor -> identityapi
+blazor -> catalogapi
+blazor -> orderingapi
+blazor -> basketapi
+identityapi -> identitydb
+catalogapi -> catalogdb
+orderingapi -> orderingdb
+orderprocessor -> orderingdb
+basketapi -> redis
+basketapi <-> eventbus [dashed]
+catalogapi <-> eventbus [dashed]
+orderingapi <-> eventbus [dashed]
+paymentprocessor <-> eventbus [dashed]
+eventbus --> blazor
+eventbus --> webhooksapi
+catalogapi --> openai
+blazor --> openai
+webhookclient -> webhooksapi
+webhooksapi -> webhooksdb
 ```
 
 </details>
@@ -1222,78 +1289,29 @@ laptop -> nas [dashed] : backup
 </details>
 <!-- /source -->
 
-<a id="examples-cases-home-trace"></a>
-**Home network** (`examples/cases/home.trace`)
+<a id="examples-cases-incident-trace"></a>
+**Incident response** (`examples/cases/incident.trace`)
 
-<!-- source examples/cases/home.trace -->
-<details><summary>Trace source</summary>
-
-```
-direction down
-title "Home network"
-
-pill isp [internet]: Fiber ISP | 1 Gb
-router [router]: Router | firewall, DHCP, DNS
-switch [network]: Switch | 8 ports
-ap [wifi]: Access point
-frame wired "wired" [grey] {
-  row {
-    printer [printer]: Printer
-    tv [tv]: Living room TV
-    console [gamepad-2]: Game console
-    pc [monitor]: Desktop PC
-    nas [hard-drive]: NAS
-  }
-}
-laptop [laptop]: Laptop
-phone [smartphone]: Phones
-cam [camera]: Cameras
-lamp [lightbulb]: Smart lights
-pihole [shield]: Pi-hole | ad blocking
-
-isp -> router
-router -> switch
-router -> ap
-router -> pihole : DNS 53/udp
-switch -> nas
-switch -> printer
-switch -> tv
-switch -> console
-switch -> pc
-ap -> laptop
-ap -> phone
-ap -> cam
-ap -> lamp
-pc -> nas [dashed] : backup
-laptop -> nas [dashed] : backup
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-cases-simple-incident-trace"></a>
-**Incident response** (`examples/cases/simple/incident.trace`)
-
-<!-- source examples/cases/simple/incident.trace -->
+<!-- source examples/cases/incident.trace -->
 <details><summary>Trace source</summary>
 
 ```
 title "Incident response"
 direction down
 
-alert: Alert fires | SLO burn rate
+alert [bell]: Alert fires | SLO burn rate
 ask real: actionable?
-tune [muted]: Tune or silence the alert
+tune [muted bell-off]: Tune or silence the alert
 ask sev: customer impact?
-sev3: SEV-3 | fix in business hours
-page: Page on-call | PagerDuty, 5 min ack
+sev3 [ticket]: SEV-3 | fix in business hours
+page [phone-call]: Page on-call | PagerDuty, 5 min ack
 ask ack: acknowledged?
-escalate [bad]: Escalate | secondary, then manager
-ic: Declare incident | commander, Slack channel
-status [muted]: Status page | every 30 min
-mitigate: Mitigate | rollback, failover, flag
+escalate [bad arrow-up-right]: Escalate | secondary, then manager
+ic [siren]: Declare incident | commander, Slack channel
+status [muted megaphone]: Status page | every 30 min
+mitigate [wrench]: Mitigate | rollback, failover, flag
 ask fixed: impact over?
-review [ok]: Postmortem | within 5 days, blameless
+review [ok document]: Postmortem | within 5 days, blameless
 
 alert -> real
 real -> tune [muted] : no
@@ -1307,95 +1325,8 @@ ack -> ic : yes
 ic -> status [muted dashed]
 ic -> mitigate
 mitigate -> fixed
-fixed -> mitigate : no, next option
+mitigate <- fixed : no, next option
 fixed -> review [ok] : yes
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-playground-job-states-trace"></a>
-**Job states** (`examples/playground/job-states.trace`)
-
-<!-- source examples/playground/job-states.trace -->
-<details><summary>Trace source</summary>
-
-```
-title "Job states"
-direction down
-
-start begin
-state queued: queued
-state running: running
-final cancelled: cancelled
-final succeeded [ok]: succeeded
-final failed [bad]: failed
-
-begin -> queued : created with attempt 1
-queued -> running : first attempt claimed
-queued -> cancelled : cancel
-queued -> failed : backend unavailable, no alternative after the grace
-running -> running : attempt failed, next attempt queued
-running -> succeeded [ok] : attempt succeeded
-running -> failed [bad] : last attempt failed, no next backend
-running -> cancelled : cancel
-
-key final : terminal state
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-cases-simple-k8s-trace"></a>
-**Kubernetes ingress, service mesh and egress** (`examples/cases/simple/k8s.trace`)
-
-<!-- source examples/cases/simple/k8s.trace -->
-<details><summary>Trace source</summary>
-
-```
-title "Kubernetes ingress, service mesh and egress"
-
-pill client: Clients
-clb: Cloud load balancer | L4, public IP
-
-frame cluster "cluster prod-eu-1" [blue] {
-  frame ingressns "namespace ingress" [grey] {
-    ingress: Ingress controller | nginx, cert-manager TLS
-  }
-  frame shop "namespace shop" [green] {
-    svcweb: svc/web
-    svccart: svc/cart
-    svccat: svc/catalog
-    podweb: web × 3
-    podcart: cart × 2
-    podcat: catalog × 2
-  }
-  frame datans "namespace data" [purple] {
-    store redis: Redis
-    store pg: Postgres operator | 3 replicas
-  }
-  frame egressns "namespace egress" [orange] {
-    egw: Egress gateway | allow-list
-  }
-}
-engine stripe: Stripe API
-engine smtp: SMTP relay
-
-client -> clb : 443/tcp
-clb -> ingress : 443/tcp, NodePort 30443/tcp
-ingress -> svcweb : / 8080/tcp
-ingress -> svccart : /cart 8080/tcp
-ingress -> svccat : /api/catalog 8080/tcp
-svcweb -> podweb : 8080/tcp, mTLS
-svccart -> podcart : 8080/tcp, mTLS
-svccat -> podcat : 8080/tcp, mTLS
-podcart -> redis : 6379/tcp
-podcat -> pg : 5432/tcp
-podcart -> egw [dashed] : 15443/tcp, mesh egress
-egw -> stripe : 443/tcp only
-egw -> smtp : 587/tcp STARTTLS
-
-align podcart redis
 ```
 
 </details>
@@ -1451,10 +1382,59 @@ billing -> orders
 </details>
 <!-- /source -->
 
-<a id="examples-cases-payment-trace"></a>
-**Payment lifecycle** (`examples/cases/payment.trace`)
+<a id="examples-playground-network-boundaries-trace"></a>
+**Network boundaries** (`examples/playground/network-boundaries.trace`)
 
-<!-- source examples/cases/payment.trace -->
+<!-- source examples/playground/network-boundaries.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Network boundaries"
+direction down
+
+# [bridge] sets a node on the border between its frame and the one feeding it
+
+client: API client
+ops: operator
+
+frame defaultnet "network default, routes out" [blue] {
+  api: api, console, fake-ok | purge, migrate, s3-init
+}
+frame workersnet "network workers, internal" [green] {
+  row {
+    store pg [bridge]: postgres
+    store s3 [bridge]: s3 | forwarder, 8333/tcp only
+  }
+  workers: engine workers | local engines inside: no socket
+}
+frame storenet "network store, internal" [purple] {
+  column {
+    gateway: s3-gateway | S3 API, checks the keys
+    store store: s3-store | filer, master, volume; no key check
+  }
+}
+frame converter "network converter, internal" [orange] {
+  engine gotenberg: gotenberg | 3000/tcp
+}
+
+client -> api : HTTP 8000, Bearer key
+ops --> api : management ports, no auth
+api -> pg : postgres and s3 are on both networks
+api -> s3 : signed; the console holds no S3 keys
+pg <- workers
+s3 <- workers
+s3 -> gateway : also on store
+gateway -> store
+workers -> gotenberg : only worker-gotenberg is on converter
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-simple-payment-trace"></a>
+**Payment lifecycle** (`examples/cases/simple/payment.trace`)
+
+<!-- source examples/cases/simple/payment.trace -->
 <details><summary>Trace source</summary>
 
 ```
@@ -1482,7 +1462,7 @@ partial -> partial : another partial refund
 partial -> refunded : rest refunded
 captured -> refunded : full refund
 captured -> disputed [bad] : customer disputes
-captured <- disputed [ok] : dispute won
+disputed -> captured [ok] : dispute won
 disputed -> lost [bad] : dispute lost
 
 key final : terminal state
@@ -1492,129 +1472,159 @@ key -> [bad] : money at risk
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-k8s-platform-trace"></a>
-**Production Kubernetes platform** (`examples/holdout/k8s-platform.trace`)
+<a id="examples-holdout-enterprise-context-trace"></a>
+**System landscape: Widgets Limited** (`examples/holdout/enterprise-context.trace`)
 
-<!-- source examples/holdout/k8s-platform.trace -->
+<!-- source examples/holdout/enterprise-context.trace -->
 <details><summary>Trace source</summary>
 
 ```
-# Written for Trace, modelled on a common production Kubernetes platform (CDN and WAF, managed cluster, GitOps, Vault, Prometheus stack); frozen at its first draft
-title "Production Kubernetes platform"
+# Adapted from C4-PlantUML, samples/C4_Context Diagram Sample - enterprise.puml (MIT)
+direction down
+title "System landscape: Widgets Limited"
 
-pill users [users]: Customers | web and mobile
-pill devs [user]: Developers
+pill customer [user]: Customer | of Widgets Limited
 
-cdn [cloud]: CDN + WAF | TLS, bot rules
-lb [loadbalancer]: Cloud load balancer | L4, public IP
-
-frame cluster "Kubernetes cluster (prod)" [blue kubernetes] {
-  ingress [nginx]: Ingress controller | NGINX
-  frame web "namespace: web" [green] {
-    storefront [react]: Storefront | Next.js SSR
-  }
-  frame api "namespace: api" [green] {
-    gateway [api]: API gateway | auth, rate limits
-    orders [go]: Orders service
-    catalog [go]: Catalog service
-    payments [java]: Payments service
-  }
-  frame jobs "namespace: workers" [green] {
-    worker [cog]: Order worker | consumes events
-    cron [clock]: Nightly jobs | CronJobs
-  }
-  frame platform "namespace: platform" [grey] {
-    argocd [argocd]: Argo CD | GitOps sync
-    eso [key]: External Secrets operator
-    prom [prometheus]: Prometheus
-    loki [scroll-text]: Loki | logs
-  }
+frame c0 "Widgets Limited" [grey] {
+  pill csa [user]: Customer Service Agent | deals with enquiries
+  ecommerce: E-commerce System | widgets.com
+  fulfillment [package]: Fulfillment System | processing and shipping
 }
 
-frame managed "Managed services" [orange] {
-  store pg [database postgresql]: PostgreSQL | primary + replica
-  store redis [redis]: Redis | sessions, cache
-  store queue [rabbitmq]: RabbitMQ | order events
-  store blob [package]: Object storage | images, exports
-}
+engine taxamo: Taxamo | local tax, front-end for Braintree
+engine braintree [credit-card]: Braintree Payments | credit card payments
+engine post: Jersey Post | shipping costs
 
-git [github]: Git repository | manifests, Helm charts
-registry [container]: Container registry
-vault [hashicorp-vault]: Vault | secrets
-grafana [grafana]: Grafana | dashboards, alerts
-pagerduty [bell]: On-call paging
-
-users -> cdn : HTTPS
-cdn -> lb : HTTPS
-lb -> ingress : 443
-ingress -> storefront : /
-ingress -> gateway : /api
-storefront -> gateway : REST
-gateway -> orders
-gateway -> catalog
-gateway -> payments
-orders -> pg : SQL
-catalog -> pg : SQL
-payments -> pg : SQL
-catalog -> redis : cache
-storefront -> redis : sessions
-orders -> queue : publish
-worker -> queue : consume
-worker -> blob : exports
-cron -> pg : cleanup
-catalog -> blob : images
-devs -> git : push
-argocd -> git : pull
-argocd -> registry : image tags
-eso -> vault : read secrets
-prom -> grafana [dashed] : metrics
-loki -> grafana [dashed] : logs
-grafana -> pagerduty : alerts
+customer -> csa : asks questions, telephone
+customer -> ecommerce : places orders using
+csa -> ecommerce : looks up order information
+ecommerce -> fulfillment : sends order information
+fulfillment -> post : gets shipping charges
+ecommerce -> taxamo : delegates card processing
+taxamo -> braintree : credit card processing
 ```
 
 </details>
 <!-- /source -->
 
-<a id="examples-cases-simple-triage-trace"></a>
-**Support ticket triage** (`examples/cases/simple/triage.trace`)
+<a id="examples-cases-simple-dmz-trace"></a>
+**Three-tier network behind a DMZ** (`examples/cases/simple/dmz.trace`)
 
-<!-- source examples/cases/simple/triage.trace -->
+<!-- source examples/cases/simple/dmz.trace -->
 <details><summary>Trace source</summary>
 
 ```
 direction down
-title "Support ticket triage"
+title "Three-tier network behind a DMZ"
 
-start new: ticket received
-ask spam: spam?
-ask known: known issue?
-ask urgent: customer down?
-ask paid: paying customer?
-ask tech: needs engineering?
-close [bad]: close
-kb: send help article
-page: page on-call
-queue: priority queue
-l1: support agent
-eng: engineering ticket
-final done: resolved
+pill users: Internet users
+pill partners: Partner APIs
+frame edge "edge, provider managed" [grey] {
+  ddos: DDoS scrubbing
+  cdn: CDN + WAF | TLS termination, bot rules
+}
+frame dmz "DMZ, 10.0.1.0/24" [orange] {
+  fw1: Edge firewall | stateful, geo-block
+  lb: Load balancer pair | VRRP, health checks
+  rp: Reverse proxy | nginx, mTLS to partners
+  bastion: Bastion host | SSH via SSO only
+}
+frame app "app zone, 10.0.2.0/24" [blue] {
+  fw2: Internal firewall | allow 443/tcp, 8443/tcp only
+  web1: web-01
+  web2: web-02
+  api1: api-01
+}
+frame data "data zone, 10.0.3.0/24" [purple] {
+  fw3: DB firewall | 5432/tcp, 6379/tcp from app only
+  store pgp: Postgres primary
+  store pgr: Postgres replica
+  store redis: Redis | sessions, cache
+}
 
-new -> spam
-spam -> close [bad] : yes
-spam -> known : no
-known -> kb [ok] : yes
-known -> urgent : no
-urgent -> page [bad] : yes
-urgent -> paid : no
-paid -> queue : yes
-paid -> l1 : no
-page -> eng
-queue -> tech
-l1 -> tech
-tech -> eng : yes
-tech -> done : no
-eng -> done
-kb -> done
+frame mgmt "management VLAN, 10.0.9.0/24" [grey] {
+  siem: SIEM | log collection, alerts
+}
+
+users -> ddos : 443/tcp
+partners -> ddos : 443/tcp
+ddos -> cdn : 443/tcp, clean traffic
+cdn -> fw1 : 443/tcp
+fw1 -> lb : 443/tcp, 80/tcp
+fw1 -> rp : 8443/tcp, mTLS
+fw1 -> bastion [dashed] : 22/tcp, VPN only
+lb -> fw2 : 443/tcp
+rp -> fw2 : 8443/tcp
+fw2 -> web1 : 443/tcp
+fw2 -> web2 : 443/tcp
+fw2 -> api1 : 8443/tcp
+web1 -> fw3 : 5432/tcp, 6379/tcp
+web2 -> fw3 : 5432/tcp, 6379/tcp
+api1 -> fw3 : 5432/tcp, 6379/tcp
+fw3 -> pgp : 5432/tcp
+fw3 -> redis : 6379/tcp
+pgp -> pgr : 5432/tcp, streaming replication
+
+key frame [orange] : DMZ
+fw1 -> siem [dashed] : 514/udp
+fw2 -> siem [dashed] : 514/udp
+fw3 -> siem [dashed] : 514/udp
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-aws-trace"></a>
+**Web stack in one VPC across two zones** (`examples/cases/aws.trace`)
+
+<!-- source examples/cases/aws.trace -->
+<details><summary>Trace source</summary>
+
+```
+direction down
+title "Web stack in one VPC across two zones"
+
+pill users [user]: Users
+cdn [cloud]: CDN | static assets, TLS
+alb [loadbalancer]: Application load balancer
+
+frame vpc "VPC 10.0.0.0/16" [grey] {
+  row {
+    frame az1 "zone a" [blue] {
+      web1 [server]: Web a | autoscaling group
+      app1 [container]: App a | ECS tasks
+      store db1 [database]: Postgres primary
+    }
+    column {
+      store cache [cache]: Redis cluster | sessions
+      nat [arrow-right-left]: NAT gateway
+    }
+    frame az2 "zone b" [blue] {
+      web2 [server]: Web b | autoscaling group
+      app2 [container]: App b | ECS tasks
+      store db2 [database]: Postgres standby
+    }
+  }
+}
+store s3 [package]: S3 | uploads, backups
+ext [cloud]: Payment API
+
+users -> cdn : 443/tcp
+cdn -> alb : 443/tcp
+alb -> web1 : 8080/tcp
+alb -> web2 : 8080/tcp
+web1 -> app1
+web2 -> app2
+app1 -> db1 : 5432/tcp
+app2 -> db2 : 5432/tcp
+db1 -> db2 [dashed] : replication
+app1 -> cache : 6379/tcp
+app2 -> cache : 6379/tcp
+app1 -> s3 : 443/tcp
+app2 -> s3 : 443/tcp
+app1 -> nat
+app2 -> nat
+nat -> ext : 443/tcp
 ```
 
 </details>

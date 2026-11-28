@@ -15,8 +15,9 @@ What is left to do, by theme, the most wanted first. What is done is described i
    systems without DejaVu Sans Mono, Menlo or Consolas (they fall back to Inter, a little narrower than measured).
 3. **A smarter automatic layout** (the owner, November 2026: rather than recommend hints, find them). Hints that
    only place things are tried by the engine and kept when the drawing is clearer (`drawingCost`); hints that carry
-   meaning stay opt-in; what the author writes wins. Under way: the direction (a diagram with no direction and no
-   placement written is also drawn going down). Next: siblings in a row across the flow, `align` for linked pairs, a
+   meaning stay opt-in; what the author writes wins. Done: the direction (a diagram with no direction and no placement
+   written is also drawn going down), unlinked members of a zone side by side going down, link labels beside their
+   link going down (a row only when there is no room). Next: siblings in a row across the flow, `align` for linked pairs, a
    watching zone to the side, `span`, a firewall bridging a border. Target: close the gap between each held-out
    diagram and its `full/` version.
 
@@ -39,7 +40,7 @@ What is left to do, by theme, the most wanted first. What is done is described i
 - A dashed bus looks a little heavier on its shared stretches (the strokes add up); draw them once.
 - A margin note about a node in the middle of a row goes to the far right of the drawing, with a long hairline
   round the row, when the room beside its node is taken by links.
-- Link labels in a flow going down take a whole row; and ELK sometimes puts a label below a horizontal link.
+- ELK sometimes puts a label below a horizontal link.
 
 ## Features, smaller
 
