@@ -6011,6 +6011,10 @@ function drawingCost(rm) {
 
 async function compile(src, measure, ELK, opts) {
   measure = richMeasure(measure);
+  // the ids in the SVG (arrowheads, icons) start with a prefix of this diagram's own, from its text: two diagrams on
+  // one page never share them (a browser draws no arrowhead whose marker sits in a hidden part of the page), and one
+  // file always gets the same SVG
+  if (!opts || !opts.idPrefix) { let h = 5381; for (let i = 0; i < src.length; i++) h = ((h * 33) ^ src.charCodeAt(i)) >>> 0; opts = { ...(opts || {}), idPrefix: 't' + h.toString(36).slice(0, 5) }; }
   let model = parse(src);
   if (model.errors.length) return { model, errors: model.errors };
   if (!model.nodes.size) return { model, errors: [], empty: true };
