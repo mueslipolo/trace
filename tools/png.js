@@ -10,8 +10,13 @@ function available() { return !!Resvg; }
 function toPng(svg, { zoom = 1.25, dark = false, crop = null } = {}) {
   if (!Resvg) throw new Error('PNG output needs @resvg/resvg-js: run npm install');
   // resvg ignores paint-order, so drop the halo; it does not read the CSS font shorthand, so spell it out
-  const clean = svg.replace(/ halo/g, '').replace(/font:12px Inter,[^}]*\}/g, 'font-family:Inter;font-size:12px}');
-  const files = [400, 500, 600, 700].map(fontFile).filter(Boolean);
+  let clean = svg.replace(/ halo/g, '').replace(/font:12px Inter,[^}]*\}/g, 'font-family:Inter;font-size:12px}');
+  // code runs in labels want a monospace font: the first of these found on the system (else they are drawn in Inter)
+  // (resvg takes one family name, not a list, so the list is replaced by that font's name)
+  const mono = [['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', 'DejaVu Sans Mono'], ['/System/Library/Fonts/Menlo.ttc', 'Menlo'],
+    ['C:\\Windows\\Fonts\\consola.ttf', 'Consolas']].find(([f]) => require('fs').existsSync(f));
+  if (mono) clean = clean.replace(/font-family="ui-monospace[^"]*"/g, `font-family="${mono[1]}"`);
+  const files = [...[400, 500, 600, 700].flatMap(w => [fontFile(w), fontFile(w, true)]), mono && mono[0]].filter(Boolean);
   const font = files.length ? { loadSystemFonts: false, fontFiles: files, defaultFontFamily: 'Inter' } : undefined;
   const img = new Resvg(clean, { background: dark ? '#181b21' : 'white', fitTo: { mode: 'zoom', value: zoom }, font }).render();
   if (!crop) return img.asPng();

@@ -10,9 +10,9 @@ What is left to do, by theme, the most wanted first. What is done is described i
    zone titles with a colon, a warning for an arrow inside a link label, dotted names kept for table columns. Left:
    named gathered sets (`[gather tokens]`) and `[apart]`, only if a real diagram needs them. Not done: a warning for
    a name that is both a tag and an icon (it would fire on every `[bridge]`, a Lucide icon too).
-2. **From Mermaid** (the owner's picks):
-   - Link styles: a thick link for the main path (`==>` or `[main]`), a cross end for refused traffic (`-x`).
-   - Text formatting in labels: `**bold**`, `*italic*`, `` `code` ``; the width measure must know the runs.
+2. **From Mermaid** (the owner's picks). Done: link styles (`==>` or `[main]` thick, `-x` or `[refused]` a cross
+   end) and text formatting (`**bold**`, `*italic*`, `` `code` ``). Left: a monospace font for code in the PNGs on
+   systems without DejaVu Sans Mono, Menlo or Consolas (they fall back to Inter, a little narrower than measured).
 3. **Layout recommendations**: analyse a diagram and suggest the hint that would improve it (a row across the
    flow, `align`, a side zone, `span`, `bridge`), from the rules in `docs/manual.md`; applied by the author,
    or tried and compared with the engine's own cost. Not designed in detail.
@@ -34,6 +34,8 @@ What is left to do, by theme, the most wanted first. What is done is described i
 - The hub case is busy: Orders' links cross inside the zone, the login links run round the whole drawing.
 - Members of a gathered set in several columns of a zone reach its line round each other (hub: Search, Catalog).
 - A dashed bus looks a little heavier on its shared stretches (the strokes add up); draw them once.
+- A margin note about a node in the middle of a row goes to the far right of the drawing, with a long hairline
+  round the row, when the room beside its node is taken by links.
 - Link labels in a flow going down take a whole row; and ELK sometimes puts a label below a horizontal link.
 
 ## Features, smaller

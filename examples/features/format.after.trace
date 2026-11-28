@@ -1,0 +1,7 @@
+pill user [user]: Customer
+proxy: Edge proxy | runs `nginx`, reloads on deploy
+api: Orders API | **v2 only**, v1 retired
+store db [database]: Orders DB
+user -> proxy : 443/tcp
+proxy -> api : 8080/tcp, *mTLS*
+api -> db : 5432/tcp, **read-write**

@@ -174,6 +174,72 @@ function mermaidArrows(line) {
   return L + (rest ? ' ' + rest : '');
 }
 
+// Formatting in labels: **bold**, *italic* and `code`. Each run becomes a pair of private-use characters as the
+// line is read, so the parser, the wrapping and the layout carry it along like any letter; the measure reads the
+// runs (richMeasure), a wrapped line closes what it opened (balanceRuns), and the finished SVG turns each pair into a
+// tspan (richSVG). A marker needs a letter right inside it (5 * 3 stays as written), and a quoted text keeps its
+// stars and backquotes.
+const RUN_OPEN = ['\uE000', '\uE002', '\uE004'];
+const RUN_ALL = ['\uE000', '\uE001', '\uE002', '\uE003', '\uE004', '\uE005'];
+const RUN_CHARS = /[\uE000-\uE005]/g;
+const plainText = t => String(t).replace(RUN_CHARS, '');
+function richMarks(line) {
+  if (!/[*`]/.test(line)) return line;
+  return line.split(/("[^"]*")/).map((part, k) => k % 2 ? part : part
+    .replace(/`([^`]+)`/g, (m, t) => '\uE004' + t + '\uE005')
+    .replace(/\*\*(?=[^\s*])([^*]*?[^\s*])\*\*/g, (m, t) => '\uE000' + t + '\uE001')
+    .replace(/(^|[^*\w])\*(?=[^\s*])([^*]*?[^\s*])\*(?![*\w])/g, (m, a, t) => a + '\uE002' + t + '\uE003')).join('');
+}
+// the runs of a text: [{ t, b, i, c }]
+function textRuns(text) {
+  const out = [];
+  let cur = { t: '', b: false, i: false, c: false };
+  for (const ch of String(text)) {
+    const k = RUN_ALL.indexOf(ch);
+    if (k < 0) { cur.t += ch; continue; }
+    if (cur.t) out.push(cur);
+    cur = { ...cur, t: '', [['b', 'i', 'c'][k >> 1]]: !(k & 1) };
+  }
+  if (cur.t) out.push(cur);
+  return out;
+}
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace';
+// a measure that knows the runs: bold measured at 700, code in a monospace font
+function richMeasure(measure) {
+  if (!measure || measure.rich) return measure;
+  const m = (text, font) => {
+    if (!/[\uE000-\uE005]/.test(text)) return measure(text, font);
+    const fm = /^(\d+)\s+([\d.]+px)\s+(.*)$/.exec(font);
+    if (!fm) return measure(plainText(text), font);
+    return textRuns(text).reduce((w, r) => w + measure(r.t, `${r.b ? Math.max(700, +fm[1]) : fm[1]} ${fm[2]} ${r.c ? MONO : fm[3]}`), 0);
+  };
+  m.rich = true;
+  return m;
+}
+// each wrapped line closes the runs it opened and the next line opens them again
+function balanceRuns(lines) {
+  let open = [];
+  return lines.map(l => {
+    const t = open.join('') + l;
+    open = [];
+    for (const ch of t) {
+      const k = RUN_ALL.indexOf(ch);
+      if (k < 0) continue;
+      if (k & 1) open = open.filter(o => o !== RUN_OPEN[k >> 1]); else open.push(RUN_OPEN[k >> 1]);
+    }
+    return t + [...open].reverse().map(o => String.fromCharCode(o.charCodeAt(0) + 1)).join('');
+  });
+}
+// the runs as tspans in the drawing, plain text in attributes (an aria-label, a title)
+function richSVG(svg) {
+  if (!/[\uE000-\uE005]/.test(svg)) return svg;
+  return svg.replace(/="[^"]*"/g, a => plainText(a))
+    // in a margin note, already in italics, emphasis is upright
+    .replace(/<text class="ntext"[^>]*>[^<]*<\/text>/g, t => t.replace(/\uE002/g, '<tspan font-style="normal">'))
+    .replace(/\uE000/g, '<tspan font-weight="700">').replace(/\uE002/g, '<tspan font-style="italic">')
+    .replace(/\uE004/g, `<tspan font-family="${MONO.replace(/"/g, "'")}">`).replace(/[\uE001\uE003\uE005]/g, '</tspan>');
+}
+
 function unquote(s) {
   s = s.trim();
   if (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') return s.slice(1, -1);
@@ -557,7 +623,7 @@ function parse(src) {
 
   const lines = src.split('\n');
   lines.forEach((raw, i) => {
-    const line = mermaidArrows(stripComment(raw).trim());
+    const line = richMarks(mermaidArrows(stripComment(raw).trim()));
     if (!line) return;
     try { handle(line, i + 1); }
     catch (e) {
@@ -766,7 +832,7 @@ function wrap(text, font, maxW, measure) {
     }
     out.push(line);
   }
-  return out;
+  return balanceRuns(out);
 }
 
 const even = v => Math.ceil(v / 2) * 2;
@@ -1106,7 +1172,7 @@ function placeLabels(rm, measure) {
     if (measure && words.length > 1 && r.e.lab.w > 70) {
       let best = 0, bestGap = Infinity;
       for (let i = 1; i < words.length; i++) { const a = measure(words.slice(0, i).join(' '), FONT_NOTE), b = measure(words.slice(i).join(' '), FONT_NOTE); if (Math.abs(a - b) < bestGap) { bestGap = Math.abs(a - b); best = i; } }
-      const lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+      const lines = balanceRuns([words.slice(0, best).join(' '), words.slice(best).join(' ')]);
       two = { lines, w: Math.ceil(Math.max(...lines.map(l => measure(l, FONT_NOTE)))) + 6, h: 2 * 13 + 2 };
     }
     for (let i = 1; i < r.pts.length; i++) {
@@ -2440,6 +2506,7 @@ function fitCanvas(rm) {
 // link without changing how it looks, and the choice is made on those counts.
 // opts.off lists the automatic tidy-ups to leave out (for showing what they do): 'wrap', 'fold', 'merge', 'tidy'
 async function layout(model, measure, ELK, opts) {
+  measure = richMeasure(measure);
   const env = (typeof process !== 'undefined' && process.env) || {};
   const off = new Set((opts && opts.off) || []);
   model.noWrap = off.has('wrap');
@@ -4890,6 +4957,7 @@ function measureHead(model, rm, measure) {
     }
     if (line) head.caption.push({ text: line, w: measure(line, FONT_CAP) });
   }
+  balanceRuns(head.caption.map(c => c.text)).forEach((t, k) => { head.caption[k].text = t; head.caption[k].w = measure(t, FONT_CAP); });
   if (model.titleBlock.length) {
     const rows = model.titleBlock.map(r => ({ ...r, kw: measure(r.key, FONT_CK), vw: measure(r.value, FONT_CV) }));
     head.cart = { rows, kw: Math.max(...rows.map(r => r.kw)), vw: Math.max(...rows.map(r => r.vw)) };
@@ -5070,7 +5138,7 @@ function titleOnNode(rm, fr, sp) {
   return rm.nodes.some(n => n.x !== undefined && n.x < x0 + tw + 4 && x0 - 4 < n.x + n.w && n.y < y0 + 17 && y0 < n.y + n.h);
 }
 
-function render(rm, { standalone = false, idPrefix = 'tr', theme = null } = {}) {
+function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {}) {
   const pfx = idPrefix + '-';
   const model = rm.model;
   let W = Math.ceil(rm.width), H = Math.ceil(rm.height);
@@ -5415,7 +5483,10 @@ function describe(model) {
   return `Diagram of ${names.length} parts: ${names.slice(0, 12).join(', ')}${names.length > 12 ? ', and more' : ''}.`;
 }
 
+function render(rm, opts) { return richSVG(renderSVG(rm, opts)); }
+
 async function compile(src, measure, ELK, opts) {
+  measure = richMeasure(measure);
   const model = parse(src);
   if (model.errors.length) return { model, errors: model.errors };
   if (!model.nodes.size) return { model, errors: [], empty: true };

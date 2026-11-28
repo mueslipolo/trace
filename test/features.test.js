@@ -1085,3 +1085,22 @@ test('link styles: ==> is the main path (thicker), -x and --x are refused (a cro
   assert.match(res.svg, /class="arrow bad"[^>]*marker-end="url\(#[^)]*badX\)"/, 'a refused link ends in a cross of its colour');
   assert.match(res.svg, /<marker id="[^"]*badX"[^>]*><path d="M5 1 L13 9 M13 1 L5 9" class="xm head-bad"/);
 });
+
+test('text formatting: **bold**, *italic* and `code` become tspans, measured with their runs; quotes and lone stars stay as written', async () => {
+  const src = 'a: **Orders** API | runs `nginx` *daily*\nb: "**kept**" | 5 * 3 and fake-*\na -> b : *mTLS* on 8443/tcp';
+  const res = await compile(src, measure, ELK, {});
+  assert.deepStrictEqual(res.errors, []);
+  assert.match(res.svg, /<tspan font-weight="700">Orders<\/tspan> API/);
+  assert.match(res.svg, /runs <tspan font-family="ui-monospace[^"]*">nginx<\/tspan> <tspan font-style="italic">daily<\/tspan>/);
+  assert.match(res.svg, /<tspan font-style="italic">mTLS<\/tspan> on 8443\/tcp/);
+  assert.match(res.svg, />\*\*kept\*\*</, 'a quoted name keeps its stars');
+  assert.match(res.svg, />5 \* 3 and fake-\*</);
+  assert.doesNotMatch(res.svg, /aria-label="[^"]*[-]/, 'attributes hold plain text');
+  // a bold name is measured wider than the same name plain
+  const plain = await compile('a: Orders API', measure, ELK, {}), bold = await compile('a: **Orders API**', measure, ELK, {});
+  assert.ok(bold.rm.nodes[0].w > plain.rm.nodes[0].w || bold.rm.nodes[0]._nameW > plain.rm.nodes[0]._nameW);
+  // a run cut by wrapping is closed at the end of its line and opened again on the next
+  const long = await compile('a: A | *one two three four five six seven eight nine ten eleven twelve thirteen*', measure, ELK, {});
+  const lines = long.svg.match(/<text class="note[^>]*>.*?<\/text>/g);
+  assert.ok(lines.length > 1 && lines.every(l => /^<text[^>]*><tspan font-style="italic">[^<]*<\/tspan><\/text>$/.test(l)), lines.join('\n'));
+});

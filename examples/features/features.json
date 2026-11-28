@@ -70,6 +70,20 @@
     "wide": false
   },
   {
+    "id": "format",
+    "title": "Text formatting",
+    "group": "Nodes",
+    "does": "`**bold**`, `*italic*` and `` `code` `` in any text: node names and notes, link labels, zone titles, notes, the caption.",
+    "effect": "The word that matters stands out, and a command or a file name reads as one. Boxes and labels are measured with their formatting, so nothing is cut or crowded.",
+    "beforeLabel": "Plain",
+    "afterLabel": "Formatted",
+    "beforeOff": [],
+    "afterOff": [],
+    "syntax": "api: Orders API | **v2 only**, v1 retired\nproxy: Edge proxy | runs `nginx`\nproxy -> api : 8080/tcp, *mTLS*",
+    "use": "Sparingly: one word in a note, a command, a protocol. A text in quotes keeps its stars and backquotes; `5 * 3` stays as written.",
+    "wide": false
+  },
+  {
     "id": "links",
     "title": "Link styles",
     "group": "Links",

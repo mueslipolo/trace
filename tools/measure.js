@@ -6,11 +6,12 @@ const fs = require('fs');
 const path = require('path');
 
 const WEIGHTS = { 400: '400Regular', 500: '500Medium', 600: '600SemiBold', 700: '700Bold' };
-function fontFile(weight) {
+function fontFile(weight, italic = false) {
   const w = [400, 500, 600, 700].reduce((a, b) => Math.abs(b - weight) < Math.abs(a - weight) ? b : a);
   try {
     const dir = path.dirname(require.resolve('@expo-google-fonts/inter/package.json'));
-    const f = path.join(dir, WEIGHTS[w], `Inter_${WEIGHTS[w]}.ttf`);
+    const name = WEIGHTS[w] + (italic ? '_Italic' : '');
+    const f = path.join(dir, name, `Inter_${name}.ttf`);
     return fs.existsSync(f) ? f : null;
   } catch (e) { return null; }
 }
@@ -43,6 +44,8 @@ function measure(text, font) {
   const m = /(\d+)\s+([\d.]+)px/.exec(font);
   const weight = m ? +m[1] : 400, size = m ? +m[2] : 12;
   const key = weight + '|' + size + '|' + text;
+  // code runs (a monospace family) have every glyph the same width, 0.6 em in the usual monospace fonts
+  if (/monospace/.test(font)) return [...String(text)].length * size * 0.6;
   if (cache.has(key)) return cache.get(key);
   let v;
   const f = fontFor(weight);

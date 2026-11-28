@@ -63,6 +63,9 @@ other diagram.
 - `name` is the id: letters, digits, `_ . -`, starting with a letter, digit or `_`.
 - Without a label the name is shown. `\n` breaks a line; long text wraps on its own
   (names at about 210px, notes at 230px).
+- Text can be formatted, in node names and notes, link labels, zone titles, `note` lines and the caption: `**bold**`,
+  `*italic*` and `` `code` `` (in a monospace font). A marker needs a letter right inside it, so `5 * 3` and
+  `fake-*` stay as written; a text in quotes keeps its stars and backquotes. Formatting does not cross a `|`.
 - Declaring a node again merges: a later line can add a kind, label or tags, and moves the node
   into the block it is declared in.
 - A node first mentioned in a link is created where that link is written.

@@ -52,6 +52,7 @@ app -> db : orders
 | `A ==> B` (thick), `A --x B` (cross end) | `a ==> b`, `a -x b` (in Trace two dashes mean dashed: `a --x b` is a dashed refused link) |
 | `subgraph x [Title] … end` | `frame x "Title" { … }` |
 | `classDef`, `style`, `linkStyle` | tags that mean something: `[ok]`, `[bad]`, `[dashed]`, `[muted]`, zone colours |
+| ``A["`**bold** *italic*`"]`` (Markdown strings) | `**bold** *italic*` and `` `code` `` in any label, no quotes needed |
 | `%% comment` | `# comment` |
 | `sequenceDiagram` | `sequence` |
 | `architecture-beta` icons | `[icon]` from Lucide, `[postgresql]` and other logos |
