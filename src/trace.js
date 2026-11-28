@@ -265,6 +265,69 @@ function parseTuned(text, ln) {
   }
   return t;
 }
+// The genetic search behind npm run tune and the playground's Tune button. Each individual is a set of tuned keys,
+// each one a value or 'auto' (left out of the line: the engine chooses as it does untuned), the first one all auto so
+// the result is never worse than the untuned drawing; its fitness is drawingCost of the finished drawing (opts.fitness
+// can add to it). Population pop, the two best kept as they are, the rest children of parents picked by tournament,
+// mixed key by key and mutated now and then, until opts.time seconds have passed or opts.stop() says so. What the
+// author wrote is not searched: a written direction or spacing stays. Returns { line, before, after, tried } with line
+// '' when nothing clearer was found. opts.onProgress({ gen, best, before, tried }) after every generation.
+const TUNE_GENES = {
+  direction: ['right', 'down'], across: ['on', 'off'], seed: null, place: ['simplex', 'brandes', 'linear'],
+  order: ['nodes', 'edges', 'none'], cycles: ['greedy', 'order'], layout: ['zones', 'flat', 'compound'],
+  spacing: ['0.8', '0.9', '1', '1.1', '1.2', '1.35'],
+};
+const tunedText = g => { const kv = Object.keys(TUNE_GENES).filter(k => g[k] !== undefined && g[k] !== 'auto').map(k => `${k} ${g[k]}`); return kv.length ? 'tuned ' + kv.join(', ') : ''; };
+const withoutTuned = src => src.split('\n').filter(l => !/^\s*tuned\b/i.test(l)).join('\n');
+const withTuned = (src, line) => line ? src.replace(/\n*$/, '\n') + line + '\n' : src;
+async function tuneLayout(src0, measure, ELK, opts = {}) {
+  const time = opts.time ?? 60, pop = opts.pop ?? 16, now = () => Date.now();
+  const src = withoutTuned(src0);
+  const model = parse(src);
+  if (model.errors.length) throw new Error(`Line ${model.errors[0].line}: ${model.errors[0].msg}`);
+  if (model.mode !== 'flow' || !model.nodes.size) return { line: '', before: 0, after: 0, tried: 0 };
+  const genes = Object.keys(TUNE_GENES).filter(k => !(k === 'direction' && model.directionSet) && !(k === 'spacing' && model.spacingSet));
+  const pick = k => Math.random() < 0.2 ? 'auto' : TUNE_GENES[k] ? TUNE_GENES[k][Math.floor(Math.random() * TUNE_GENES[k].length)] : String(1 + Math.floor(Math.random() * 9999));
+  const key = g => genes.map(k => g[k]).join('|');
+  const cache = new Map();
+  const fit = async g => {
+    const k = key(g);
+    if (!cache.has(k)) {
+      let f = Infinity;
+      try { const res = await compile(withTuned(src, tunedText(g)), measure, ELK, {}); if (!res.errors.length && res.rm) f = drawingCost(res.rm) + (opts.fitness ? opts.fitness(res) : 0); } catch (e) { /* that combination cannot be drawn */ }
+      cache.set(k, f);
+      // let the page breathe between layouts
+      await new Promise(r => setTimeout(r, 0));
+    }
+    return cache.get(k);
+  };
+  const auto = Object.fromEntries(genes.map(k => [k, 'auto']));
+  const before = await fit(auto);
+  let people = [auto, ...Array.from({ length: pop - 1 }, () => Object.fromEntries(genes.map(k => [k, pick(k)])))];
+  const t0 = now();
+  let best = { g: auto, f: before }, gen = 0;
+  while (true) {
+    const scored = [];
+    for (const g of people) { scored.push({ g, f: await fit(g) }); if (opts.stop && opts.stop()) break; }
+    scored.sort((a, b) => a.f - b.f);
+    if (scored[0].f < best.f) best = scored[0];
+    gen++;
+    if (opts.onProgress) opts.onProgress({ gen, best: best.f, before, tried: cache.size, line: tunedText(best.g) });
+    if ((now() - t0) / 1000 > time || (opts.stop && opts.stop()) || scored.length < 2) break;
+    const tour = () => { const a = scored[Math.floor(Math.random() * scored.length)], b = scored[Math.floor(Math.random() * scored.length)]; return a.f < b.f ? a.g : b.g; };
+    const next = [scored[0].g, scored[1].g];
+    while (next.length < pop) {
+      const a = tour(), b = tour();
+      const child = Object.fromEntries(genes.map(k => [k, Math.random() < 0.5 ? a[k] : b[k]]));
+      for (const k of genes) if (Math.random() < 0.15) child[k] = pick(k);
+      next.push(child);
+    }
+    people = next;
+  }
+  const line = best.f < before - 0.5 ? tunedText(best.g) : '';
+  return { line, before, after: line ? best.f : before, tried: cache.size, gens: gen };
+}
+
 // the ELK options a tuned line sets (seed, node placement, model order)
 const tunedOpts = model => {
   const t = model.tuned || {};
@@ -5779,4 +5842,4 @@ async function compile(src, measure, ELK, opts) {
   return { model, rm, errors: [], warnings: [...iconsFailed.map(n => `Could not load the icon "${n}" (offline?), drawn without it.`), ...(model.parseNotes || []), ...(rm.notes || []), ...(model.alignNotes || []), ...(model.tree && !isTree(model) ? ['tree: this diagram is not a hierarchy (one root, every node with one parent at most, no decision, no reversed or self link, four nodes or more), so it is drawn as usual'] : [])], svg: render(rm, opts), standalone: theme => render(rm, { ...opts, standalone: true, theme: typeof theme === 'string' ? theme : null }) };
 }
 
-if (typeof module !== 'undefined') module.exports = { drawingCost, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };
+if (typeof module !== 'undefined') module.exports = { drawingCost, tuneLayout, withoutTuned, withTuned, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };

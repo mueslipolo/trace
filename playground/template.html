@@ -146,6 +146,7 @@ textarea.src:focus-visible { outline: none; }
     <div class="tools">
       <label class="sr" for="ex" style="position:absolute;left:-9999px">Example</label>
       <select id="ex" class="select" aria-label="Load an example"></select>
+      <button id="tune" class="btn" title="Search for a clearer layout (about 30 seconds) and save it as a tuned line">Tune</button>
       <button id="share" class="btn" title="Copy a link that opens this diagram">Share link</button>
       <button id="copy" class="btn">Copy SVG</button>
       <button id="dl" class="btn primary" hidden>Download SVG</button>
@@ -365,6 +366,36 @@ key -> [bad] : failure path</pre>
     timer = setTimeout(draw, 180);
   }
   src.addEventListener('input', changed);
+
+  // tuning: the engine's genetic search, about 30 seconds, then the tuned line goes into the source (Stop keeps the
+  // best found so far); the source is read-only meanwhile so the search tunes what is on screen
+  let tuning = false, stopTune = false;
+  const tuneBtn = $('tune');
+  tuneBtn.addEventListener('click', async () => {
+    if (tuning) { stopTune = true; tuneBtn.textContent = 'Stopping…'; return; }
+    if (typeof ELK === 'undefined' || !last) return;
+    tuning = true; stopTune = false;
+    src.readOnly = true;
+    tuneBtn.textContent = 'Stop'; tuneBtn.setAttribute('aria-pressed', 'true');
+    statusEl.className = 'status'; statusEl.textContent = 'Tuning…';
+    try {
+      const r = await tuneLayout(src.value, measure, ELK, {
+        time: 30, stop: () => stopTune,
+        onProgress: p => { statusEl.textContent = `Tuning… ${p.tried} layouts tried, ${Math.max(0, Math.round(100 * (1 - p.best / p.before)))}% clearer so far`; },
+      });
+      src.readOnly = false;
+      if (r.line) {
+        src.value = withTuned(withoutTuned(src.value).replace(/\n+$/, ''), r.line);
+        changed(); clearTimeout(timer); await draw();
+        statusEl.textContent = `Tuned: ${Math.round(100 * (1 - r.after / r.before))}% clearer (${r.tried} layouts tried). The last line keeps it; delete it to go back.`;
+      } else statusEl.textContent = `Already the clearest layout found (${r.tried} layouts tried): nothing changed.`;
+    } catch (err) {
+      src.readOnly = false;
+      statusEl.textContent = 'Tuning stopped: ' + (err && err.message ? err.message : err);
+    }
+    tuning = false;
+    tuneBtn.textContent = 'Tune'; tuneBtn.setAttribute('aria-pressed', 'false');
+  });
 
   async function draw() {
     const id = ++run;
