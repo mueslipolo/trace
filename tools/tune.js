@@ -28,8 +28,10 @@ const GENES = {
   spacing: ['0.8', '0.9', '1', '1.1', '1.2', '1.35'],
 };
 
-function tunedLine(g) { return 'tuned ' + Object.keys(GENES).filter(k => g[k] !== undefined).map(k => `${k} ${g[k]}`).join(', '); }
-const withLine = (src, line) => src.replace(/\n*$/, '\n') + line + '\n';
+// a gene can also be 'auto': left out of the line, the engine chooses as it does untuned (it tries both packings,
+// both ways of breaking loops, its three layout ways), so the untuned drawing is one of the candidates
+function tunedLine(g) { const kv = Object.keys(GENES).filter(k => g[k] !== undefined && g[k] !== 'auto').map(k => `${k} ${g[k]}`); return kv.length ? 'tuned ' + kv.join(', ') : ''; }
+const withLine = (src, line) => line ? src.replace(/\n*$/, '\n') + line + '\n' : src;
 const stripTuned = src => src.split('\n').filter(l => !/^\s*tuned\b/i.test(l)).join('\n');
 
 async function fitness(src, g) {
@@ -49,7 +51,7 @@ async function tune(file, { time = 60, dry = false, pop = 16, log = console.log 
   if (model.mode !== 'flow') { log(`${file}: a sequence diagram has no layout to tune`); return null; }
   // what the author wrote is not a gene
   const genes = Object.keys(GENES).filter(k => !(k === 'direction' && model.directionSet) && !(k === 'spacing' && model.spacingSet));
-  const pick = k => GENES[k] ? GENES[k][Math.floor(Math.random() * GENES[k].length)] : String(1 + Math.floor(Math.random() * 9999));
+  const pick = k => { if (Math.random() < 0.2) return 'auto'; return GENES[k] ? GENES[k][Math.floor(Math.random() * GENES[k].length)] : String(1 + Math.floor(Math.random() * 9999)); };
   const random = () => Object.fromEntries(genes.map(k => [k, pick(k)]));
   const key = g => genes.map(k => g[k]).join('|');
   const cache = new Map();
@@ -57,9 +59,8 @@ async function tune(file, { time = 60, dry = false, pop = 16, log = console.log 
   // the untuned drawing is the one to beat
   const plain = await compile(src, measure, ELK, {});
   const base = plain.rm ? drawingCost(plain.rm) : Infinity;
-  // the first generation: the engine's own choices, then random ones
-  const own = { direction: plain.model && plain.model.direction === 'DOWN' ? 'down' : 'right', across: 'off', seed: '1', place: 'simplex', order: 'nodes', cycles: 'greedy', layout: 'zones', spacing: '1' };
-  let people = [Object.fromEntries(genes.map(k => [k, own[k]])), ...Array.from({ length: pop - 1 }, random)];
+  // the first generation: the engine left to itself (every gene auto), then random ones
+  let people = [Object.fromEntries(genes.map(k => [k, 'auto'])), ...Array.from({ length: pop - 1 }, random)];
   const started = Date.now();
   let best = null, gen = 0;
   while (true) {
@@ -81,7 +82,7 @@ async function tune(file, { time = 60, dry = false, pop = 16, log = console.log 
     }
     people = next;
   }
-  const better = best.f < base - 0.5;
+  const better = best.f < base - 0.5 && tunedLine(best.g) !== '';
   const line = tunedLine(best.g);
   log(`${gen} generations, ${cache.size} layouts in ${Math.round((Date.now() - started) / 1000)} s`);
   log(better ? `best: ${line}\n  drawing cost ${base.toFixed(1)} -> ${best.f.toFixed(1)}` : `the untuned drawing is already the clearest found (${base.toFixed(1)}): nothing written`);
