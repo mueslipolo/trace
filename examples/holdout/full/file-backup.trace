@@ -2,11 +2,10 @@
 title "File services and backup, 3-2-1"
 direction down
 
+admin [user]: IT admin
+
 frame office "Main office" [blue] {
-  row {
-    users [users]: Staff PCs
-    admin [user]: IT admin
-  }
+  users [users]: Staff PCs
   row {
     store nas [hard-drive]: NAS | SMB shares, hourly snapshots
     backup [span archive]: Backup server | jobs, catalogue
@@ -19,14 +18,15 @@ frame office "Main office" [blue] {
       hv3 [server]: Host 3
     }
   }
-  store san [span hard-drive]: Shared storage | iSCSI
-  router [router]: Office router | site-to-site VPN
+  row {
+    store san [span hard-drive]: Shared storage | iSCSI
+    router [router]: Office router | site-to-site VPN
+  }
 }
 
 frame cloud "Cloud" [orange side right] {
   sync [refresh-cw]: File sync service | M365
   store s3 [cloud]: Object storage | immutable, 90 days
-  monitor [bell]: Monitoring | backup alerts
 }
 
 frame dr "DR site" [purple] {
@@ -36,6 +36,8 @@ frame dr "DR site" [purple] {
     drhost [server]: Standby host
   }
 }
+
+monitor [bell]: Monitoring | backup alerts
 
 users -> nas : SMB
 users -> sync : OneDrive
