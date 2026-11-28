@@ -1168,7 +1168,7 @@ test('tune: the genetic search finds a tuned line no worse than the engine on it
   try {
     const r = await tune(tmp, { time: 2, pop: 6, log: () => {} });
     const text = fs.readFileSync(tmp, 'utf8');
-    if (r) { assert.ok(r.after <= r.before); assert.match(text, /\ntuned (across|seed) /, "written; no direction, since the diagram has one"); }
+    if (r) { assert.ok(r.after <= r.before); assert.match(text, /\ntuned [a-z]+ /); assert.doesNotMatch(text, /\ntuned .*direction/, "no direction: the diagram has one"); }
     else assert.doesNotMatch(text, /\ntuned /, 'nothing written when nothing better was found');
   } finally { fs.unlinkSync(tmp); }
 });
