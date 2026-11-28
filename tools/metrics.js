@@ -11,11 +11,17 @@
 //   npm run metrics -- --json out.json    ... and write every count as JSON (totals, difference from the baseline, each diagram)
 //   npm run metrics -- --check            exit 1 when the held-out set is worse than the baseline (for a pipeline)
 //
-// Every metric counts something bad, so lower is better.
+// Every metric counts something bad, so lower is better. The rule for a layout change (the owner, November 2026): the
+// held-out set's total drawing cost does not go up, and none of the hard faults does (HARD: a diagram that fails, a
+// link through a box, boxes on top of each other, a zone over a box that is not its own, a label crossed by a link).
+// The other counts may trade against each other (two bends for better order) and are reported.
 const fs = require('fs');
 const path = require('path');
 const ELK = require('elkjs/lib/elk.bundled.js');
 const { compile } = require('../src/trace.js');
+// the drawings are scored with this engine's drawingCost, or another engine file's (TRACE_SCORER=path): when the score
+// itself changes, the baseline's drawings are scored with the new one so the totals compare
+const { drawingCost } = process.env.TRACE_SCORER ? require(path.resolve(process.env.TRACE_SCORER)) : require('../src/trace.js');
 const { measure } = require('./measure.js');
 
 const root = path.join(__dirname, '..');
@@ -32,8 +38,12 @@ const NAMES = {
   frameCover: 'frames covering a node not their own',
   wide: 'strips wider than 3.5:1',
   hug: 'links turning within 10px of a node',
+  cost: 'drawing cost (the engine\'s own score)',
+  lines: 'edge lines (distinct box lefts and tops)',
+  spread: 'uneven gaps (x100: spread of nearest-box gaps)',
 };
 
+const HARD = ['crash', 'through', 'nodeOverlap', 'frameCover', 'labels'];
 const eq = (a, b) => Math.abs(a - b) < 0.5;
 function measureOne(res) {
   const m = Object.fromEntries(Object.keys(NAMES).map(k => [k, 0]));
@@ -90,6 +100,16 @@ function measureOne(res) {
   const owns = (f, n) => { for (let p = n.parent; p; p = p.parent) if (p === f) return true; return false; };
   for (const f of rm.frames) for (const n of nodes) if (!owns(f.f, n) && !(n.tags || []).includes('bridge') && hitBox({ x: n.x + 2, y: n.y + 2 }, { x: n.x + n.w - 2, y: n.y + n.h - 2 }, f, 0) && f.x < n.x && n.x + n.w < f.x + f.w && f.y < n.y && n.y + n.h < f.y + f.h) m.frameCover++;
   if (rm.width / rm.height > 3.5) m.wide = 1;
+  // order: boxes lined up on few left and top edges, and evenly spread (each about as far from its nearest neighbour
+  // as the others), which the owner's full diagrams have and plain ones lack
+  const ns = nodes.filter(n => n.kind !== 'junction');
+  if (ns.length > 1) {
+    const lines = vals => { const v = [...vals].sort((a, b) => a - b); let c = 0, last = -Infinity; for (const x of v) if (x - last > 2) { c++; last = x; } return c; };
+    m.lines = lines(ns.map(n => n.x)) + lines(ns.map(n => n.y));
+    const gap = ns.map(n => Math.min(...ns.filter(o => o !== n).map(o => Math.hypot(Math.max(0, o.x - (n.x + n.w), n.x - (o.x + o.w)), Math.max(0, o.y - (n.y + n.h), n.y - (o.y + o.h))))));
+    const mu = gap.reduce((t, v) => t + v, 0) / gap.length;
+    m.spread = mu > 0 ? Math.round(100 * Math.sqrt(gap.reduce((t, v) => t + (v - mu) ** 2, 0) / gap.length) / mu) : 0;
+  }
   return m;
 }
 
@@ -100,7 +120,7 @@ async function runSet(items) {
     try {
       const res = await compile(it.src, measure, ELK, {});
       if (res.errors.length || !res.rm) { m = { crash: 1 }; m.error = res.errors.length ? `line ${res.errors[0].line}: ${res.errors[0].msg}` : 'empty'; }
-      else m = measureOne(res);
+      else { m = measureOne(res); m.cost = Math.round(drawingCost(res.rm)); }
     } catch (e) { m = { crash: 1, error: String(e.message || e).slice(0, 120) }; }
     rows.push({ name: it.name, m });
   }
@@ -133,7 +153,7 @@ if (require.main === module) (async () => {
     console.log(`\n${k}: ${set.n} diagrams${b ? '  (compared with the baseline)' : ''}`);
     for (const key of Object.keys(NAMES)) {
       const v = set.total[key], d = b ? v - (b.total[key] || 0) : null;
-      const mark = d === null || d === 0 ? '' : d < 0 ? `  ${d} better` : `  +${d} WORSE`;
+      const mark = d === null || d === 0 ? '' : d < 0 ? `  ${d} better` : HARD.includes(key) || key === 'cost' ? `  +${d} WORSE` : `  +${d} traded`;
       console.log(`  ${pad(NAMES[key], 44)} ${num(v, 6)}${mark}`);
     }
     const crashed = set.rows.filter(r => r.m.crash);
@@ -149,7 +169,7 @@ if (require.main === module) (async () => {
   for (const [k, set] of Object.entries(sets)) {
     const b = base && base.sets && base.sets[k] && base.sets[k].n === set.n ? base.sets[k] : null;
     const delta = b ? Object.fromEntries(Object.keys(NAMES).map(key => [key, set.total[key] - (b.total[key] || 0)])) : null;
-    report[k] = { n: set.n, total: set.total, baseline: b ? b.total : null, delta, worse: delta ? Object.keys(delta).filter(key => delta[key] > 0) : null,
+    report[k] = { n: set.n, total: set.total, baseline: b ? b.total : null, delta, worse: delta ? [...HARD, 'cost'].filter(key => delta[key] > 0) : null, traded: delta ? Object.keys(delta).filter(key => delta[key] > 0 && !HARD.includes(key) && key !== 'cost') : null,
       diagrams: set.rows.map(r => ({ name: r.name, ...r.m })) };
   }
   if (jsonAt) { fs.mkdirSync(path.dirname(path.resolve(jsonAt)), { recursive: true }); fs.writeFileSync(path.resolve(jsonAt), JSON.stringify(report, null, 2) + '\n'); console.log(`\nmetrics written to ${jsonAt}`); }
@@ -158,7 +178,7 @@ if (require.main === module) (async () => {
     const h = report.holdout;
     if (!h || !h.delta) { console.log('\ncheck: no held-out baseline with the same number of diagrams to compare with'); process.exitCode = 1; }
     else if (h.worse.length) { console.log(`\ncheck failed: the held-out set is worse on ${h.worse.map(k => NAMES[k]).join(', ')}`); process.exitCode = 1; }
-    else console.log('\ncheck passed: the held-out set is no worse than the baseline');
+    else console.log(`\ncheck passed: the held-out set's drawing cost and hard faults are no worse than the baseline${h.traded.length ? ` (traded: ${h.traded.map(k => NAMES[k]).join(', ')})` : ''}`);
   }
   if (args.includes('--save')) {
     fs.mkdirSync(path.dirname(basePath), { recursive: true });

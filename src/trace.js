@@ -1931,7 +1931,9 @@ function mergeHubs(rm, MIN = 5) {
     });
     if (plan.some(x => x.c < trunkC2 - 0.5) && plan.some(x => x.c > trunkC2 + 0.5)) rm.joins.push(mk(busM, trunkC2));
     const keep = plan[0].it.r;
-    if (keep.lab && keep.e.lab) keep.lab = { x: (busM + endM) / 2, y: trunkC2 - 4 - keep.e.lab.h, anchor: 'middle' };
+    // the one label on the trunk, the stretch every link shares: above it when it runs across, beside it when it runs
+    // up or down
+    if (keep.lab && keep.e.lab) keep.lab = vert ? { x: trunkC2 + 6, y: (busM + endM) / 2 - keep.e.lab.h / 2, anchor: 'start' } : { x: (busM + endM) / 2, y: trunkC2 - 4 - keep.e.lab.h, anchor: 'middle' };
   }
   const seen = new Set();
   rm.joins = rm.joins.filter(p => { const k = Math.round(p.x) + ',' + Math.round(p.y); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -2508,8 +2510,9 @@ function fitCanvas(rm) {
     if (r.lab && r.e.lab) { const w = r.e.lab.w; take(r.lab.anchor === 'middle' ? r.lab.x + w / 2 : r.lab.anchor === 'end' ? r.lab.x : r.lab.x + w, r.lab.y + r.e.lab.h); }
   }
   for (const rl of rm.rails || []) take(rl.x + rl.w, rl.y + rl.h);
-  if (X > 0 && X + 16 < rm.width) rm.width = X + 16;
-  if (Y > 0 && Y + 16 < rm.height) rm.height = Y + 16;
+  // (and wider or taller when something reaches past the edge: a label drawn beside a link near it)
+  if (X > 0) rm.width = X + 16;
+  if (Y > 0) rm.height = Y + 16;
 }
 
 // The tidy-up runs on the layout that was chosen, after the choice: it changes the number of points in a
@@ -5601,6 +5604,9 @@ function render(rm, opts) { return richSVG(renderSVG(rm, opts)); }
 // is the author's.
 function placementHinted(model) {
   if (model.directionSet || model.tree || model.mode !== 'flow') return true;
+  // links to table rows reach the rows from the side, so a data model flows right (going down they would all reach
+  // the table's top edge)
+  if (model.edges.some(e => e.aCol || e.bCol)) return true;
   if (model.groups.length || model.aligns.length || model.sameSize.length || model.rails.size) return true;
   if ((function lane(c) { return (c.items || []).some(i => i.type === 'lane' || lane(i)); })(model.root)) return true;   // a row or column of zones
   if (model.edges.some(e => e.start && !e.end)) return true;
@@ -5624,8 +5630,8 @@ function labelBlocked(rm, r) {
 }
 
 // What makes a finished drawing hard to read, in one number (lower is better): link crossings, bends, links
-// through a box, labels crossed by a link, and a page shape far from a screen or a sheet (wider than 3:1 or
-// taller than 1:1.25). The engine compares its own candidates with it (the direction today).
+// through a box, labels crossed by a link, disorder (boxes on many edge lines, uneven gaps between them), and a page
+// shape far from a screen or a sheet (wider than 3:1 or taller than 1:1.25). The engine compares its own candidates with it (the direction today).
 function drawingCost(rm) {
   const E = rm.edges.filter(r => r.pts && r.pts.length > 1 && !r.e.rail && r.e.a !== r.e.b);
   const eq = (a, b) => Math.abs(a - b) < 0.5;
@@ -5634,12 +5640,13 @@ function drawingCost(rm) {
   for (const r of E) {
     cost += Math.max(0, r.pts.length - 2);
     if (r.pts.some((p, i) => i && rm.nodes.some(n => n.x !== undefined && n.id !== r.e.a && n.id !== r.e.b && hit(r.pts[i - 1], p, n, -1)))) cost += 10;
-    // a stretch along a zone's border, where it reads as part of the border
+    // a stretch along a zone's border, where it reads as part of the border: two lines on top of each other, as dear
+    // as two links on top of each other (below)
     for (let i = 1; i < r.pts.length; i++) {
       const a = r.pts[i - 1], b = r.pts[i];
       for (const f of rm.frames) {
-        if (eq(a.x, b.x) && Math.min(Math.max(a.y, b.y), f.y + f.h) - Math.max(Math.min(a.y, b.y), f.y) > 20 && (Math.abs(a.x - f.x) < 8 || Math.abs(a.x - f.x - f.w) < 8)) cost += 2;
-        if (eq(a.y, b.y) && Math.min(Math.max(a.x, b.x), f.x + f.w) - Math.max(Math.min(a.x, b.x), f.x) > 20 && (Math.abs(a.y - f.y) < 8 || Math.abs(a.y - f.y - f.h) < 8)) cost += 2;
+        if (eq(a.x, b.x) && Math.min(Math.max(a.y, b.y), f.y + f.h) - Math.max(Math.min(a.y, b.y), f.y) > 20 && (Math.abs(a.x - f.x) < 8 || Math.abs(a.x - f.x - f.w) < 8)) cost += 5;
+        if (eq(a.y, b.y) && Math.min(Math.max(a.x, b.x), f.x + f.w) - Math.max(Math.min(a.x, b.x), f.x) > 20 && (Math.abs(a.y - f.y) < 8 || Math.abs(a.y - f.y - f.h) < 8)) cost += 5;
       }
     }
   }
@@ -5667,6 +5674,17 @@ function drawingCost(rm) {
     const w = r.e.lab.w, h = r.e.lab.h, x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
     const box = { x: x0 + 1, y: r.lab.y + 1, w: w - 2, h: h - 2 };
     if (E.some(o => o !== r && o.pts.some((p, i) => i && hit(o.pts[i - 1], p, box, 0)))) cost += 3;
+  }
+  // order, what the owner's full diagrams have and plain ones lack: boxes lined up on few left and top edges (each
+  // edge line costs as much as a crossing), and boxes evenly spread, each about as far from its nearest neighbour as
+  // the others are (the spread of those gaps, relative to their mean, weighs with the number of boxes)
+  const ns = rm.nodes.filter(n => n.x !== undefined && n.kind !== 'junction');
+  if (ns.length > 1) {
+    const lines = vals => { const v = [...vals].sort((a, b) => a - b); let c = 0, last = -Infinity; for (const x of v) if (x - last > 2) { c++; last = x; } return c; };
+    cost += 3 * (lines(ns.map(n => n.x)) + lines(ns.map(n => n.y)));
+    const gap = ns.map(n => Math.min(...ns.filter(o => o !== n).map(o => Math.hypot(Math.max(0, o.x - (n.x + n.w), n.x - (o.x + o.w)), Math.max(0, o.y - (n.y + n.h), n.y - (o.y + o.h))))));
+    const mu = gap.reduce((t, v) => t + v, 0) / gap.length;
+    if (mu > 0) cost += 1.5 * ns.length * Math.sqrt(gap.reduce((t, v) => t + (v - mu) ** 2, 0) / gap.length) / mu;
   }
   const ratio = rm.width / rm.height;
   return cost + 8 * Math.max(0, Math.log2(ratio / 3)) + 8 * Math.max(0, Math.log2(0.8 / ratio));
@@ -5713,4 +5731,4 @@ async function compile(src, measure, ELK, opts) {
   return { model, rm, errors: [], warnings: [...iconsFailed.map(n => `Could not load the icon "${n}" (offline?), drawn without it.`), ...(model.parseNotes || []), ...(rm.notes || []), ...(model.alignNotes || []), ...(model.tree && !isTree(model) ? ['tree: this diagram is not a hierarchy (one root, every node with one parent at most, no decision, no reversed or self link, four nodes or more), so it is drawn as usual'] : [])], svg: render(rm, opts), standalone: theme => render(rm, { ...opts, standalone: true, theme: typeof theme === 'string' ? theme : null }) };
 }
 
-if (typeof module !== 'undefined') module.exports = { parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };
+if (typeof module !== 'undefined') module.exports = { drawingCost, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };

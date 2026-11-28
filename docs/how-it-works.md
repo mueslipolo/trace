@@ -281,7 +281,7 @@ Links into one node take their step at the same height.
 </tr>
 </table>
 
-<sub>From [System landscape: Widgets Limited](#examples-holdout-enterprise-context-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Ingress: fan-out by path](#examples-holdout-k8s-ingress-fanout-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -512,7 +512,7 @@ Links still lying on top of each other are separated.
 </tr>
 </table>
 
-<sub>From [Microservices sharing one identity provider](#examples-cases-simple-hub-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Home network: UniFi, four VLANs](#examples-holdout-unifi-home-vlans-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -704,7 +704,7 @@ The drawing is cut to what it holds, with a margin.
 </tr>
 </table>
 
-<sub>From [Components: API Application](#examples-holdout-bigbank-components-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Microservices sharing one identity provider](#examples-cases-simple-hub-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -931,42 +931,6 @@ slo -> rollback [bad] : no
 
 align registry deploy e2e approve
 align slo rollback
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-bigbank-components-trace"></a>
-**Components: API Application** (`examples/holdout/bigbank-components.trace`)
-
-<!-- source examples/holdout/bigbank-components.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Adapted from C4-PlantUML, samples/C4_Component Diagram Sample - bigbankplc.puml (MIT)
-direction down
-title "Components: API Application"
-
-spa: Single Page Application | JavaScript, Angular
-ma [mobile]: Mobile App | Xamarin
-store db [database]: Database | relational schema
-engine mbs: Mainframe Banking System | core banking information
-
-frame api "API Application" [blue] {
-  sign: Sign In Controller | MVC Rest Controller
-  accounts: Accounts Summary Controller | MVC Rest Controller
-  security [lock]: Security Component | Spring Bean
-  facade: Mainframe Banking System Facade | Spring Bean
-}
-
-sign -> security : uses
-accounts -> facade : uses
-security -> db : read and write, JDBC
-facade -> mbs : uses, XML/HTTPS
-spa -> sign : uses, JSON/HTTPS
-spa -> accounts : uses, JSON/HTTPS
-ma -> sign : uses, JSON/HTTPS
-ma -> accounts : uses, JSON/HTTPS
 ```
 
 </details>
@@ -1289,6 +1253,79 @@ laptop -> nas [dashed] : backup
 </details>
 <!-- /source -->
 
+<a id="examples-holdout-unifi-home-vlans-trace"></a>
+**Home network: UniFi, four VLANs** (`examples/holdout/unifi-home-vlans.trace`)
+
+<!-- source examples/holdout/unifi-home-vlans.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Adapted from romvek/home-network-diagram, diagrams/network.mmd (MIT); converted with tools/mermaid-to-trace.js, original in unifi-home-vlans.mmd
+title "Home network: UniFi, four VLANs"
+direction down
+
+pill ISP [internet]: ISP Fiber Modem / ONT | WAN handoff
+UDM [router]: UniFi Dream Machine SE | Router · Firewall · IDS/IPS · Controller\nVLAN_TRUSTED · YOUR_TRUSTED_SUBNET
+frame CORE "Core switching" [blue] {
+  USW [switch]: USW-24-G2 | 24-port · PoE+ · VLAN trunk
+  FM1 [switch]: "Flex Mini #1" | 5-port cluster A
+  FM2 [switch]: "Flex Mini #2" | 5-port cluster B
+}
+frame WIFI "Wi-Fi — 2× U7 Pro (Wi-Fi 7 · 2.4 / 5 / 6 GHz)" [blue] {
+  SSID1 [wifi]: Trusted 2.4 GHz | VLAN_TRUSTED · YOUR_TRUSTED_SUBNET
+  SSID2 [wifi]: Trusted 5 GHz | VLAN_TRUSTED · YOUR_TRUSTED_SUBNET
+  SSID3 [wifi]: IoT SSID | VLAN_IOT · YOUR_IOT_SUBNET
+  SSID4 [wifi]: Kids SSID | VLAN_KIDS · YOUR_KIDS_SUBNET
+}
+frame VLAN1W "VLAN_TRUSTED — wireless" [purple] {
+  PH [smartphone]: Phones
+  LAP [laptop]: Laptops
+}
+frame VLAN65W "VLAN_IOT — IoT wireless" [orange] {
+  ECH [speaker]: Echo speakers
+  WLED [lightbulb]: WLED strips
+  CAM [camera]: IP cameras
+  PLUG [plug]: Smart plugs
+}
+frame VLAN64W "VLAN_KIDS — Kids" [orange] {
+  KIDS [tablet]: Kids devices
+}
+frame VLAN1W2 "VLAN_TRUSTED — wired" [purple] {
+  PC [monitor]: Desktop PC
+  ATV [tv]: Apple TV
+  CON [gamepad-2]: Gaming console
+  TV [tv]: Smart TV
+}
+frame VLAN62 "VLAN_SERVERS — Secure Server Net · YOUR_SERVER_SUBNET" [green] {
+  NAS [hard-drive]: NAS / home server
+}
+frame VLAN65W2 "VLAN_IOT — IoT wired" [orange] {
+  HUE [lightbulb]: Philips Hue bridge
+}
+
+ISP -> UDM : WAN
+USW -> FM1 : trunk
+USW -> FM2 : trunk
+UDM -> USW : trunk all VLANs
+UDM -> WIFI : VLAN-tagged SSIDs
+SSID1 -> PH
+SSID2 -> LAP
+SSID3 -> ECH
+SSID3 -> WLED
+SSID3 -> CAM
+SSID3 -> PLUG
+SSID4 -> KIDS
+FM1 -> PC
+FM1 -> NAS
+FM2 -> ATV
+FM2 -> CON
+FM2 -> TV
+USW -> HUE
+```
+
+</details>
+<!-- /source -->
+
 <a id="examples-cases-incident-trace"></a>
 **Incident response** (`examples/cases/incident.trace`)
 
@@ -1327,6 +1364,39 @@ ic -> mitigate
 mitigate -> fixed
 mitigate <- fixed : no, next option
 fixed -> review [ok] : yes
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-k8s-ingress-fanout-trace"></a>
+**Ingress: fan-out by path** (`examples/holdout/k8s-ingress-fanout.trace`)
+
+<!-- source examples/holdout/k8s-ingress-fanout.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/concepts/services-networking/ingress.md (CC BY 4.0); original in k8s-ingress-fanout.mmd
+title "Ingress: fan-out by path"
+
+pill client: client
+frame g0 "cluster" {
+  ingress: Ingress, 178.91.123.132
+  service1: Service service1:4200
+  pod1: Pod
+  pod2: Pod
+  service2: Service service2:8080
+  pod3: Pod
+  pod4: Pod
+}
+
+client --> ingress : Ingress-managed load balancer
+ingress -> service1 : /foo
+ingress -> service2 : /bar
+service1 -> pod1
+service1 -> pod2
+service2 -> pod3
+service2 -> pod4
 ```
 
 </details>
@@ -1467,41 +1537,6 @@ disputed -> lost [bad] : dispute lost
 
 key final : terminal state
 key -> [bad] : money at risk
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-enterprise-context-trace"></a>
-**System landscape: Widgets Limited** (`examples/holdout/enterprise-context.trace`)
-
-<!-- source examples/holdout/enterprise-context.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Adapted from C4-PlantUML, samples/C4_Context Diagram Sample - enterprise.puml (MIT)
-direction down
-title "System landscape: Widgets Limited"
-
-pill customer [user]: Customer | of Widgets Limited
-
-frame c0 "Widgets Limited" [grey] {
-  pill csa [user]: Customer Service Agent | deals with enquiries
-  ecommerce: E-commerce System | widgets.com
-  fulfillment [package]: Fulfillment System | processing and shipping
-}
-
-engine taxamo: Taxamo | local tax, front-end for Braintree
-engine braintree [credit-card]: Braintree Payments | credit card payments
-engine post: Jersey Post | shipping costs
-
-customer -> csa : asks questions, telephone
-customer -> ecommerce : places orders using
-csa -> ecommerce : looks up order information
-ecommerce -> fulfillment : sends order information
-fulfillment -> post : gets shipping charges
-ecommerce -> taxamo : delegates card processing
-taxamo -> braintree : credit card processing
 ```
 
 </details>

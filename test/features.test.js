@@ -733,8 +733,10 @@ test('mark: the links into the node are not drawn; each source carries its icon,
 test('mark: a marked node with no link left to draw stands at the end of the flow, not among the first nodes', async () => {
   const res = await compileFile('examples/cases/monorepo.trace');
   const N = id => res.rm.nodes.find(n => n.id === id);
-  const last = Math.max(...res.rm.nodes.filter(n => !['utils', 'types'].includes(n.id)).map(n => n.x));
-  for (const id of ['utils', 'types']) assert.ok(N(id).x >= last - 1, `${id} at x ${N(id).x}, the last column is at ${last}`);
+  // along the flow, whichever way it goes (the engine may draw this one going down)
+  const A = res.model.direction === 'RIGHT' ? 'x' : 'y';
+  const last = Math.max(...res.rm.nodes.filter(n => !['utils', 'types'].includes(n.id)).map(n => n[A]));
+  for (const id of ['utils', 'types']) assert.ok(N(id)[A] >= last - 1, `${id} at ${A} ${N(id)[A]}, the last layer is at ${last}`);
 });
 
 test('mark: errors say what to write', () => {
