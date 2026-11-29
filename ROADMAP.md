@@ -41,6 +41,10 @@ What is left to do, by theme, the most wanted first. What is done is described i
   event-driven orders.
 - A link label crossed by a link through a narrow gap (office network, full: backup to NAS).
 - Dense publish/subscribe and log fan-ins stay tangled even with rows (event-driven orders, security operations).
+  Tried and dropped (November 2026): gathering links of one style whatever their labels (each label on its branch):
+  it made buses where none were needed (a proxy's fan-out, its labels on the shared trunk) and missed the log links
+  (held-out cost +40). The log links run down from far apart as long parallel lines; the bus is built near the hub,
+  where they have no room to meet. What they need is a bus joined near the sources, a different shape.
 - The OpenTelemetry held-out diagram stays busy (one node used by most of the diagram, no zones in the source).
 - The hub case is busy: Orders' links cross inside the zone, the login links run round the whole drawing.
 - Members of a gathered set in several columns of a zone reach its line round each other (hub: Search, Catalog).
