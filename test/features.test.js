@@ -1190,3 +1190,12 @@ test('tuned structure: rows of boxes or zones, span and bridge are applied as if
   assert.strictEqual(gone.groups.length, 0, 'a row with a missing id is skipped');
   assert.match(parse(src + '\ntuned rows p1').errors[0].msg, /not a value for rows/);
 });
+
+test('margin notes: a note stands near its subject (beside, above or below it), not past the far edge with a long hairline', async () => {
+  const src = 'direction right\na: Browser\nb: Edge proxy\nc: Orders API\nd: Orders DB\na -> b\nb -> c\nc -> d\nnote b : the only door in, rate-limits each client\nnotes margin';
+  const res = await compile(src, measure, ELK, {});
+  assert.deepStrictEqual(res.errors, []);
+  const B = res.rm.nodes.find(n => n.id === 'b'), D = res.rm.nodes.find(n => n.id === 'd');
+  const x = +res.svg.match(/<text class="ntext" x="([\d.]+)"/)[1];
+  assert.ok(x < D.x, `the note (x ${x}) stands before the last box (x ${D.x}), near Edge proxy (x ${B.x})`);
+});

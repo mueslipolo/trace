@@ -1034,7 +1034,7 @@ function layoutNotes(model, rm, measure) {
     }
     return { x: best.x, y: best.y, nx: best.x, ny: best.y };
   };
-  const items = list.map(a => ({ a, anchor: anchorOf(a), lines: wrap(a.text, FONT_NOTE_MARGIN, CW - 8, measure) }));
+  const items = list.map(a => { const lines = wrap(a.text, FONT_NOTE_MARGIN, CW - 8, measure); return { a, anchor: anchorOf(a), lines, w: Math.ceil(Math.max(0, ...lines.map(l => measure(l, FONT_NOTE_MARGIN)))) + 4 }; });
   const fits = items.every(it => it.lines.length <= 4) && items.reduce((t, it) => t + it.lines.length * 16 + 12, 0) <= rm.height + 40;
   const style = model.noteStyle === 'auto' ? (fits ? 'margin' : 'numbered') : model.noteStyle;
   if (style === 'numbered') for (const it of items) it.lines = wrap(it.a.text, FONT_NOTE_LIST, Math.max(320, rm.width - 72), measure);
@@ -5686,8 +5686,10 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   const part = it => { if (!parts.has(it)) parts.set(it, []); return parts.get(it); };
   const halo = it => it.anchor && it.anchor.box ? `<rect class="nhalo" x="${r1(it.anchor.box.x - 4)}" y="${r1(it.anchor.box.y - 4)}" width="${r1(it.anchor.box.w + 8)}" height="${r1(it.anchor.box.h + 8)}" rx="${it.anchor.box.r}"/>` : '';
   if (ann && ann.style === 'margin') {
-    // each note beside its subject, in the first free room to its right at its height (the drawing's right edge
-    // at worst); notes keep 12px apart from each other
+    // each note as close to its subject as it can go: beside it, above or below it, nearest first, where it covers no
+    // box, label, link or other note and straddles no zone border, and its hairline passes behind no other box; when
+    // nothing near is free, in the first free room to its right at its height (the drawing's right edge at worst).
+    // Notes keep 12px from each other.
     const right = (y0, y1, from) => {
       let x = from;
       const boxes = [...rm.nodes.filter(n => n.x !== undefined), ...rm.frames];
@@ -5698,32 +5700,82 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       }
       return x;
     };
+    const ov = (a, b, m) => a.x < b.x + b.w + m && b.x - m < a.x + a.w && a.y < b.y + b.h + m && b.y - m < a.y + a.h;
+    const segHit = (p, q, b, m) => Math.min(p.x, q.x) < b.x + b.w + m && b.x - m < Math.max(p.x, q.x) && Math.min(p.y, q.y) < b.y + b.h + m && b.y - m < Math.max(p.y, q.y);
+    const labBoxes = rm.edges.filter(r => r.lab && r.e.lab).map(r => { const w = r.e.lab.w; return { x: r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x, y: r.lab.y, w, h: r.e.lab.h }; });
     const placed = [];
+    // the hairline from the subject to a note at box n: out of the subject's side that faces it, then one turn
+    const hairline = (B, n) => {
+      const cx = Math.max(B.x, Math.min(B.x + B.w, n.x + n.w / 2)), cy = Math.max(B.y, Math.min(B.y + B.h, n.y + 7));
+      if (n.x >= B.x + B.w) return [{ x: B.x + B.w, y: Math.max(B.y + 4, Math.min(B.y + B.h - 4, n.y + 7)) }, { x: n.x - 3, y: n.y + 7 }];
+      if (n.x + n.w <= B.x) return [{ x: B.x, y: Math.max(B.y + 4, Math.min(B.y + B.h - 4, n.y + 7)) }, { x: n.x + n.w + 3, y: n.y + 7 }];
+      if (n.y >= B.y + B.h) return [{ x: cx, y: B.y + B.h }, { x: cx, y: n.y - 3 }];
+      return [{ x: cx, y: B.y }, { x: cx, y: n.y + n.h + 3 }];
+    };
+    const free = (n, it, line) => {
+      if (n.x < 8 || n.y < 8) return false;
+      const own = it.a.target && it.a.target.id;
+      if (rm.nodes.some(o => o.x !== undefined && ov(n, o, 8))) return false;
+      if (labBoxes.some(b => ov(n, b, 4)) || placed.some(q => ov(n, q, 12))) return false;
+      if (rm.edges.some(r => r.pts && r.pts.some((p, i) => i && segHit(r.pts[i - 1], p, n, 4)))) return false;
+      // inside a zone or outside it, not across its border
+      if (rm.frames.some(f => ov(n, f, 0) && !(n.x >= f.x + 6 && n.y >= f.y + 6 && n.x + n.w <= f.x + f.w - 6 && n.y + n.h <= f.y + f.h - 6))) return false;
+      if (line && rm.nodes.some(o => o.x !== undefined && o.id !== own && segHit(line[0], { x: line[1].x, y: line[0].y }, o, 2) || o.x !== undefined && o.id !== own && segHit({ x: line[1].x, y: line[0].y }, line[1], o, 2))) return false;
+      return true;
+    };
     for (const it of ann.items) {
-      const h = it.lines.length * 16, a = it.anchor;
-      let top = a ? a.y - 9 : 8;
-      const from = a ? a.x : Math.ceil(rm.width);
-      let x0;
-      for (let tries = 0; tries < 40; tries++) {
-        x0 = Math.ceil(right(top - 6, top + h + 6, from)) + 18;
-        const clash = placed.find(q => q.x0 < x0 + ann.CW && x0 < q.x0 + ann.CW && q.top < top + h + 12 && top < q.bottom + 12);
-        if (!clash) break;
-        top = clash.bottom + 12;
+      const h = it.lines.length * 16, w = it.w, a = it.anchor;
+      let x0, top, near = null;
+      if (a) {
+        const B = a.box || { x: a.x, y: a.y, w: 0, h: 0 };
+        const cands = [];
+        for (const d of [16, 40, 72]) {
+          for (const y of [B.y, B.y + B.h / 2 - h / 2, B.y + B.h - h]) { cands.push({ x: B.x + B.w + d, y }); cands.push({ x: B.x - d - w, y }); }
+          for (const x of [B.x, B.x + B.w / 2 - w / 2, B.x + B.w - w]) { cands.push({ x, y: B.y - d - h }); cands.push({ x, y: B.y + B.h + d }); }
+        }
+        let best = null;
+        for (const c of cands) {
+          const n = { x: Math.round(c.x), y: Math.round(c.y), w, h };
+          const line = hairline(B, n);
+          if (!free(n, it, line)) continue;
+          const len = Math.abs(line[1].x - line[0].x) + Math.abs(line[1].y - line[0].y);
+          if (!best || len < best.len) best = { n, line, len };
+        }
+        if (best) { near = best; x0 = best.n.x; top = best.n.y; }
       }
-      placed.push({ x0, top, bottom: top + h });
+      if (!near) {
+        top = a ? a.y - 9 : 8;
+        const from = a ? a.x : Math.ceil(rm.width);
+        for (let tries = 0; tries < 40; tries++) {
+          x0 = Math.ceil(right(top - 6, top + h + 6, from)) + 18;
+          const clash = placed.find(q => q.x < x0 + w && x0 < q.x + q.w && q.y < top + h + 12 && top < q.y + q.h + 12);
+          if (!clash) break;
+          top = clash.y + clash.h + 12;
+        }
+      }
+      placed.push({ x: x0, y: top, w, h });
       part(it).push(halo(it), ...it.lines.map((l, i) => `<text class="ntext" x="${x0}" y="${r1(top + 12 + i * 16)}">${esc(l)}</text>`));
       if (a) {
-        const ty = top + 7, xm = x0 - 10;
-        // straight across to the note, unless that passes behind another box: then down below the drawing first
-        const own = it.a.target && it.a.target.id;
-        const behind = rm.nodes.some(n => n.x !== undefined && n.id !== own && n.x + n.w > a.x + 3 && n.x < xm && n.y < a.y && n.y + n.h > a.y);
-        const d = behind
-          ? `M${r1(a.x)} ${r1(a.y + 2)} V${r1(rm.height - 6)} H${r1(xm)} V${r1(ty)} H${r1(x0 - 3)}`
-          : `M${r1(a.x + 2)} ${r1(a.y)} H${r1(xm)}${Math.abs(ty - a.y) > 0.5 ? ` V${r1(ty)}` : ''} H${r1(x0 - 3)}`;
+        let d, pin;
+        if (near) {
+          const [p, q] = near.line;
+          pin = p;
+          d = Math.abs(p.x - q.x) < 0.5 || Math.abs(p.y - q.y) < 0.5 ? `M${r1(p.x)} ${r1(p.y)} L${r1(q.x)} ${r1(q.y)}` : `M${r1(p.x)} ${r1(p.y)} H${r1(q.x)} V${r1(q.y)}`;
+          if (Math.abs(p.y - q.y) > 0.5 && Math.abs(p.x - q.x) > 0.5 && (q.x === x0 - 3 || q.x === x0 + w + 3)) d = `M${r1(p.x)} ${r1(p.y)} V${r1(q.y)} H${r1(q.x)}`;
+        } else {
+          const ty = top + 7, xm = x0 - 10;
+          // straight across to the note, unless that passes behind another box: then down below the drawing first
+          const own = it.a.target && it.a.target.id;
+          const behind = rm.nodes.some(n => n.x !== undefined && n.id !== own && n.x + n.w > a.x + 3 && n.x < xm && n.y < a.y && n.y + n.h > a.y);
+          d = behind
+            ? `M${r1(a.x)} ${r1(a.y + 2)} V${r1(rm.height - 6)} H${r1(xm)} V${r1(ty)} H${r1(x0 - 3)}`
+            : `M${r1(a.x + 2)} ${r1(a.y)} H${r1(xm)}${Math.abs(ty - a.y) > 0.5 ? ` V${r1(ty)}` : ''} H${r1(x0 - 3)}`;
+          pin = a;
+        }
         body.push(`<path class="nline" d="${d}"/>`);
-        part(it).push(`<path class="nlinehi" d="${d}"/>`, `<circle class="npin" cx="${r1(a.x)}" cy="${r1(a.y)}" r="2.2"/>`);
+        part(it).push(`<path class="nlinehi" d="${d}"/>`, `<circle class="npin" cx="${r1(pin.x)}" cy="${r1(pin.y)}" r="2.2"/>`);
       }
-      W = Math.max(W, x0 + Math.max(...it.lines.map(l => l.length * 6.6)) + 16);
+      W = Math.max(W, x0 + w + 16);
       H = Math.max(H, Math.ceil(top + h) + 16);
     }
   } else if (ann) {

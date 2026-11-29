@@ -116,8 +116,9 @@ note pg : logos: [database postgresql] keeps the role icon and names the technol
 - **Without hints, at least as good as Mermaid.** Write nodes and links only, and the automatic layout must read
   at least as well as Mermaid's drawing of the same diagram. This is measured on 27 real diagrams, drawn three ways
   (as written, with hints, and by Mermaid) on the comparison page: `npm run build`, then `dist/compare.html`.
-- **With hints, the diagram you had in mind.** Rows and columns, `[span]`, `[bridge]`, side zones, `align`, `mark`,
-  `[gather]`, `tree`, notes, icons and logos: each is optional, and each says something the layout cannot guess.
+- **With hints, a neat and organised diagram** (maybe better than the one you had in mind). Rows and columns,
+  `[span]`, `[bridge]`, side zones, `align`, `mark`, `[gather]`, `tree`, notes, icons and logos: each is optional, and
+  each says something the layout cannot guess.
 - **Or let it search.** `npm run tune` (or the playground's Tune button) tries hundreds of layouts and keeps the
   clearest, saved as one line in your file.
 
