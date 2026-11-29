@@ -1,6 +1,6 @@
 // SVG to PNG with @resvg/resvg-js (optional). Text is drawn with the real Inter files when the font
 // devDependency is installed (the same font the layout measures), otherwise the PNG has shapes and no text.
-const { fontFile } = require('./measure.js');
+const { fontFile, monoFile } = require('./measure.js');
 let Resvg = null;
 try { ({ Resvg } = require('@resvg/resvg-js')); } catch (e) { /* PNGs are optional */ }
 
@@ -11,12 +11,14 @@ function toPng(svg, { zoom = 1.25, dark = false, crop = null } = {}) {
   if (!Resvg) throw new Error('PNG output needs @resvg/resvg-js: run npm install');
   // resvg ignores paint-order, so drop the halo; it does not read the CSS font shorthand, so spell it out
   let clean = svg.replace(/ halo/g, '').replace(/font:12px Inter,[^}]*\}/g, 'font-family:Inter;font-size:12px}');
-  // code runs in labels want a monospace font: the first of these found on the system (else they are drawn in Inter)
-  // (resvg takes one family name, not a list, so the list is replaced by that font's name)
-  const mono = [['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', 'DejaVu Sans Mono'], ['/System/Library/Fonts/Menlo.ttc', 'Menlo'],
+  // code runs in labels want a monospace font: JetBrains Mono from the font devDependency (0.6 em a glyph, as the
+  // engine measures code), so a PNG is the same on every system; else the first of these found on the system (else
+  // they are drawn in Inter). resvg takes one family name, not a list, so the list is replaced by that font's name
+  const own = monoFile(400) ? [[monoFile(400), 'JetBrains Mono'], [monoFile(700), null]] : null;
+  const mono = own ? own[0] : [['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', 'DejaVu Sans Mono'], ['/System/Library/Fonts/Menlo.ttc', 'Menlo'],
     ['C:\\Windows\\Fonts\\consola.ttf', 'Consolas']].find(([f]) => require('fs').existsSync(f));
   if (mono) clean = clean.replace(/font-family="ui-monospace[^"]*"/g, `font-family="${mono[1]}"`);
-  const files = [...[400, 500, 600, 700].flatMap(w => [fontFile(w), fontFile(w, true)]), mono && mono[0]].filter(Boolean);
+  const files = [...[400, 500, 600, 700].flatMap(w => [fontFile(w), fontFile(w, true)]), ...(own ? own.map(o => o[0]) : [mono && mono[0]])].filter(Boolean);
   const font = files.length ? { loadSystemFonts: false, fontFiles: files, defaultFontFamily: 'Inter' } : undefined;
   const img = new Resvg(clean, { background: dark ? '#181b21' : 'white', fitTo: { mode: 'zoom', value: zoom }, font }).render();
   if (!crop) return img.asPng();

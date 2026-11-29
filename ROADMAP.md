@@ -11,8 +11,8 @@ What is left to do, by theme, the most wanted first. What is done is described i
    named gathered sets (`[gather tokens]`) and `[apart]`, only if a real diagram needs them. Not done: a warning for
    a name that is both a tag and an icon (it would fire on every `[bridge]`, a Lucide icon too).
 2. **From Mermaid** (the owner's picks). Done: link styles (`==>` or `[main]` thick, `-x` or `[refused]` a cross
-   end) and text formatting (`**bold**`, `*italic*`, `` `code` ``). Left: a monospace font for code in the PNGs on
-   systems without DejaVu Sans Mono, Menlo or Consolas (they fall back to Inter, a little narrower than measured).
+   end) and text formatting (`**bold**`, `*italic*`, `` `code` ``), code drawn in JetBrains Mono in the PNGs on every
+   system (a font devDependency, 0.6 em a glyph as the engine measures code).
 3. **A smarter automatic layout** (the owner, November 2026: rather than recommend hints, find them). Hints that
    only place things are tried by the engine and kept when the drawing is clearer (`drawingCost`); hints that carry
    meaning stay opt-in; what the author writes wins. Done: the direction (a diagram with no direction and no placement

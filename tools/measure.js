@@ -1,6 +1,7 @@
 // Text measurement for Node: the engine's own (measureText, one table of Inter's advance widths, src/inter-metrics.js),
 // the same as every page uses, so a diagram is drawn the same in Node and in the browser. `fontFile(weight)` gives
-// the Inter font files, which the PNG renderer loads and tools/build-metrics.js reads the table from.
+// the Inter font files, which the PNG renderer loads and tools/build-metrics.js reads the table from; `monoFile` the
+// JetBrains Mono ones for code.
 const fs = require('fs');
 const path = require('path');
 const { measureText } = require('../src/trace.js');
@@ -16,4 +17,14 @@ function fontFile(weight, italic = false) {
   } catch (e) { return null; }
 }
 
-module.exports = { measure: measureText, fontFile, hasInter: () => !!fontFile(400) };
+// JetBrains Mono for code runs in the PNGs (every glyph 0.6 em wide, as the engine measures code), regular or bold
+function monoFile(weight = 400) {
+  const name = weight >= 600 ? '700Bold' : '400Regular';
+  try {
+    const dir = path.dirname(require.resolve('@expo-google-fonts/jetbrains-mono/package.json'));
+    const f = path.join(dir, name, `JetBrainsMono_${name}.ttf`);
+    return fs.existsSync(f) ? f : null;
+  } catch (e) { return null; }
+}
+
+module.exports = { measure: measureText, fontFile, monoFile, hasInter: () => !!fontFile(400) };
