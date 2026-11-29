@@ -3337,6 +3337,7 @@ function centreParents(rm, flowH) {
   }
 }
 
+const CHOICE_CACHE = new WeakMap();          // per diagram: the layout chosen for each state of the model
 async function chooseLayout(model, measure, ELK, tidy) {
   // Three ways to place frames, best valid one wins (fewest link bends, then the earlier one):
   //  1. per frame: each frame laid out by its own ELK run, then composed (null if it cannot)
@@ -3394,6 +3395,13 @@ async function chooseLayout(model, measure, ELK, tidy) {
   const forced = modes[env.TRACE_LAYOUT || (model.tuned && model.tuned.layout)];
   const tunedCyc = model.tuned && model.tuned.cycles === 'MODEL_ORDER' ? 'MODEL_ORDER' : undefined;
   if (forced) return (await layoutOnce(model, measure, ELK, forced[0], forced[1], forced[2], tunedCyc)) || layoutOnce(model, measure, ELK, false, false, false, tunedCyc);
+  // the same question asked again (a drawing drawn again once a try is undone) gets the same answer without the
+  // candidates being judged again: the choice is remembered by what the layout depends on
+  const sig = it => it.type === 'lane' ? '[' + it.axis + ':' + it.items.map(sig).join(',') + ']' : it.id || it.type;
+  const key = tidy && JSON.stringify([!!model.partsAcross, model.edges.filter(e => e.labelLayer).map(e => e.i), model.root.items.map(sig)]);
+  const memo = CHOICE_CACHE.get(model) || new Map();
+  CHOICE_CACHE.set(model, memo);
+  if (key && memo.has(key)) { const c = memo.get(key); return layoutOnce(model, measure, ELK, modes[c.m][0], modes[c.m][1], modes[c.m][2], c.cyc); }
   const tried = [];
   let last = null;
   // A link written against the order of the nodes (a -> b, with b above a) makes a cycle. ELK can break
@@ -3405,7 +3413,7 @@ async function chooseLayout(model, measure, ELK, tidy) {
   // without frames the three ways are the same layout, so only the plain one is tried
   for (const m of model.frames.size ? ['hier', 'hierwrap', 'flat', 'compound'] : ['compound', 'hierwrap']) {
     // folding into rows is only tried for a strip much wider than it is tall
-    if (m === 'hierwrap' && !(tried.length && tried[0].rm.width / tried[0].rm.height > 4 && !env.TRACE_NOWRAP && !model.noWrap)) continue;
+    if (m === 'hierwrap' && !(tried.length && tried[0].w0 / tried[0].h0 > 4 && !env.TRACE_NOWRAP && !model.noWrap)) continue;
     for (const cyc of cycles) {
       // ELK itself throws on a few combinations (fixed table ports with MODEL_ORDER cycle breaking): that way of placing is skipped
       let rm = null;
@@ -3419,9 +3427,11 @@ async function chooseLayout(model, measure, ELK, tidy) {
       const back = rm.edges.filter(({ e }) => { const A = at.get(e.a), B = at.get(e.b); if (!A || !B || e.a === e.b || order.indexOf(e.a) > order.indexOf(e.b)) return false; return flowH ? B.x + B.w <= A.x : B.y + B.h <= A.y; }).length;
       const bends = rm.edges.reduce((t, e) => t + Math.max(0, e.pts.length - 2), 0);
       // judged by the drawing's own cost once tidied up, as every other choice of the engine (it used to count
-      // bends only); the tidy-up works on a copy of its own (the winner is placed again and tidied for good)
-      const judged = tidy ? drawingCost(tidy(await layoutOnce(model, measure, ELK, modes[m][0], modes[m][1], modes[m][2], cyc))) : drawingCost(rm);
-      tried.push({ m, cyc, id: m + '|' + (cyc || ''), rm, bends, back, cost: judged, old: cost(rm, bends) });
+      // bends only): the candidate itself is tidied, once its bends and back links are counted (the winner is placed
+      // again and tidied for good)
+      const old = cost(rm, bends), w0 = rm.width, h0 = rm.height;
+      const judged = tidy ? drawingCost(tidy(rm)) : drawingCost(rm);
+      tried.push({ m, cyc, id: m + '|' + (cyc || ''), rm, bends, back, cost: judged, old, w0, h0 });
       if (env.TRACE_DEBUG) console.error(m, cyc || '', Math.round(rm.width) + 'x' + Math.round(rm.height), 'bends', bends, 'cost', cost(rm, bends).toFixed(1));
     }
   }
@@ -3434,6 +3444,7 @@ async function chooseLayout(model, measure, ELK, tidy) {
   const wins = c => c.m === 'hierwrap' ? c.old < best.old * 0.92 && c.cost < best.cost : c.cost < best.cost - 0.01;
   for (const c of tried.slice(1)) if (wins(c) || (c.cost <= best.cost && c.back < best.back)) best = c;
   // the model carries the state of the last run, so run the winner again if it was not last
+  if (key) memo.set(key, { m: best.m, cyc: best.cyc });
   return best.id === last && !tidy ? best.rm : layoutOnce(model, measure, ELK, modes[best.m][0], modes[best.m][1], modes[best.m][2], best.cyc);
 }
 

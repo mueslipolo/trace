@@ -51,7 +51,8 @@ What is left to do, by theme, the most wanted first. What is done is described i
 - The way of placing the zones is chosen by the drawing's cost once tidied up (it counted bends): held-out 162
   better, 23 fewer crossings. Left: the compound layout, where ELK sees the links between zones and straightens them
   itself, made good enough to be tried for every diagram, lanes included (today a row or column holding a zone
-  forces the per-zone layout); and the time this costs (the metrics run went from 46s to about 1m50s).
+  forces the per-zone layout); and the time this costs (the metrics run went from 46s to 57s, the largest diagrams
+  about twice as slow: the candidates' trial tidy-ups, mostly the router).
 - Boxes linked across a gap between zones lined up, so the links drop straight and the gap closes (the owner liked the
   mock-up of the hybrid case: 114px shorter); and AWS's 63px above its VPC, more than its title needs.
 - The OpenTelemetry held-out diagram stays busy (one node used by most of the diagram, no zones in the source).
