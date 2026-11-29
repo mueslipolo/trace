@@ -26,8 +26,10 @@ What is left to do, by theme, the most wanted first. What is done is described i
    (rows of boxes or zones fed by one node, span for the node that feeds a chosen row, bridge for a box between two
    zones): online-boutique 26%, multi-region-saas 19%, office-network 17% clearer. Tried and dropped: the order of
    siblings as a gene (swap two siblings): with the same budget it helped three held-out diagrams (multi-region-saas
-   up to 10 points) and hurt two more (office-network up to 33: the search spreads thinner). Next: `align` for linked
-   pairs; a placement solver (an exact model of positions, given ELK's order) is an option.
+   up to 10 points) and hurt two more (office-network up to 33: the search spreads thinner); and `align` for linked pairs as
+   a gene (every linked pair in different containers): no measurable gain (1327 against 1328 over six diagrams, two
+   runs each; the spread between runs is larger than the effect). A placement solver (an exact model of positions,
+   given ELK's order) stays an idea for later (the owner: not now).
    Target: close the gap between each held-out diagram and its `full/` version.
 
 ## Layout quality: open problems
