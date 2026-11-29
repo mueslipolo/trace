@@ -135,7 +135,7 @@ const short = label => label.replace(/rows ([^,]+)/, (m, r) => { const ids = r.s
   md.push('');
   md.push('## 2. A generation');
   md.push('');
-  md.push(`${POP} sets of knobs, each drawn and scored. The first is always the engine left to itself, so the result is never worse. The best eight of the first generation:`);
+  md.push(`${POP} sets of knobs, each drawn and scored ([how the score works](how-scoring-works.md)). The first is always the engine left to itself, so the result is never worse. The best eight of the first generation:`);
   md.push('');
   md.push('<table>');
   for (let i = 0; i < genCells.length; i += 4) {

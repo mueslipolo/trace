@@ -8,16 +8,16 @@
         "near": 0,
         "overlap": 0,
         "crossings": 39,
-        "bends": 690,
-        "border": 0,
+        "bends": 691,
+        "border": 1,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 1,
         "wide": 9,
         "hug": 0,
-        "cost": 4072,
-        "lines": 819,
-        "spread": 3459
+        "cost": 4079,
+        "lines": 820,
+        "spread": 3496
       }
     },
     "holdout": {
@@ -35,9 +35,9 @@
         "frameCover": 0,
         "wide": 2,
         "hug": 0,
-        "cost": 2826,
+        "cost": 2830,
         "lines": 504,
-        "spread": 1642
+        "spread": 1649
       }
     }
   }

@@ -2346,7 +2346,7 @@ function separateParallels(rm) {
 // keep their places.
 // (14px apart: the step had moved nothing for a while, a clearance bug, and the drawings settled without it;
 // it now parts ends that bunch up, as two links on one point, without reshaping the rest)
-function spreadEnds(rm, gap0 = 14) {
+function spreadEnds(rm, gap0 = 20) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   const T = 8;
   const ends = [];
@@ -5722,33 +5722,95 @@ function titleClear(rm, fr, sp, tw = fr.titleFit || fr.f.titleW || fr.f.title.le
     }));
 }
 
-// Zones that touch (one's border on another's, neither inside the other) put their titles in the same corner, the
-// first that is free for all of them; when no corner is, at least on the same side (right or left), each in that
-// side's free corner (the owner: the labels of touching zones in one place)
+// Zone titles placed alike at each level of nesting (the owner): the zones at one depth (the top-level ones, the ones
+// one level in, ...) all take the same orientation and the same place, each depth on its own. Level, in the first
+// corner with room in every zone of that depth; else turned, up the first side (left, then right) where every one
+// has room, a zone too short for its turned title growing taller where that room is free; else the way that suits
+// the most zones, the others taking their best place in that orientation, and a zone with no place at all in it
+// the other orientation when that gives it one
 function sameTitleCorners(rm) {
-  const fs = rm.frames.filter(f => f.f.title);
-  const contains = (g, f) => g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
-  const touch = (f, g) => !contains(f, g) && !contains(g, f) && (
-    ((Math.abs(f.y + f.h - g.y) < 3 || Math.abs(g.y + g.h - f.y) < 3) && Math.min(f.x + f.w, g.x + g.w) - Math.max(f.x, g.x) > 20) ||
-    ((Math.abs(f.x + f.w - g.x) < 3 || Math.abs(g.x + g.w - f.x) < 3) && Math.min(f.y + f.h, g.y + g.h) - Math.max(f.y, g.y) > 20));
-  const group = new Map(fs.map(f => [f, f]));
-  const root = f => { while (group.get(f) !== f) f = group.get(f); return f; };
-  for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) if (touch(fs[i], fs[j])) group.set(root(fs[i]), root(fs[j]));
-  const sets = new Map();
-  for (const f of fs) { const r = root(f); if (!sets.has(r)) sets.set(r, []); sets.get(r).push(f); }
-  for (const list of sets.values()) {
-    if (list.length < 2) continue;
-    const ok = (f, k) => titleClear(rm, f, cornerSpots(f)[k]);
-    const k = [0, 1, 2, 3].find(k => list.every(f => ok(f, k)));
-    if (k !== undefined) { for (const f of list) { f.titleCorner = TITLE_CORNERS[k]; f.titleEdge = k < 2 ? 'top' : 'bottom'; } continue; }
-    // the same side, right or left: any free place for the title in that half of each zone
-    for (const side of ['right', 'left']) {
-      list.forEach(f => { f.titleSide = side; });
-      const fits = list.every(f => { const sp = titleSpot(rm, f); if (!sp) return false; const cx = sp.a === 'up' ? sp.x : sp.a === 'end' ? sp.x - (f.titleFit || f.f.titleW || 60) / 2 : sp.x + (f.titleFit || f.f.titleW || 60) / 2; return side === 'right' ? cx >= f.x + f.w / 2 : cx <= f.x + f.w / 2; });
-      if (fits) { list.forEach(f => { delete f.titleEdge; }); break; }
-      list.forEach(f => { delete f.titleSide; });
+  const list = rm.frames.filter(f => f.f.title);
+  for (const f of list) { delete f.titleCorner; delete f.titleSide; delete f.titleTurn; delete f.titleLevel; delete f.titleEdge; }
+  const inside = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
+  const depth = f => rm.frames.filter(g => inside(g, f)).length;
+  const levels = new Map();
+  for (const f of list) { const d = depth(f); if (!levels.has(d)) levels.set(d, []); levels.get(d).push(f); }
+  const fits = (f, k) => titleClear(rm, f, cornerSpots(f)[k]);
+  for (const zs of levels.values()) {
+    const k = [0, 1, 2, 3].find(k => zs.every(f => fits(f, k)));
+    if (k !== undefined) { for (const f of zs) { f.titleCorner = TITLE_CORNERS[k]; f.titleLevel = true; } continue; }
+    const side = ['left', 'right'].find(sd => zs.every(f => turnedSpot(rm, f, [sd]) || canGrowForTurn(rm, f, sd)));
+    if (side) {
+      for (const f of zs) { if (!turnedSpot(rm, f, [side])) growForTurn(rm, f, side); f.titleTurn = side; }
+      continue;
+    }
+    // no one place fits every zone: the same orientation still, each zone in its own place where the shared one
+    // has no room (the corner most of them have room in, else the side). Level when every zone has a corner with
+    // room; else turned when every zone can turn up one side or the other; else the way more zones have room in
+    const counts = [0, 1, 2, 3].map(k => zs.filter(f => fits(f, k)).length);
+    const best = counts.indexOf(Math.max(...counts));
+    const level = zs.filter(f => [0, 1, 2, 3].some(k => fits(f, k))).length;
+    const sideOf = f => ['left', 'right'].find(sd => turnedSpot(rm, f, [sd])) || ['left', 'right'].find(sd => canGrowForTurn(rm, f, sd));
+    const turned = zs.filter(sideOf).length;
+    if (level < zs.length && turned > level) {
+      const nL = zs.filter(f => turnedSpot(rm, f, ['left']) || canGrowForTurn(rm, f, 'left')).length;
+      const main = nL * 2 >= zs.length ? 'left' : 'right', other = main === 'left' ? 'right' : 'left';
+      for (const f of zs) {
+        const sd = turnedSpot(rm, f, [main]) ? main : turnedSpot(rm, f, [other]) ? other : canGrowForTurn(rm, f, main) ? main : canGrowForTurn(rm, f, other) ? other : null;
+        // a zone with no room for its title turned stays level when a corner has room (a title with no place
+        // reads worse than one standing apart)
+        if (!sd) { const c = [0, 1, 2, 3].find(k => fits(f, k)); if (c !== undefined) { f.titleCorner = TITLE_CORNERS[c]; f.titleLevel = true; continue; } }
+        if (sd && !turnedSpot(rm, f, [sd])) growForTurn(rm, f, sd);
+        f.titleTurn = sd || main;
+      }
+    } else for (const f of zs) {
+      // likewise, a zone with no corner with room turns when it can
+      const sd = ![0, 1, 2, 3].some(k => fits(f, k)) && sideOf(f);
+      if (sd) { if (!turnedSpot(rm, f, [sd])) growForTurn(rm, f, sd); f.titleTurn = sd; continue; }
+      f.titleCorner = TITLE_CORNERS[best]; f.titleLevel = true;
     }
   }
+}
+
+// a zone too short for its title turned up its side grows taller: by a band below it (else above) where no box, other
+// zone or level stretch of a link is, the zones round it growing with it; true when its title then turns there
+function canGrowForTurn(rm, fr, side) { return growForTurn(rm, fr, side, true); }
+function growForTurn(rm, fr, side, dry = false) {
+  const tw = fr.f.titleW || fr.f.title.length * 6.5;
+  const need = Math.ceil(tw + 22 - fr.h);
+  if (need <= 0 || need > 60) return false;
+  const inside = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
+  const ov = (a, b, m) => a.x < b.x + b.w + m && b.x - m < a.x + a.w && a.y < b.y + b.h + m && b.y - m < a.y + a.h;
+  const anc = rm.frames.filter(g => inside(g, fr));
+  for (const below of [true, false]) {
+    const band = { x: fr.x, y: below ? fr.y + fr.h : fr.y - need, w: fr.w, h: need };
+    if (band.y < 0) continue;
+    const free = !rm.nodes.some(n => n.x !== undefined && ov(band, n, 4)) &&
+      !rm.frames.some(g => g !== fr && !anc.includes(g) && !inside(fr, g) && ov(band, g, 4)) &&
+      !rm.edges.some(r => r.pts && r.pts.some((q, i) => i && Math.abs(q.y - r.pts[i - 1].y) < 0.5 &&
+        ov(band, { x: Math.min(q.x, r.pts[i - 1].x), y: q.y, w: Math.abs(q.x - r.pts[i - 1].x), h: 0 }, 2)));
+    if (!free) continue;
+    // the zones round it keep 10px round it, growing where they must, into free room only
+    const was = [fr, ...anc].map(g => [g.x, g.y, g.w, g.h]);
+    if (!below) fr.y -= need;
+    fr.h += need;
+    let ok = true;
+    for (const g of anc) {
+      const y = Math.min(g.y, fr.y - 10), y2 = Math.max(g.y + g.h, fr.y + fr.h + 10);
+      if (y < g.y - 0.5 || y2 > g.y + g.h + 0.5) {
+        const grown = { x: g.x, y, w: g.w, h: y2 - y };
+        if (rm.frames.some(o => o !== g && !anc.includes(o) && !inside(g, o) && o !== fr && ov(grown, o, 4))) { ok = false; break; }
+        g.y = y; g.h = y2 - y;
+      }
+    }
+    const turns = ok && !!turnedSpot(rm, fr, [side]);
+    if (dry || !turns) [fr, ...anc].forEach((g, i) => { [g.x, g.y, g.w, g.h] = was[i]; });
+    if (turns) {
+      if (!dry) for (const g of [fr, ...anc]) rm.height = Math.max(rm.height, g.y + g.h + 16);
+      return true;
+    }
+  }
+  return false;
 }
 
 function titleClearTight(rm, sp, tw) {
@@ -5766,50 +5828,51 @@ function titleClearTight(rm, sp, tw) {
 }
 
 function titleSpot(rm, fr, edge, tightOnly, turn) {
-  // first corner where the title clears every node (edge 'top' or 'bottom' keeps to that edge); then the free place
-  // along the top edge, then the bottom edge, nearest the right; then down the right side, then the left, nearest a
-  // corner. The corner the zones touching this one share comes first (titleCorner); a side they share (titleSide)
-  // keeps to the places in that half
+  // A zone's title stands in a corner or turned up a side, never in between: a title along an edge with a link
+  // between it and the border reads as that link's label (the owner). The first corner with room round it (edge
+  // 'top' or 'bottom' keeps to that edge), the corner the zones touching this one share first (titleCorner), a side
+  // they share (titleSide) keeping to its two corners; then the title turned up a side; then a tight corner (clear,
+  // with no room), with nothing between it and the borders of its corner
   const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
   let spots = cornerSpots(fr);
   if (fr.titleBottom) spots.push(...spots.splice(0, 2));
   if (fr.titleLeft) spots.unshift({ x: fr.x + 10, y: fr.y + 17, a: 'start' });
-  if (fr.titleCorner) { const c = cornerSpots(fr)[TITLE_CORNERS.indexOf(fr.titleCorner)]; spots = [c, ...spots.filter(sp => sp.x !== c.x || sp.y !== c.y)]; }
-  const along = [];
-  for (const [y, base] of [[fr.y + 20, 0], [fr.y + fr.h - 10, 1]]) if (!edge || (edge === 'top') === !base) for (let x = fr.x + fr.w - 12; x >= fr.x + 12 + tw; x -= 6) along.push({ x, y, a: 'end' });
-  const sides = [];
-  if (!edge) {
-    const down = [];
-    for (let y = fr.y + 26; y <= fr.y + fr.h - 16; y += 6) down.push({ x: fr.x + fr.w - 12, y, a: 'end' }, { x: fr.x + 12, y, a: 'start' });
-    const toCorner = q => Math.min(q.y - fr.y, fr.y + fr.h - q.y);
-    sides.push(...down.sort((u, v) => toCorner(u) - toCorner(v)));
-  }
+  // the diagram's corner first, then the corner on the same side, then the one on the same edge, then the last
+  if (fr.titleCorner) { const all = cornerSpots(fr), i = TITLE_CORNERS.indexOf(fr.titleCorner); spots = [i, i ^ 2, i ^ 1, i ^ 3].map(j => all[j]); }
   if (edge) spots = spots.filter(sp => edge === 'top' ? sp.y < fr.y + fr.h / 2 : sp.y > fr.y + fr.h / 2);
   const half = sp => { if (!fr.titleSide) return true; const cx = sp.a === 'end' ? sp.x - tw / 2 : sp.x + tw / 2; return fr.titleSide === 'right' ? cx >= fr.x + fr.w / 2 : cx <= fr.x + fr.w / 2; };
-  // a place with room round it first; when there is none, a tight one (clear, with no room)
-  const order = fr.titleSide ? [spots, sides.filter(q => (q.a === 'end') === (fr.titleSide === 'right')), along] : [spots, along, sides];
+  // nothing between the title and the two borders of its corner
+  const tucked = sp => {
+    const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 11;
+    const R = { x: sp.a === 'end' ? x0 : fr.x, y: sp.y < fr.y + fr.h / 2 ? fr.y : y0, x2: sp.a === 'end' ? fr.x + fr.w : x0 + tw, y2: sp.y < fr.y + fr.h / 2 ? y0 + 14 : fr.y + fr.h };
+    return !rm.edges.some(r => r.pts && !r.e.lifeline && r.pts.some((q, i) => {
+      if (!i) return false;
+      const a = r.pts[i - 1];
+      return Math.min(a.x, q.x) < R.x2 && R.x < Math.max(a.x, q.x) && Math.min(a.y, q.y) < R.y2 && R.y < Math.max(a.y, q.y);
+    }));
+  };
+  // the titles at this depth turned (sameTitleCorners): this one too, where it has room, else where it fits best
+  if (fr.titleTurn && !edge && turn !== false) return turnedSpot(rm, fr, [fr.titleTurn]) || (tightOnly === false ? null : turnedSpot(rm, fr, [fr.titleTurn], true));
   for (const tight of tightOnly === false ? [false] : [false, true]) {
-    const clear = sp => titleClear(rm, fr, sp, tw, tight);
-    // with a side shared, the places down that side come before the places along the top and bottom edges
-    for (const list of order) { const sp = list.find(q => half(q) && clear(q)); if (sp) return sp; }
-    if (fr.titleSide) for (const list of [spots, along, sides]) { const sp = list.find(clear); if (sp) return sp; }
-    // no level place with room: the title turned up the zone's left edge (or right), only when it has to (the owner)
-    if (!tight && !edge && turn !== false) { const sp = turnedSpot(rm, fr); if (sp) return sp; }
+    const clear = sp => titleClear(rm, fr, sp, tw, tight) && (!tight || tucked(sp));
+    let sp = spots.find(q => half(q) && clear(q));
+    if (sp) return sp;
+    if (!tight && !edge && turn !== false && !fr.titleLevel) { sp = turnedSpot(rm, fr); if (sp) return sp; }
+    if (fr.titleSide) { sp = spots.find(clear); if (sp) return sp; }
   }
   return null;
 }
 
 // A title turned to read up a zone's side, in the strip between its border and its boxes, where a box standing on
 // the border between two stacked zones (a firewall) never reaches: centred in the longest stretch of that side that
-// no box, link, label or other zone comes near. Left side first (the right when the touching zones share it); none
-// for a zone named with a logo. A place { x, y, a: 'up' }: the text's baseline at x, its middle at y.
-function turnedSpot(rm, fr) {
-  if (fr.f.logo) return null;
+// no box, link, label or other zone comes near, as high as it is clear. Left side first (the right when the touching
+// zones share it); a logo turns with its title. A place { x, y, a: 'up' }: the text's baseline at x, its middle at y.
+function turnedSpot(rm, fr, only, loose = false) {
   const tw = fr.f.titleW || fr.f.title.length * 6.5;
-  if (tw + 20 > fr.h) return null;
+  if (tw + 20 > fr.h && !loose) return null;
   const contains = (g, f) => g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
   const anc = rm.frames.filter(g => g !== fr && contains(g, fr));
-  const sides = fr.titleSide === 'right' ? ['right', 'left'] : ['left', 'right'];
+  const sides = only || (fr.titleSide === 'right' ? ['right', 'left'] : ['left', 'right']);
   for (const side of sides) {
     const x = side === 'left' ? fr.x + 12 : fr.x + fr.w - 6;
     const bx = x - 9, bw = 11.5;                 // the turned glyphs, ascenders to the left of the baseline
@@ -5828,12 +5891,10 @@ function turnedSpot(rm, fr) {
         return near(Math.min(a.x, q.x), Math.min(a.y, q.y), Math.abs(a.x - q.x), Math.abs(a.y - q.y), 3, 8);
       }));
     };
-    // the longest run of clear places, its middle
-    let best = null, run = [];
-    for (let y = fr.y + 10 + tw / 2; y <= fr.y + fr.h - 10 - tw / 2 + 0.01; y += 3) {
-      if (clear(y)) { run.push(y); if (!best || run.length > best.length) best = run.slice(); } else run = [];
-    }
-    if (best) return { x, y: best[Math.floor((best.length - 1) / 2)] + (best.length % 2 ? 0 : 1.5), a: 'up' };
+    // as high up the side as it is clear, so the turned titles of a diagram line up as corner titles do
+    for (let y = fr.y + 10 + tw / 2; y <= fr.y + fr.h - 10 - tw / 2 + 0.01; y += 3) if (clear(y)) return { x, y, a: 'up' };
+    // loose: no place has room, the title still turned (its depth's titles are): the top of the side
+    if (loose) return { x: side === 'left' ? fr.x + 12 : fr.x + fr.w - 6, y: fr.y + (tw + 20 > fr.h ? fr.h / 2 : 10 + tw / 2), a: 'up' };
   }
   return null;
 }
@@ -5880,7 +5941,12 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
         ttext = `${esc(fr.f.title.slice(0, n).trimEnd())}…<title>${esc(fr.f.title)}</title>`;
       }
       const zl = fr.f.logo && logoData(fr.f.logo);
-      if (zl) {
+      if (zl && sp.a === 'up') {
+        // turned: the logo and the title together, read upwards
+        const ltw = fr.f.titleW || tw, lx = sp.x - ltw / 2;
+        out.push(`<g transform="rotate(-90 ${r1(sp.x)} ${r1(sp.y)})"><g class="logo-soft" transform="translate(${r1(lx)} ${r1(sp.y - 10)}) scale(${r1(12 / 24 * 1000) / 1000})"><path d="${zl.d}"/></g>` +
+          `<text class="ztitle muted" x="${r1(lx + 16)}" y="${r1(sp.y)}">${esc(fr.f.title)}</text></g>`);
+      } else if (zl) {
         // the logo before the title, both in the title's grey
         const tx0 = sp.a === 'end' ? sp.x - (fr.f.textW || tw - 16) : sp.x + 16;
         out.push(`<g class="logo-soft" transform="translate(${r1(tx0 - 16)} ${r1(sp.y - 10)}) scale(${r1(12 / 24 * 1000) / 1000})"><path d="${zl.d}"/></g>`);
@@ -6301,6 +6367,8 @@ function labelBlocked(rm, r) {
 // through a box, labels crossed by a link, links across half the page, two links on one point of a box, zone titles
 // with no clean place, disorder (boxes on many edge lines, uneven gaps between them), and a page
 // shape far from a screen or a sheet (wider than 3:1 or taller than 1:1.25). The engine compares its own candidates with it (the direction today).
+// The drawing's cost: every fault adds to it, the lowest wins. Explained term by term in docs/how-scoring-works.md:
+// a change here changes that page too
 function drawingCost(rm) {
   const E = rm.edges.filter(r => r.pts && r.pts.length > 1 && !r.e.rail && r.e.a !== r.e.b);
   const eq = (a, b) => Math.abs(a - b) < 0.5;
@@ -6366,9 +6434,8 @@ function drawingCost(rm) {
     const mu = gap.reduce((t, v) => t + v, 0) / gap.length;
     if (mu > 0) cost += 1.5 * ns.length * Math.sqrt(gap.reduce((t, v) => t + (v - mu) ** 2, 0) / gap.length) / mu;
   }
-  // a zone whose title has no clean place (it will be squeezed or the zone grows a band for it)
-  // a zone title with no level place with room round it; turned up its side, a little
-  for (const fr of rm.frames) if (fr.f && fr.f.title) { const sp = titleSpot(rm, fr, null, false); cost += !sp ? 3 : sp.a === 'up' ? 1 : 0; }
+  // a zone title with no place with room round it (in a corner, or turned up the side)
+  for (const fr of rm.frames) if (fr.f && fr.f.title && !titleSpot(rm, fr, null, false)) cost += 3;
   const ratio = rm.width / rm.height;
   return cost + 8 * Math.max(0, Math.log2(ratio / 3)) + 8 * Math.max(0, Math.log2(0.8 / ratio));
 }

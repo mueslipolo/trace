@@ -1,0 +1,85 @@
+// Writes docs/how-scoring-works.md: every term of the drawing's cost (drawingCost in src/trace.js), with a small
+// picture of the fault and of the same thing without it. Part of npm run build:docs; a change to the score changes
+// the TERMS below in the same commit.
+const fs = require('fs');
+const path = require('path');
+const { toPng, available } = require('./png.js');
+const { sketch } = require('./algorithm-sketches.js');
+
+const root = path.join(__dirname, '..');
+const imgDir = path.join(root, 'docs/images/score');
+const O = { orange: true };
+const guide = { orange: true, dashed: true, noArrow: true };
+
+// [id, title, price, explanation, [costly sketch, its caption], [clear sketch, its caption]]
+const TERMS = [
+  ['Links', null],
+  ['bend', 'A bend', '1 for each bend', 'Every turn is one more thing for the eye to follow.',
+    [{ nodes: [['A', 50, 40], ['B', 210, 110]], links: [[[[72, 40], [130, 40], [130, 110], [188, 110]], O]] }, '2 bends: costs 2'],
+    [{ nodes: [['A', 50, 75], ['B', 210, 75]], links: [[[[72, 75], [188, 75]]]] }, 'straight: costs 0']],
+  ['crossing', 'Two links crossing', '3 for each crossing', 'The fault people notice first. Links that share a box are not counted: they meet there anyway.',
+    [{ nodes: [['A', 50, 40], ['B', 50, 110], ['C', 210, 40], ['D', 210, 110]], links: [[[[72, 40], [130, 40], [130, 110], [188, 110]], O], [[[72, 110], [110, 110], [110, 75], [150, 75], [150, 40], [188, 40]], O]] }, '1 crossing: costs 3 (and 6 for the bends)'],
+    [{ nodes: [['A', 50, 40], ['B', 50, 110], ['C', 210, 40], ['D', 210, 110]], links: [[[[72, 40], [188, 40]]], [[[72, 110], [188, 110]]]] }, 'no crossing: costs 0']],
+  ['through', 'A link through a box', '10', 'The box hides where the link goes, and the link seems to start or end at that box.',
+    [{ nodes: [['A', 40, 75], ['B', 130, 75, 44, 22, O], ['C', 220, 75]], links: [[[[62, 75], [198, 75]], O]] }, 'A to C through B: costs 10'],
+    [{ nodes: [['A', 40, 75], ['B', 130, 75], ['C', 220, 75]], links: [[[[40, 64], [40, 35], [220, 35], [220, 64]]]] }, 'round B: costs 2 (its bends)']],
+  ['border', 'A link along a zone border', '5', 'Closer than 8px to the border for over 20px, the link reads as part of the border.',
+    [{ frames: [[20, 30, 220, 90, 'zone']], nodes: [['A', 70, 75], ['B', 190, 75]], links: [[[[70, 86], [70, 118], [190, 118], [190, 86]], O]] }, 'along the bottom border: costs 5'],
+    [{ frames: [[20, 30, 220, 90, 'zone']], nodes: [['A', 70, 75], ['B', 190, 75]], links: [[[[92, 75], [168, 75]]]] }, 'inside the zone: costs 0']],
+  ['overlap', 'Two links on top of each other', '5', 'Closer than 8px for over 8px, two links read as one. Branches of one bus, and two links between the same boxes, are not counted.',
+    [{ nodes: [['A', 50, 40], ['B', 50, 110], ['C', 210, 75]], links: [[[[72, 40], [140, 40], [140, 73], [188, 73]], O], [[[72, 110], [143, 110], [143, 77], [188, 77]], O]] }, 'one shared stretch: costs 5'],
+    [{ nodes: [['A', 50, 40], ['B', 50, 110], ['C', 210, 75]], links: [[[[72, 40], [120, 40], [120, 68], [188, 68]]], [[[72, 110], [160, 110], [160, 82], [188, 82]]]] }, 'apart: costs 0']],
+  ['point', 'Two links at one point of a box', '5', 'Two links leaving or reaching a box at the same point read as one line. A bus, and links meeting a table row on purpose, are not counted.',
+    [{ nodes: [['A', 50, 40], ['B', 50, 110], ['C', 210, 75]], links: [[[[72, 40], [140, 40], [140, 75], [188, 75]], O], [[[72, 110], [140, 110], [140, 75], [188, 75]], O]] }, 'one arrowhead for two links: costs 5'],
+    [{ nodes: [['A', 50, 40], ['B', 50, 110], ['C', 210, 75]], links: [[[[72, 40], [140, 40], [140, 69], [188, 69]]], [[[72, 110], [150, 110], [150, 81], [188, 81]]]] }, 'two arrowheads: costs 0']],
+  ['long', 'A link longer than half the drawing', '3', 'Longer than half the drawing\'s width plus height, a link sent round the whole drawing is hard to follow.',
+    [{ nodes: [['A', 50, 40], ['B', 130, 40], ['C', 210, 40], ['D', 50, 110]], links: [[[[72, 40], [108, 40]]], [[[152, 40], [188, 40]]], [[[232, 40], [248, 40], [248, 135], [50, 135], [50, 121]], O]] }, 'C back to D round everything: costs 3'],
+    [{ nodes: [['A', 50, 40], ['B', 130, 40], ['C', 210, 40], ['D', 210, 110]], links: [[[[72, 40], [108, 40]]], [[[152, 40], [188, 40]]], [[[210, 51], [210, 99]]]] }, 'D next to C: costs 0']],
+  ['label', 'A label crossed by a link', '3', 'A label with a line through it can no longer be read cleanly.',
+    [{ nodes: [['A', 40, 50], ['B', 220, 50], ['C', 130, 125]], links: [[[[62, 50], [198, 50]], { label: { text: '443/tcp', at: [130, 46] } }], [[[130, 20], [130, 114]], O]] }, 'the label under the line: costs 3'],
+    [{ nodes: [['A', 40, 50], ['B', 220, 50], ['C', 130, 125]], links: [[[[62, 50], [198, 50]], { label: { text: '443/tcp', at: [170, 46] } }], [[[130, 20], [130, 114]]]] }, 'the label beside it: costs 0']],
+  ['Order', null],
+  ['lines', 'Boxes lined up', '3 for each line', 'Count the different places where boxes start: their left edges, and their top edges. Boxes that share a left edge (or a top edge) share one line. Each line costs as much as a crossing, so a drawing whose boxes stand in a few rows and columns, like a grid, costs less than one whose boxes are scattered.',
+    [{ nodes: [['A', 50, 35], ['B', 160, 50], ['C', 80, 115], ['D', 205, 100]], links: [[[[28, 10], [28, 145]], guide], [[[138, 10], [138, 145]], guide], [[[58, 10], [58, 145]], guide], [[[183, 10], [183, 145]], guide]] }, '4 different left edges (and 4 tops): costs 24'],
+    [{ nodes: [['A', 70, 40], ['B', 190, 40], ['C', 70, 110], ['D', 190, 110]], links: [[[[48, 10], [48, 145]], guide], [[[168, 10], [168, 145]], guide]] }, '2 left edges (and 2 tops): costs 12']],
+  ['spread', 'Boxes evenly spread', '1.5 × the boxes × how uneven the gaps are', 'For each box, measure the gap to its nearest neighbour. When every box has about the same gap the drawing reads calm; when some boxes huddle and others stand far off, it looks careless. The cost grows with how much those gaps differ (their standard deviation divided by their average) and with the number of boxes.',
+    [{ nodes: [['A', 35, 75, 40], ['B', 82, 75, 40], ['C', 225, 75, 40]], links: [[[[55, 92], [62, 92]], { ...guide, label: { text: '7', at: [58, 106] } }], [[[102, 92], [205, 92]], { ...guide, label: { text: '103', at: [153, 106] } }]] }, 'gaps of 7, 7 and 103: costs about 5'],
+    [{ nodes: [['A', 50, 75, 40], ['B', 130, 75, 40], ['C', 210, 75, 40]], links: [[[[70, 92], [110, 92]], { ...guide, label: { text: '40', at: [90, 106] } }], [[[150, 92], [190, 92]], { ...guide, label: { text: '40', at: [170, 106] } }]] }, 'gaps of 40, 40 and 40: costs 0']],
+  ['Zone titles', null],
+  ['title', 'A zone title with no place with room', '3', 'A title stands in a corner, or turned up the zone\'s side, never in between: a title along an edge with a link between it and the border reads as that link\'s label. Its place keeps 8px from boxes and links, 6px from labels and 14px from a box standing on the border. Zones at one depth of nesting take the same orientation and, where they can, the same place. A title with no such place is squeezed, or drawn over the links.',
+    [{ frames: [[20, 20, 220, 110, '']], nodes: [['A', 90, 80], ['B', 190, 80]], links: [[[[170, 0], [170, 69]]]], texts: [['zone', 150, 36, 'end', true]] }, 'beside the link, as if its label: costs 3'],
+    [{ frames: [[20, 20, 220, 110, '']], nodes: [['A', 90, 80], ['B', 190, 80]], links: [[[[170, 0], [170, 69]]]], texts: [['zone', 34, 56, 'middle', false, true]] }, 'turned up the side: costs 0']],
+  ['Shape', null],
+  ['shape', 'A drawing too wide or too tall', '8 × log2(width ÷ height ÷ 3) when wider than 3:1; 8 × log2(0.8 ÷ (width ÷ height)) when taller than 1:1.25', 'A long strip fits neither a page nor a screen.',
+    [{ nodes: [['A', 22, 75, 30], ['B', 70, 75, 30], ['C', 118, 75, 30], ['D', 166, 75, 30], ['E', 214, 75, 30]], links: [[[[37, 75], [55, 75]]], [[[85, 75], [103, 75]]], [[[133, 75], [151, 75]]], [[[181, 75], [199, 75]]]] }, 'about 6:1: costs 8'],
+    [{ nodes: [['A', 70, 40, 30], ['B', 130, 40, 30], ['C', 190, 40, 30], ['D', 100, 110, 30], ['E', 160, 110, 30]], links: [[[[85, 40], [115, 40]]], [[[145, 40], [175, 40]]], [[[190, 51], [190, 75], [160, 75], [160, 99]]], [[[145, 110], [115, 110]]]] }, 'about 2:1: costs 0']],
+];
+
+function build() {
+  fs.mkdirSync(imgDir, { recursive: true });
+  const md = ['# How Trace scores a drawing', '',
+    'Trace often draws a diagram several ways (going down or going right, zones side by side or stacked, and the tuner\'s many tries) and keeps the clearest one. "Clearest" is one number, the drawing\'s **cost** (`drawingCost` in `src/trace.js`): every fault adds to it, and the lowest cost wins. The same number judges a change to the engine: on the held-out diagrams (`npm run metrics`), a change may not raise the total.', '',
+    'The cost is the sum of the faults below. A crossing, 3, is the unit most faults are priced against. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.', ''];
+  for (const t of TERMS) {
+    if (t[1] === null) { md.push(`## ${t[0]}`, ''); continue; }
+    const [id, title, price, why, [bad, badCap], [good, goodCap]] = t;
+    md.push(`### ${title}: ${price}`, '', why, '');
+    if (available()) {
+      fs.writeFileSync(path.join(imgDir, `${id}.costly.png`), toPng(sketch(bad), { zoom: 1.5 }));
+      fs.writeFileSync(path.join(imgDir, `${id}.clear.png`), toPng(sketch(good), { zoom: 1.5 }));
+    }
+    md.push('<table><tr>',
+      `<td valign="top" width="50%"><img src="images/score/${id}.costly.png" alt="${title}: the fault" width="100%"><br><sub>${badCap}</sub></td>`,
+      `<td valign="top" width="50%"><img src="images/score/${id}.clear.png" alt="${title}: without it" width="100%"><br><sub>${goodCap}</sub></td>`,
+      '</tr></table>', '');
+  }
+  md.push('## Where the score is used', '',
+    '- **Choosing a layout.** When nothing written decides it (the direction, zones side by side, how cycles are broken), the engine draws the diagram more than one way and keeps the lowest cost. Going down is kept unless going right costs over 3 less.',
+    '- **Tuning.** `npm run tune` and the playground\'s Tune button search the layout knobs for the lowest cost (see [how tuning works](how-tuning-works.md)).',
+    '- **Judging a change.** `npm run metrics -- --check` fails when the held-out set\'s total cost, or any hard fault, is higher than the saved baseline. When the score itself changes, the baseline\'s drawings are scored again with the new one (`TRACE_SCORER`), so the totals compare like with like.', '');
+  fs.writeFileSync(path.join(root, 'docs/how-scoring-works.md'), md.join('\n'));
+  console.log(`wrote docs/how-scoring-works.md: ${TERMS.filter(t => t[1] !== null).length} terms`);
+}
+
+if (require.main === module) build();
+module.exports = { TERMS };

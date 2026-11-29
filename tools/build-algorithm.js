@@ -43,7 +43,7 @@ const STEPS = [
   ['placeLabels', 'Labels placed', 'Each label goes beside its link where it covers nothing.'],
   ['roomForTitles', 'Room for titles', 'A link through the title corner slides along its box; failing that, the zone grows a band for its title; when nothing makes room, the title turns up the zone\'s side.'],
   ['alignTitleEdges', 'Titles in line', 'Zones side by side put their titles on the same edge.'],
-  ['sameTitleCorners', 'Touching zones, one corner', 'Zones that touch put their titles in the same corner, or at least on the same side.'],
+  ['sameTitleCorners', 'Titles alike at each depth', 'The zones at one depth of nesting take the same orientation and place: one corner for all, else all turned up the side.'],
   ['sameSizeFrames', 'Same size', 'Zones written `same-width` or `same-height` grow to one size.'],
   ['fitCanvas', 'Cut to size', 'The drawing is cut to what it holds, with a margin.'],
 ];
@@ -224,7 +224,7 @@ if (require.main === module) (async () => {
 
   const md = [];
   md.push('# How Trace lays out a diagram', '');
-  md.push('Pictures first: every picture below is drawn by the engine itself (`npm run build:docs`). In each step, what changed is in orange.', '');
+  md.push('Pictures first: every picture below is drawn by the engine itself (`npm run build:docs`). In each step, what changed is in orange. Where the engine draws a diagram more than one way, it keeps the drawing with the lowest cost ([how the score works](how-scoring-works.md)).', '');
 
   // overview: the text, ELK's result, the finished drawing
   const ov = await stagesOf(OVERVIEW);

@@ -1,6 +1,6 @@
 # How Trace lays out a diagram
 
-Pictures first: every picture below is drawn by the engine itself (`npm run build:docs`). In each step, what changed is in orange.
+Pictures first: every picture below is drawn by the engine itself (`npm run build:docs`). In each step, what changed is in orange. Where the engine draws a diagram more than one way, it keeps the drawing with the lowest cost ([how the score works](how-scoring-works.md)).
 
 ## The journey
 
@@ -497,7 +497,7 @@ Ends on one side of a node are pushed apart, in the order their links go.
 </tr>
 </table>
 
-<sub>From [Analytics platform, sources to dashboards](#examples-cases-data-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Network boundaries](#examples-playground-network-boundaries-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -728,7 +728,7 @@ A link through the title corner slides along its box; failing that, the zone gro
 </tr>
 </table>
 
-<sub>From [Analytics platform, sources to dashboards](#examples-cases-simple-data-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [CI/CD with canary releases](#examples-cases-simple-cicd-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -755,24 +755,36 @@ Zones side by side put their titles on the same edge.
 </tr>
 </table>
 
-<sub>From [Network boundaries](#examples-playground-network-boundaries-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Zero trust and security operations](#examples-holdout-security-operations-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
 <!-- step: sameTitleCorners -->
-### 26. Touching zones, one corner
+### 26. Titles alike at each depth
 
-Zones that touch put their titles in the same corner, or at least on the same side.
+The zones at one depth of nesting take the same orientation and place: one corner for all, else all turned up the side.
 
 <table>
 <tr><th>Before</th><th>After</th></tr>
 <tr>
-<td valign="top"><img src="images/algo/sameTitleCorners.sketch-before.png" alt="Touching zones, one corner, sketched: before" width="100%"></td>
-<td valign="top"><img src="images/algo/sameTitleCorners.sketch-after.png" alt="Touching zones, one corner, sketched: after" width="100%"></td>
+<td valign="top"><img src="images/algo/sameTitleCorners.sketch-before.png" alt="Titles alike at each depth, sketched: before" width="100%"></td>
+<td valign="top"><img src="images/algo/sameTitleCorners.sketch-after.png" alt="Titles alike at each depth, sketched: after" width="100%"></td>
 </tr>
 </table>
 
-<sub>No diagram in `examples/` shows it visibly at the moment.</sub>
+<details><summary>In a real diagram</summary>
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td valign="top"><img src="images/algo/sameTitleCorners.before.png" alt="Titles alike at each depth: before" width="100%"></td>
+<td valign="top"><img src="images/algo/sameTitleCorners.after.png" alt="Titles alike at each depth: after" width="100%"></td>
+</tr>
+</table>
+
+<sub>From [eShop reference application](#examples-holdout-eshop-trace), the clearest case among the diagrams in `examples/`.</sub>
+
+</details>
 
 <!-- step: sameSizeFrames -->
 ### 27. Same size
@@ -855,59 +867,6 @@ frame ops "orchestration and quality" [grey side span] {
   airflow [muted calendar-clock]: Airflow | schedules dbt runs
   dq [list-checks]: Data quality checks | Great Expectations
   alert [bad bell]: Alert data on-call
-}
-
-app -> debezium
-logs -> flink
-saas -> fivetran
-debezium -> bronze
-flink -> bronze
-fivetran -> bronze
-bronze -> silver : dbt
-silver -> gold : dbt
-gold -> bi
-gold -> ml
-gold -> rev
-silver -> dq
-dq -> alert [bad] : fail
-airflow --> silver [muted]
-airflow --> gold [muted]
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-cases-simple-data-trace"></a>
-**Analytics platform, sources to dashboards** (`examples/cases/simple/data.trace`)
-
-<!-- source examples/cases/simple/data.trace -->
-<details><summary>Trace source</summary>
-
-```
-title "Analytics platform, sources to dashboards"
-
-store app: App Postgres
-logs: Clickstream | via Kafka
-saas: SaaS tools | Salesforce, Stripe, Zendesk
-
-debezium: Debezium | CDC
-flink: Flink | streaming
-fivetran: Fivetran | hourly syncs
-
-frame lake "lakehouse, Iceberg on S3" [blue] {
-  store bronze: bronze | raw, append-only
-  store silver: silver | cleaned, deduplicated
-  store gold: gold | business marts
-}
-
-bi: BI dashboards | Looker
-ml: ML features | Feast
-rev: Reverse ETL | to CRM
-
-frame ops "orchestration and quality" [grey] {
-  airflow [muted]: Airflow | schedules dbt runs
-  dq: Data quality checks | Great Expectations
-  alert [bad]: Alert data on-call
 }
 
 app -> debezium
@@ -2056,6 +2015,87 @@ who -> owner [dashed] : owner or superuser
 purge -> trig
 trig -> deleted [ok] : yes
 trig -> refuse [bad] : no
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-security-operations-trace"></a>
+**Zero trust and security operations** (`examples/holdout/security-operations.trace`)
+
+<!-- source examples/holdout/security-operations.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Written for Trace, modelled on a common zero-trust and security-operations setup (MDM and EDR on devices, SSO with MFA, access proxy, log pipeline, SIEM, SOAR, privileged access); frozen at its first draft
+title "Zero trust and security operations"
+direction down
+
+frame endpoints "Endpoints" [blue] {
+  laptops [laptop]: Staff laptops | MDM enrolled
+  phones [smartphone]: Mobile phones
+  edr [shield]: EDR agent | on every device
+}
+
+frame identity "Identity" [purple] {
+  idp [key]: SSO / IdP | SAML, OIDC
+  mfa [fingerprint]: MFA | push, FIDO2
+  mdm [tablet-smartphone]: MDM | device posture
+}
+
+ztna [lock]: Zero-trust access proxy
+waf [shield]: WAF | public apps
+
+frame apps "Applications" [green] {
+  hr [users]: HR system
+  crm [contact]: CRM
+  git [git-branch]: Git hosting
+  wiki [book-open]: Wiki
+}
+
+frame admin "Privileged access" [orange] {
+  pam [vault]: PAM vault | session recording
+  bastion [terminal]: Jump host
+  prod [server]: Production servers
+}
+
+frame soc "Security operations" [grey] {
+  collector [funnel]: Log collector
+  siem [monitor]: SIEM | correlation, detections
+  soar [workflow]: SOAR | playbooks
+  ti [radar]: Threat intelligence feed
+  vuln [scan]: Vulnerability scanner
+  tickets [ticket]: Ticketing
+}
+
+analysts [user]: SOC analysts
+
+laptops -> ztna : every request
+phones -> ztna : every request
+ztna -> idp : who is it?
+idp -> mfa : second factor
+ztna -> mdm : device healthy?
+ztna -> hr
+ztna -> crm
+ztna -> git
+ztna -> wiki
+waf -> crm
+pam -> bastion : brokered session
+bastion -> prod : SSH
+idp -> pam : SSO
+edr -> collector [dashed] : telemetry
+idp -> collector [dashed] : sign-in logs
+ztna -> collector [dashed] : access logs
+waf -> collector [dashed] : WAF logs
+pam -> collector [dashed] : session logs
+collector -> siem
+ti -> siem : indicators
+vuln -> prod : weekly scan
+vuln -> siem : findings
+siem -> soar : alerts
+soar -> tickets : cases
+soar -> edr : isolate device
+analysts -> tickets : triage
 ```
 
 </details>

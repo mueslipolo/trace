@@ -12,7 +12,7 @@ Pictures first: every picture below is a real run of `npm run tune` on one diagr
 The search wrote one line at the end of the file; the diagram is drawn with it from then on, the same every time:
 
 ```
-tuned seed 4187, place brandes, cycles order, layout flat, spacing 0.8, rows ad+recommendation+catalog+cart+shipping+currency+checkout, span frontend
+tuned seed 4187, place brandes, order nodes, cycles order, layout zones, spacing 0.8, rows ad+recommendation+catalog+cart+shipping+currency+checkout, span frontend
 ```
 
 <!-- source examples/holdout/online-boutique.trace "Trace source of this diagram" -->
@@ -73,13 +73,13 @@ One setting changed at a time. The search tries them together.
 
 ## 2. A generation
 
-12 sets of knobs, each drawn and scored. The first is always the engine left to itself, so the result is never worse. The best eight of the first generation:
+12 sets of knobs, each drawn and scored ([how the score works](how-scoring-works.md)). The first is always the engine left to itself, so the result is never worse. The best eight of the first generation:
 
 <table>
-<tr><th>★ 56</th><th>74</th><th>75</th><th>85</th></tr>
+<tr><th>★ 56</th><th>76</th><th>77</th><th>85</th></tr>
 <tr><td valign="top"><img src="images/tune/gen1-0.png" alt="tuned seed 6990, place brandes, order nodes, cycles order, layout zones, spacing 1.1, rows ad+recommendation+catalog+cart+shipping+currency+checkout, span frontend" width="100%"></td><td valign="top"><img src="images/tune/gen1-1.png" alt="tuned direction down, across on, order none, cycles greedy, layout flat, spacing 1.35, rows ad+recommendation+catalog+cart+shipping+currency+checkout" width="100%"></td><td valign="top"><img src="images/tune/gen1-2.png" alt="tuned direction down, across on, seed 4777, place simplex, order edges, cycles greedy, rows ad+recommendation+catalog+cart+shipping+currency+checkout" width="100%"></td><td valign="top"><img src="images/tune/gen1-3.png" alt="tuned direction down, across on, seed 9310, place brandes, cycles greedy, layout compound, spacing 0.9, rows ad+recommendation+catalog+cart+shipping+currency+checkout" width="100%"></td></tr>
-<tr><th>87</th><th>88</th><th>89</th><th>90</th></tr>
-<tr><td valign="top"><img src="images/tune/gen1-4.png" alt="tuned direction down, seed 5069, place simplex, order nodes, cycles order, layout flat, spacing 1.1" width="100%"></td><td valign="top"><img src="images/tune/gen1-5.png" alt="tuned direction down, across off, seed 3569, place simplex, order edges, cycles greedy, layout flat, spacing 1, rows payment+email+shipping+currency+cart+catalog" width="100%"></td><td valign="top"><img src="images/tune/gen1-6.png" alt="tuned direction down, across off, seed 9638, place brandes, order nodes, cycles greedy, layout flat, spacing 1.35" width="100%"></td><td valign="top"><img src="images/tune/gen1-7.png" alt="tuned direction down, place brandes, layout flat, spacing 1" width="100%"></td></tr>
+<tr><th>87</th><th>88</th><th>89</th><th>89</th></tr>
+<tr><td valign="top"><img src="images/tune/gen1-4.png" alt="tuned direction down, seed 5069, place simplex, order nodes, cycles order, layout flat, spacing 1.1" width="100%"></td><td valign="top"><img src="images/tune/gen1-5.png" alt="tuned direction down, across off, seed 3569, place simplex, order edges, cycles greedy, layout flat, spacing 1, rows payment+email+shipping+currency+cart+catalog" width="100%"></td><td valign="top"><img src="images/tune/gen1-6.png" alt="tuned direction down, across off, seed 9638, place brandes, order nodes, cycles greedy, layout flat, spacing 1.35" width="100%"></td><td valign="top"><img src="images/tune/gen1-7.png" alt="tuned seed 4990, place brandes, order none, cycles order, layout compound, spacing 1.1, rows ad+recommendation+catalog+cart+shipping+currency+checkout" width="100%"></td></tr>
 </table>
 
 ## 3. Children
@@ -87,20 +87,20 @@ One setting changed at a time. The search tries them together.
 The best two stay. The others are children of two good parents: each knob from one parent or the other, now and then a random one.
 
 <table>
-<tr><th>Parent A: 94</th><th>Parent B: 93</th><th>Child: 56</th></tr>
+<tr><th>Parent A: 93</th><th>Parent B: 89</th><th>Child: 84</th></tr>
 <tr><td valign="top"><img src="images/tune/parent-a.png" alt="Parent A" width="100%"></td><td valign="top"><img src="images/tune/parent-b.png" alt="Parent B" width="100%"></td><td valign="top"><img src="images/tune/child.png" alt="Their child" width="100%"></td></tr>
 </table>
 
 | knob | A | B | child | from |
 |---|---|---|---|---|
-| seed | `4990` | *auto* | *auto* | B |
-| place | `brandes` | *auto* | `brandes` | A |
-| order | `none` | *auto* | `none` | A |
-| cycles | `order` | *auto* | *auto* | B |
-| layout | `compound` | *auto* | `compound` | A |
-| spacing | `1.1` | *auto* | `1.1` | random |
-| rows `ad+recommendation+…` (7 boxes) | yes | no | yes | A |
-| span `frontend` | no | no | yes | random |
+| direction | *auto* | `down` | `down` | B |
+| across | *auto* | no | no | B |
+| seed | *auto* | `9638` | `5782` | random |
+| place | *auto* | `brandes` | `brandes` | B |
+| order | *auto* | `nodes` | `nodes` | B |
+| cycles | *auto* | `greedy` | `greedy` | B |
+| layout | *auto* | `flat` | `flat` | B |
+| spacing | *auto* | `1.35` | `1.35` | B |
 
 ## 4. Progress
 

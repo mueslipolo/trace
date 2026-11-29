@@ -37,7 +37,8 @@ function sketch({ nodes = [], links = [], frames = [], dots = [], texts = [], w 
   }
   o.push(...late);
   for (const [x, y, orange] of dots) o.push(`<circle cx="${x}" cy="${y}" r="2.8" fill="${orange ? ORANGE : INK}"/>`);
-  for (const [t, x, y, anchor = 'middle', orange] of texts) o.push(`<text x="${x}" y="${y}" text-anchor="${anchor}" ${font(9, 400)} fill="${orange ? ORANGE : MUTED}">${t}</text>`);
+  // a text turned (up: read upwards, its middle at x, y)
+  for (const [t, x, y, anchor = 'middle', orange, up] of texts) o.push(`<text x="${x}" y="${y}" text-anchor="${up ? 'middle' : anchor}"${up ? ` transform="rotate(-90 ${x} ${y})"` : ''} ${font(9, 400)} fill="${orange ? ORANGE : MUTED}">${t}</text>`);
   o.push('</svg>');
   return o.join('');
 }
@@ -162,10 +163,10 @@ const SKETCHES = {
     { frames: [[10, 20, 115, 110, 'one', 'blue', { titleBottom: true, titleOrange: true }], [135, 20, 115, 110, 'two', 'green', { titleBottom: true }]], nodes: [['A', 67, 75], ['B', 192, 75]] },
   ],
   sameTitleCorners: [
-    { frames: [[20, 10, 220, 40, ''], [20, 50, 220, 40, '', 'orange'], [20, 90, 220, 40, '', 'purple']], nodes: [['A', 130, 30], ['B', 130, 70], ['C', 130, 110]], links: [[[[130, 41], [130, 59]]], [[[130, 81], [130, 99]]]],
-      texts: [['edge', 232, 24, 'end'], ['DMZ', 28, 64, 'start'], ['data', 232, 125, 'end']] },
-    { frames: [[20, 10, 220, 40, ''], [20, 50, 220, 40, '', 'orange'], [20, 90, 220, 40, '', 'purple']], nodes: [['A', 130, 30], ['B', 130, 70], ['C', 130, 110]], links: [[[[130, 41], [130, 59]]], [[[130, 81], [130, 99]]]],
-      texts: [['edge', 232, 24, 'end', true], ['DMZ', 232, 64, 'end', true], ['data', 232, 104, 'end', true]] },
+    { frames: [[20, 10, 220, 40, ''], [20, 50, 220, 40, '', 'orange'], [20, 90, 220, 40, '', 'purple']], nodes: [['A', 130, 30], ['B', 130, 70], ['C', 130, 110]], links: [[[[130, 41], [130, 59]]], [[[130, 81], [130, 99]]], [[[212, 0], [212, 59]], { noArrow: true }]],
+      texts: [['edge', 202, 24, 'end'], ['DMZ', 28, 64, 'start'], ['data', 232, 125, 'end']] },
+    { frames: [[20, 10, 220, 40, ''], [20, 50, 220, 40, '', 'orange'], [20, 90, 220, 40, '', 'purple']], nodes: [['A', 130, 30], ['B', 130, 70], ['C', 130, 110]], links: [[[[130, 41], [130, 59]]], [[[130, 81], [130, 99]]], [[[212, 0], [212, 59]], { noArrow: true }]],
+      texts: [['edge', 30, 30, 'middle', true, true], ['DMZ', 30, 70, 'middle', true, true], ['data', 30, 110, 'middle', true, true]] },
   ],
   sameSizeFrames: [
     { frames: [[70, 10, 120, 38, 'edge', 'orange'], [20, 56, 220, 38, 'app'], [95, 102, 70, 38, 'data', 'purple']], nodes: [['', 130, 32, 30, 14], ['', 130, 78, 30, 14], ['', 130, 124, 30, 14]] },

@@ -227,9 +227,11 @@ row "optional title" {
 - `frame` draws a titled zone. The title can also be written like a node's label: `frame dmz: DMZ, 10.0.1.0/24 [orange] {`. Colours: `green` (default), `blue`, `orange`, `purple`, `grey`;
   `dashed` also works. Frames nest. The id is optional; links can name a frame id. Without a title the id is
   shown as one; `frame paas "" [blue]` draws the zone with no title. A title too long for the room the zone has
-  is shortened with an ellipsis (the whole title shows as its tooltip). The title goes in a corner clear of boxes
-  and links; when no corner or edge has room (a firewall on the zone's top border, a link through its bottom
-  corner), it is turned to read up the zone's side, in the strip between the border and the boxes.
+  is shortened with an ellipsis (the whole title shows as its tooltip). A title stands in a corner, or turned to read
+  up the zone's side (in the strip between the border and the boxes), never along an edge with a link between it
+  and the border. The zones at one depth of nesting are titled alike: the same corner for all when one has room in
+  every zone, else all turned up the same side (a zone too short for its turned title grows to fit); the zones
+  inside them decide for themselves.
 - `column` stacks nodes top to bottom, `row` side by side. They hold nodes only. Links between
   members run straight inside the stack. Stacks across the flow (columns when the direction is
   right) give every member the same width. Sibling stacks of the same length share slot sizes,

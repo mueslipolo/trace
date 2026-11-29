@@ -17,7 +17,7 @@
     "build:icons": "node tools/build-icons.js && node tools/build-metrics.js",
     "simplify": "node tools/simplify.js",
     "metrics": "node tools/metrics.js",
-    "build:docs": "node tools/build-docs-images.js && node tools/build-algorithm.js && node tools/build-tuning.js && node tools/doc-sources.js",
+    "build:docs": "node tools/build-docs-images.js && node tools/build-algorithm.js && node tools/build-tuning.js && node tools/build-scoring.js && node tools/doc-sources.js",
     "tune": "node tools/tune.js"
   },
   "dependencies": {

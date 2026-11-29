@@ -403,8 +403,10 @@ test('labels and titles stay off the links in the DMZ case', async () => {
   }
   // a frame title is not crossed either
   for (const fr of res.rm.frames) {
-    const m = res.svg.match(new RegExp(`<text class="ztitle muted" x="([\\d.]+)" y="([\\d.]+)" text-anchor="(\\w+)">${fr.f.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</text>`));
+    const m = res.svg.match(new RegExp(`<text class="ztitle muted" x="([\\d.]+)" y="([\\d.]+)" text-anchor="(\\w+)"( transform="rotate)?[^>]*>${fr.f.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</text>`));
     const x = +m[1], y = +m[2], w = fr.f.titleW, a = m[3];
+    // a title turned up the zone's side stands upright, its middle at y
+    if (m[4]) { assert.ok(!crosses(x - 9, x + 3, y - w / 2, y + w / 2), `the turned title of ${fr.f.id} is not crossed by a link`); continue; }
     const x0 = a === 'end' ? x - w : x;
     assert.ok(!crosses(x0, x0 + w, y - 11, y + 3), `the title of ${fr.f.id} is not crossed by a link`);
   }
@@ -938,10 +940,12 @@ test('mermaid-to-trace: a link to a subgraph links the zone (no node of that nam
   assert.strictEqual(res.model.nodes.get('sw').name, 'Flex Mini #1');
 });
 
-test('zones in a row put their titles on the same edge, with their bottoms lined up (UniFi home network)', async () => {
+test('zones in a row put their titles in one corner, with their bottoms lined up (UniFi home network)', async () => {
   const res = await compileFile('examples/holdout/unifi-home-vlans.trace');
   const row = ['VLAN65W2', 'VLAN62', 'VLAN1W2', 'VLAN64W', 'VLAN1W', 'VLAN65W'].map(id => res.rm.frames.find(f => f.f.id === id));
-  assert.ok(row.every(f => f.titleEdge === 'bottom'), 'every title at the bottom');
+  const spots = row.map(f => (res.svg.match(new RegExp(`<text class="ztitle muted" x="([\\d.]+)" y="([\\d.]+)" text-anchor="end"[^>]*>${f.f.title.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)) || []).slice(1).map(Number));
+  assert.ok(spots.every(p => p.length === 2), 'every title level, at the right');
+  assert.ok(spots.every((p, i) => Math.abs(p[0] - (row[i].x + row[i].w - 12)) < 1 && Math.abs(p[1] - (row[i].y + row[i].h - 10)) < 1), 'every title in its bottom-right corner');
   const bots = row.map(f => f.y + f.h);
   assert.ok(Math.max(...bots) - Math.min(...bots) < 1, 'bottoms lined up');
 });
@@ -1226,11 +1230,12 @@ test('zones that touch put their titles in one corner, or at least on one side',
   assert.strictEqual(new Set(sides).size, 1, `one side for the three touching zones (${sides})`);
 });
 
-test('a zone title with no level place with room turns up the zone\'s side, and only then', async () => {
-  // the middle zone: a firewall on its top border, a link down through its bottom corner
+test('the zone titles of a diagram stand alike: one corner for all, else all turned up the side, and only then', async () => {
+  // the middle zone has no corner with room (a firewall on its top border, a link down through its bottom): no corner
+  // is free in every zone, so every title turns, and all stand alike
   const res = await compileFile('test/fixtures/title-corners.trace');
   const turned = [...res.svg.matchAll(/<text class="ztitle[^"]*"[^>]*transform="rotate\(-90[^>]*>([^<]*)</g)].map(m => m[1]);
-  assert.deepStrictEqual(turned, ['middle zone'], 'only the zone that has to');
+  assert.deepStrictEqual(turned.sort(), ['low zone', 'middle zone', 'side', 'top zone'], 'all turned, together');
   // a zone with a free corner keeps its title level
   const plain = await compile('frame z "app zone" [blue] {\n  a: A\n  b: B\n}\na -> b', measure, ELK, {});
   assert.doesNotMatch(plain.svg, /rotate\(-90/);

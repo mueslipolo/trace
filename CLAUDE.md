@@ -20,13 +20,21 @@ layout) and add what makes the drawing look good. Two rules follow, and every ch
   `tree` line for that reason). A hint that only places things (a direction, rows and columns, `align`, a side
   zone, `span`, `bridge`) is what the engine should find by itself: it tries it, and keeps it when the drawing is
   clearer by its own cost (`drawingCost`). What the author writes always wins over what the engine guesses
-  (decided by the owner, November 2026). The `full/` versions of the held-out diagrams show what the hints add. The rendered cases in `examples/cases/` are the quality bar: when in doubt
-about how something should look, follow the style rules below and look at those.
+  (decided by the owner, November 2026). The `full/` versions of the held-out diagrams show what the hints add.
+- **Every rule is general.** A layout rule states a principle that holds for any diagram; it is never shaped to
+  improve the diagrams in the repository (no threshold, special case or tie-break chosen because it fixes one of
+  them). Fitting the rules to the test diagrams is the worst thing this project can do: they would look better on
+  the diagrams we know and worse on everyone else's (the owner, November 2026). Design and debug on
+  `examples/cases/` and `test/fixtures/`; the held-out set only measures, and when a held-out diagram had to be
+  looked into to find a cause, say so.
+
+The rendered cases in `examples/cases/` are the quality bar: when in doubt about how something should look, follow the style rules below and look at those.
 
 The project started in a claude.ai conversation. Everything decided there is captured in this
 file and in `docs/`, which is written for users: `docs/manual.md` (the language, then part 2, the checklist for
 making a diagram look right: read it before drawing or restyling a case), `docs/getting-started.md`,
-`docs/coming-from-mermaid.md`, `docs/how-it-works.md` and `docs/how-tuning-works.md` (a run of the tuner in pictures, drawn by
+`docs/coming-from-mermaid.md`, `docs/how-it-works.md`, `docs/how-scoring-works.md` (every term of `drawingCost`, its price and
+why: a change to the score changes that page in the same commit) and `docs/how-tuning-works.md` (a run of the tuner in pictures, drawn by
 `tools/build-tuning.js` with a seeded search, so it is the same at every build). Read `ROADMAP.md` before picking up work.
 
 `docs/how-it-works.md` shows the layout in pictures, one per step of the tidy-up, drawn by `tools/build-algorithm.js`
