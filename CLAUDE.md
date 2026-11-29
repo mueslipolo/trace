@@ -26,7 +26,8 @@ about how something should look, follow the style rules below and look at those.
 The project started in a claude.ai conversation. Everything decided there is captured in this
 file and in `docs/`, which is written for users: `docs/manual.md` (the language, then part 2, the checklist for
 making a diagram look right: read it before drawing or restyling a case), `docs/getting-started.md`,
-`docs/coming-from-mermaid.md` and `docs/how-it-works.md`. Read `ROADMAP.md` before picking up work.
+`docs/coming-from-mermaid.md`, `docs/how-it-works.md` and `docs/how-tuning-works.md` (a run of the tuner in pictures, drawn by
+`tools/build-tuning.js` with a seeded search, so it is the same at every build). Read `ROADMAP.md` before picking up work.
 
 `docs/how-it-works.md` shows the layout in pictures, one per step of the tidy-up, drawn by `tools/build-algorithm.js`
 (`npm run build:docs`); a new step needs a one-line caption and a sketch there. Each step is a rule the owner asked

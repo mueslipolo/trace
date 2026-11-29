@@ -302,6 +302,8 @@ const withoutTuned = src => src.split('\n').filter(l => !/^\s*tuned\b/i.test(l))
 const withTuned = (src, line) => line ? src.replace(/\n*$/, '\n') + line + '\n' : src;
 async function tuneLayout(src0, measure, ELK, opts = {}) {
   const time = opts.time ?? 60, pop = opts.pop ?? 16, now = () => Date.now();
+  // a seeded random source (opts.random) and a number of generations (opts.gens) make a run repeatable
+  const random = opts.random || Math.random;
   const src = withoutTuned(src0);
   const model = parse(src);
   if (model.errors.length) throw new Error(`Line ${model.errors[0].line}: ${model.errors[0].msg}`);
@@ -313,7 +315,7 @@ async function tuneLayout(src0, measure, ELK, opts = {}) {
   if (!written) for (const r of cand.rows) genes.push('rows:' + r.join('+'));
   for (const id of cand.span) if (!model.nodes.get(id).tags.includes('span')) genes.push('span:' + id);
   for (const id of cand.bridge) if (!model.nodes.get(id).tags.includes('bridge')) genes.push('bridge:' + id);
-  const pick = k => k.includes(':') ? (Math.random() < 0.5 ? 'on' : 'off') : Math.random() < 0.2 ? 'auto' : TUNE_GENES[k] ? TUNE_GENES[k][Math.floor(Math.random() * TUNE_GENES[k].length)] : String(1 + Math.floor(Math.random() * 9999));
+  const pick = k => k.includes(':') ? (random() < 0.5 ? 'on' : 'off') : random() < 0.2 ? 'auto' : TUNE_GENES[k] ? TUNE_GENES[k][Math.floor(random() * TUNE_GENES[k].length)] : String(1 + Math.floor(random() * 9999));
   const key = g => genes.map(k => g[k]).join('|');
   const cache = new Map();
   const fit = async g => {
@@ -339,13 +341,16 @@ async function tuneLayout(src0, measure, ELK, opts = {}) {
     if (scored[0].f < best.f) best = scored[0];
     gen++;
     if (opts.onProgress) opts.onProgress({ gen, best: best.f, before, tried: cache.size, line: tunedText(best.g, cand.spanRow) });
-    if ((now() - t0) / 1000 > time || (opts.stop && opts.stop()) || scored.length < 2) break;
-    const tour = () => { const a = scored[Math.floor(Math.random() * scored.length)], b = scored[Math.floor(Math.random() * scored.length)]; return a.f < b.f ? a.g : b.g; };
+    if (opts.onGeneration) opts.onGeneration({ gen, people: scored.map(x => ({ line: tunedText(x.g, cand.spanRow), f: x.f, g: x.g })) });
+    if ((opts.gens ? gen >= opts.gens : (now() - t0) / 1000 > time) || (opts.stop && opts.stop()) || scored.length < 2) break;
+    const tour = () => { const a = scored[Math.floor(random() * scored.length)], b = scored[Math.floor(random() * scored.length)]; return a.f < b.f ? a.g : b.g; };
     const next = [scored[0].g, scored[1].g];
     while (next.length < pop) {
       const a = tour(), b = tour();
-      const child = Object.fromEntries(genes.map(k => [k, Math.random() < 0.5 ? a[k] : b[k]]));
-      for (const k of genes) if (Math.random() < 0.15) child[k] = pick(k);
+      const from = {};
+      const child = Object.fromEntries(genes.map(k => { const fa = random() < 0.5; from[k] = fa ? 'a' : 'b'; return [k, fa ? a[k] : b[k]]; }));
+      for (const k of genes) if (random() < 0.15) { child[k] = pick(k); from[k] = 'mutation'; }
+      if (opts.onChild) opts.onChild({ gen, a: tunedText(a, cand.spanRow), b: tunedText(b, cand.spanRow), child: tunedText(child, cand.spanRow), ga: a, gb: b, gc: child, from });
       next.push(child);
     }
     people = next;
