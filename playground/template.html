@@ -282,14 +282,9 @@ key -> [bad] : failure path</pre>
     diagramCSS(D, '.dgw[data-mode="dark"] .dg');
 
   // text measuring for layout
-  const ctx = document.createElement('canvas').getContext('2d');
-  const cache = new Map();
-  function measure(text, font) {
-    const k = font + '\u0000' + text;
-    let v = cache.get(k);
-    if (v === undefined) { ctx.font = font; v = ctx.measureText(text).width; cache.set(k, v); }
-    return v;
-  }
+  // text is measured with the engine's own table of Inter's widths, as in Node: a diagram (and its tuned line) is
+  // laid out the same here as in npm run tune and the docs
+  const measure = measureText;
 
   EXAMPLES.forEach((ex, i) => {
     const o = document.createElement('option');
@@ -608,8 +603,8 @@ key -> [bad] : failure path</pre>
   const fontsReady = document.fonts
     ? Promise.all([document.fonts.load(FONT_NAME), document.fonts.load(FONT_NOTE), document.fonts.load('600 11.5px Inter')]).catch(() => {})
     : Promise.resolve();
-  Promise.race([fontsReady, new Promise(r => setTimeout(r, 2500))]).then(() => { cache.clear(); draw(); });
-  if (document.fonts) document.fonts.addEventListener('loadingdone', () => { cache.clear(); draw(); });
+  Promise.race([fontsReady, new Promise(r => setTimeout(r, 2500))]).then(() => draw());
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => draw());
 })();
 </script>
 </body>

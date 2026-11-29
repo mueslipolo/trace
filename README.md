@@ -118,6 +118,8 @@ note pg : logos: [database postgresql] keeps the role icon and names the technol
   (as written, with hints, and by Mermaid) on the comparison page: `npm run build`, then `dist/compare.html`.
 - **With hints, the diagram you had in mind.** Rows and columns, `[span]`, `[bridge]`, side zones, `align`, `mark`,
   `[gather]`, `tree`, notes, icons and logos: each is optional, and each says something the layout cannot guess.
+- **Or let it search.** `npm run tune` (or the playground's Tune button) tries hundreds of layouts and keeps the
+  clearest, saved as one line in your file.
 
 ## Text in, diagram out
 
@@ -142,6 +144,26 @@ rounded corners, arrowheads that stop short of the box, hops where two links cro
 and dark: the style is built in. The full language is in the [manual](docs/manual.md); twenty real diagrams with
 their notes are on the showcase page (`dist/showcase.html`).
 
+## Tuning
+
+When the automatic drawing is close but not quite there, let Trace search for a better one:
+
+```
+npm run tune -- diagram.trace
+```
+
+A genetic search tries hundreds of layouts for about a minute: the direction, ELK's placement, spacing, and rows,
+`span` and `bridge` where they fit. It keeps the clearest by its own measure (few crossings and bends, boxes lined up
+and evenly spread) and writes it as one line at the end of the file, so the diagram is drawn that way every time:
+
+```
+tuned direction down, seed 4187, place brandes, spacing 0.8, rows ad+recommendation+catalog+cart, span frontend
+```
+
+The playground's Tune button does the same in 30 seconds. What you write wins: a direction, spacing or rows of your
+own are never tuned, and the line is yours to keep, edit or delete. A real run in pictures:
+[How tuning works](docs/how-tuning-works.md).
+
 ## Use it
 
 ```
@@ -150,6 +172,7 @@ npm test
 node tools/render.js examples/cases/dmz.trace dmz.svg     # or .png; --dark, --zoom 2, --watch
 npm run build        # dist/playground.html (live editor), dist/showcase.html (twenty real cases),
                      # dist/features.html (every feature with and without), dist/compare.html (Trace beside Mermaid)
+npm run tune -- diagram.trace   # search for a clearer layout, saved as a tuned line in the file
 npm run metrics      # layout quality over the examples and a held-out set of real diagrams
 npm run build:docs   # the pictures in this README and the docs
 ```

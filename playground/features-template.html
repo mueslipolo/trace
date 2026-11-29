@@ -119,14 +119,9 @@ body:not(.fit) .canvas.tr svg { max-width: none; max-height: none; }
     diagramCSS(L, '.dg') +
     `@media (prefers-color-scheme: dark){${diagramCSS(D, ':root:not([data-theme="light"]) .dg')}}` +
     diagramCSS(D, ':root[data-theme="dark"] .dg');
-  const ctx = document.createElement('canvas').getContext('2d');
-  const cache = new Map();
-  function measure(text, font) {
-    const k = font + '\u0000' + text;
-    let v = cache.get(k);
-    if (v === undefined) { ctx.font = font; v = ctx.measureText(text).width; cache.set(k, v); }
-    return v;
-  }
+  // text is measured with the engine's own table of Inter's widths, as in Node: a diagram (and its tuned line) is
+  // laid out the same here as in npm run tune and the docs
+  const measure = measureText;
   // collapse or expand every case; a link to a case (the table of contents, or a URL ending in #id) opens it
   const cases = () => [...document.querySelectorAll('details.case')];
   document.getElementById('collapse-all').addEventListener('click', () => cases().forEach(d => { d.open = false; }));
@@ -147,7 +142,6 @@ body:not(.fit) .canvas.tr svg { max-width: none; max-height: none; }
       slots.forEach(s => { s.innerHTML = '<div class="wait">The layout engine didn’t load. Reload the page to try again.</div>'; });
       return;
     }
-    cache.clear();
     for (const slot of slots) {
       const c = FEATURES[+slot.dataset.case], variant = slot.dataset.variant || 'after';
       try {

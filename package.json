@@ -14,7 +14,7 @@
     "build:compare": "node tools/build-compare.js",
     "build": "npm run build:playground && npm run build:showcase && npm run build:features && npm run build:compare",
     "test": "node --test",
-    "build:icons": "node tools/build-icons.js",
+    "build:icons": "node tools/build-icons.js && node tools/build-metrics.js",
     "simplify": "node tools/simplify.js",
     "metrics": "node tools/metrics.js",
     "build:docs": "node tools/build-docs-images.js && node tools/build-algorithm.js && node tools/build-tuning.js && node tools/doc-sources.js",

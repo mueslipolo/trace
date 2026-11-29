@@ -56,7 +56,9 @@ tuned direction down, rows eu+us/eudb+eucache+euq, span euapp      # structure: 
 ```
 
 In the playground, the **Tune** button does the same for about 30 seconds (Stop keeps the best found so far) and
-adds the line to your text. [How tuning works](how-tuning-works.md) shows a run in pictures. The line is yours to keep, edit or delete. What you write wins over it: a `direction` or `spacing` you wrote is
+adds the line to your text. [How tuning works](how-tuning-works.md) shows a run in pictures. The line is yours to keep, edit or delete. Its
+most fragile part is the `seed` (ELK's random choices, which can be worth much in one diagram and nothing in the
+next): it belongs to the text it was tuned on, so after an edit the same seed may no longer help. What you write wins over it: a `direction` or `spacing` you wrote is
 never tuned, and your hints stay as they are. After a big edit, tune again (or delete the line). When a drawing does not look right, [part 2](#part-2-making-a-diagram-look-right) says
 what to add.
 

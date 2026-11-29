@@ -116,14 +116,9 @@ body.actual .canvas svg { max-width: none; max-height: none; }
     diagramCSS(L, '.dg') +
     `@media (prefers-color-scheme: dark){${diagramCSS(D, ':root:not([data-theme="light"]) .dg')}}` +
     diagramCSS(D, ':root[data-theme="dark"] .dg');
-  const ctx = document.createElement('canvas').getContext('2d');
-  const widths = new Map();
-  function measure(text, font) {
-    const k = font + '\u0000' + text;
-    let v = widths.get(k);
-    if (v === undefined) { ctx.font = font; v = ctx.measureText(text).width; widths.set(k, v); }
-    return v;
-  }
+  // text is measured with the engine's own table of Inter's widths, as in Node: a diagram (and its tuned line) is
+  // laid out the same here as in npm run tune and the docs
+  const measure = measureText;
   const $ = id => document.getElementById(id);
   const drawn = new Map();          // case index + variant -> svg, drawn once
   let cur = 0, variant = 'trace', token = 0;

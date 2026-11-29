@@ -26,6 +26,25 @@ const IN_NODE = typeof module !== 'undefined';
 const ICON_CORE = IN_NODE ? require('./lucide-core.js') : LUCIDE_CORE;
 const ICON_NAMES = new Set(IN_NODE ? require('./lucide-names.js') : LUCIDE_NAMES);
 const ICON_LOADED = new Map();
+// Text is measured with one table of Inter's advance widths (src/inter-metrics.js, generated from the font), in Node
+// and in every page alike: one file gives the same boxes, and the same drawing, whatever fonts the reader has
+const METRICS = IN_NODE ? require('./inter-metrics.js') : INTER_METRICS;
+const METRIC_INDEX = new Map([...METRICS.chars].map((ch, i) => [ch, i]));
+function measureText(text, font) {
+  const m = /(\d+)\s+([\d.]+)px/.exec(font);
+  const weight = m ? +m[1] : 400, size = m ? +m[2] : 12;
+  // code runs (a monospace family): every glyph the same width, 0.6 em as in the usual monospace fonts
+  if (/monospace/.test(font)) return [...String(text)].length * size * 0.6;
+  const w = METRICS.widths[weight >= 650 ? 700 : weight >= 500 ? 600 : 400];
+  const o = w[METRIC_INDEX.get('o')];
+  let units = 0;
+  for (const ch of String(text)) {
+    const i = METRIC_INDEX.get(ch);
+    // a character the table does not hold: a wide script or a symbol takes a full em, anything else an o
+    units += i !== undefined ? w[i] : ch.codePointAt(0) >= 0x2E80 ? METRICS.unitsPerEm : o;
+  }
+  return units * size / METRICS.unitsPerEm;
+}
 const ICON_ALIASES = {
   browser: 'app-window', queue: 'list-end', firewall: 'brick-wall-fire', storage: 'archive', loadbalancer: 'graph-hub',
   api: 'webhook', internet: 'globe', mobile: 'smartphone', switch: 'ethernet-port', vpn: 'shield-check', dns: 'network',
@@ -6059,4 +6078,4 @@ async function compile(src, measure, ELK, opts) {
   return { model, rm, errors: [], warnings: [...iconsFailed.map(n => `Could not load the icon "${n}" (offline?), drawn without it.`), ...(model.parseNotes || []), ...(rm.notes || []), ...(model.alignNotes || []), ...(model.tree && !isTree(model) ? ['tree: this diagram is not a hierarchy (one root, every node with one parent at most, no decision, no reversed or self link, four nodes or more), so it is drawn as usual'] : [])], svg: render(rm, opts), standalone: theme => render(rm, { ...opts, standalone: true, theme: typeof theme === 'string' ? theme : null }) };
 }
 
-if (typeof module !== 'undefined') module.exports = { drawingCost, tuneLayout, withoutTuned, withTuned, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };
+if (typeof module !== 'undefined') module.exports = { measureText, drawingCost, tuneLayout, withoutTuned, withTuned, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };
