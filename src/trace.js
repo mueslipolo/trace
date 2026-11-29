@@ -573,7 +573,9 @@ function parse(src) {
     if ((m = line.match(/^notes\s+(margin|numbered|auto)$/i))) { model.noteStyle = m[1].toLowerCase(); return; }
     if ((m = line.match(/^note\b\s*(.*?)\s*:\s*(.+)$/i))) {
       if (model.mode === 'sequence') throw new TraceError('In a sequence diagram a note says where it goes: note over api : text, note left of api : text');
-      const target = m[1].trim(), text = m[2].trim().replace(/\\n/g, '\n');
+      // a note may choose its own style, whatever the diagram's: note db [margin] : text, note [numbered] : text
+      const sm = m[1].match(/^(.*?)\s*\[(margin|numbered)\]$/i);
+      const target = (sm ? sm[1] : m[1]).trim(), text = m[2].trim().replace(/\\n/g, '\n');
       let t = null;
       if (target) {
         const parts = target.split(ARROWS).map(x => x.trim());
@@ -581,7 +583,7 @@ function parse(src) {
         else if (parts.length === 1 && ID_RE.test(target)) t = { id: target };
         else throw new TraceError('A note reads  note db : text  (a node or a zone),  note api -> db : text  (a link)  or  note : text  (the whole diagram)');
       }
-      model.annotations.push({ target: t, text, line: ln });
+      model.annotations.push({ target: t, text, line: ln, style: sm ? sm[2].toLowerCase() : null });
       return;
     }
     if ((m = line.match(/^(else|and)\b\s*(.*)$/i)) && stack[stack.length - 1].type === 'seqblock') {
@@ -1037,11 +1039,15 @@ function layoutNotes(model, rm, measure) {
   const items = list.map(a => { const lines = wrap(a.text, FONT_NOTE_MARGIN, CW - 8, measure); return { a, anchor: anchorOf(a), lines, w: Math.ceil(Math.max(0, ...lines.map(l => measure(l, FONT_NOTE_MARGIN)))) + 4 }; });
   const fits = items.every(it => it.lines.length <= 4) && items.reduce((t, it) => t + it.lines.length * 16 + 12, 0) <= rm.height + 40;
   const style = model.noteStyle === 'auto' ? (fits ? 'margin' : 'numbered') : model.noteStyle;
-  if (style === 'numbered') for (const it of items) it.lines = wrap(it.a.text, FONT_NOTE_LIST, Math.max(320, rm.width - 72), measure);
+  // each note in the diagram's style, unless it chose its own ([margin] or [numbered])
+  for (const it of items) {
+    it.style = it.a.style || style;
+    if (it.style === 'numbered') it.lines = wrap(it.a.text, FONT_NOTE_LIST, Math.max(320, rm.width - 72), measure);
+  }
   // numbered in reading order: top to bottom, then left to right; notes about the whole diagram first, unnumbered
   let k = 0;
   const order = [...items].sort((u, v) => (u.anchor ? 1 : 0) - (v.anchor ? 1 : 0) || (u.anchor && v.anchor ? u.anchor.ny - v.anchor.ny || u.anchor.nx - v.anchor.nx : 0));
-  for (const it of order) if (it.anchor) it.n = ++k;
+  for (const it of order) if (it.anchor && it.style === 'numbered') it.n = ++k;
   return { style, items: order, CW };
 }
 
@@ -5685,7 +5691,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   const parts = new Map();
   const part = it => { if (!parts.has(it)) parts.set(it, []); return parts.get(it); };
   const halo = it => it.anchor && it.anchor.box ? `<rect class="nhalo" x="${r1(it.anchor.box.x - 4)}" y="${r1(it.anchor.box.y - 4)}" width="${r1(it.anchor.box.w + 8)}" height="${r1(it.anchor.box.h + 8)}" rx="${it.anchor.box.r}"/>` : '';
-  if (ann && ann.style === 'margin') {
+  if (ann && ann.items.some(it => it.style === 'margin')) {
     // each note as close to its subject as it can go: beside it, above or below it, nearest first, where it covers no
     // box, label, link or other note and straddles no zone border, and its hairline passes behind no other box; when
     // nothing near is free, in the first free room to its right at its height (the drawing's right edge at worst).
@@ -5723,7 +5729,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       if (line && rm.nodes.some(o => o.x !== undefined && o.id !== own && segHit(line[0], { x: line[1].x, y: line[0].y }, o, 2) || o.x !== undefined && o.id !== own && segHit({ x: line[1].x, y: line[0].y }, line[1], o, 2))) return false;
       return true;
     };
-    for (const it of ann.items) {
+    for (const it of ann.items.filter(it => it.style === 'margin')) {
       const h = it.lines.length * 16, w = it.w, a = it.anchor;
       let x0, top, near = null;
       if (a) {
@@ -5778,8 +5784,9 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       W = Math.max(W, x0 + w + 16);
       H = Math.max(H, Math.ceil(top + h) + 16);
     }
-  } else if (ann) {
-    for (const it of ann.items) if (it.anchor) part(it).push(halo(it), `<g class="nnumg"><circle class="nnum" cx="${r1(it.anchor.nx)}" cy="${r1(it.anchor.ny)}" r="7"/><text class="nnumt" x="${r1(it.anchor.nx)}" y="${r1(it.anchor.ny + 3.2)}" text-anchor="middle">${it.n}</text></g>`);
+  }
+  if (ann) {
+    for (const it of ann.items) if (it.anchor && it.style === 'numbered') part(it).push(halo(it), `<g class="nnumg"><circle class="nnum" cx="${r1(it.anchor.nx)}" cy="${r1(it.anchor.ny)}" r="7"/><text class="nnumt" x="${r1(it.anchor.nx)}" y="${r1(it.anchor.ny + 3.2)}" text-anchor="middle">${it.n}</text></g>`);
   }
   const labels = [];
   // where two links cross, the horizontal one hops over the vertical one with a small arc, so a crossing never
@@ -5880,11 +5887,11 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   }
 
   // numbered notes: listed under the drawing (and its legend), the number in bold, the text muted
-  if (ann && ann.style === 'numbered') {
+  if (ann && ann.items.some(it => it.style === 'numbered')) {
     let y = H + 8;
     body.push(`<path class="nrule" d="M16 ${r1(y)} H${r1(Math.max(W, 340) - 16)}"/>`);
     y += 8;
-    for (const it of ann.items) {
+    for (const it of ann.items.filter(it => it.style === 'numbered')) {
       if (it.n) part(it).push(`<text class="nnumlist" x="16" y="${r1(y + 14)}">${it.n}</text>`);
       part(it).push(...it.lines.map((l, i) => `<text class="ntextlist" x="${it.n ? 38 : 16}" y="${r1(y + 14 + i * 20)}">${esc(l)}</text>`));
       y += it.lines.length * 20 + 6;

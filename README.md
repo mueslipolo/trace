@@ -106,6 +106,7 @@ note fw1 : [bridge] and [span]: each firewall sits on the border it guards, as w
 note pay : row and same-width: each service stands over its data store, in four straight columns
 note stripe : [side span]: third parties and monitoring stand beside the tiers, level with what they talk to; the log links meet one line ([gather])
 note pg : logos: [database postgresql] keeps the role icon and names the technology
+note otel [margin] : a short note stands beside its subject; longer ones are numbered and listed below
 ```
 
 </details>
@@ -121,6 +122,26 @@ note pg : logos: [database postgresql] keeps the role icon and names the technol
   each says something the layout cannot guess.
 - **Or let it search.** `npm run tune` (or the playground's Tune button) tries hundreds of layouts and keeps the
   clearest, saved as one line in your file.
+
+## Tuning
+
+When the automatic drawing is close but not quite there, let Trace search for a better one:
+
+```
+npm run tune -- diagram.trace
+```
+
+A genetic search tries hundreds of layouts for about a minute: the direction, ELK's placement, spacing, and rows,
+`span` and `bridge` where they fit. It keeps the clearest by its own measure (few crossings and bends, boxes lined up
+and evenly spread) and writes it as one line at the end of the file, so the diagram is drawn that way every time:
+
+```
+tuned direction down, seed 4187, place brandes, spacing 0.8, rows ad+recommendation+catalog+cart, span frontend
+```
+
+The playground's Tune button does the same in 30 seconds. What you write wins: a direction, spacing or rows of your
+own are never tuned, and the line is yours to keep, edit or delete. A real run in pictures:
+[How tuning works](docs/how-tuning-works.md).
 
 ## Text in, diagram out
 
@@ -144,26 +165,6 @@ such as `[database]` or a technology logo such as `[postgresql]`), a zone around
 rounded corners, arrowheads that stop short of the box, hops where two links cross, labels with a halo, light
 and dark: the style is built in. The full language is in the [manual](docs/manual.md); twenty real diagrams with
 their notes are on the showcase page (`dist/showcase.html`).
-
-## Tuning
-
-When the automatic drawing is close but not quite there, let Trace search for a better one:
-
-```
-npm run tune -- diagram.trace
-```
-
-A genetic search tries hundreds of layouts for about a minute: the direction, ELK's placement, spacing, and rows,
-`span` and `bridge` where they fit. It keeps the clearest by its own measure (few crossings and bends, boxes lined up
-and evenly spread) and writes it as one line at the end of the file, so the diagram is drawn that way every time:
-
-```
-tuned direction down, seed 4187, place brandes, spacing 0.8, rows ad+recommendation+catalog+cart, span frontend
-```
-
-The playground's Tune button does the same in 30 seconds. What you write wins: a direction, spacing or rows of your
-own are never tuned, and the line is yours to keep, edit or delete. A real run in pictures:
-[How tuning works](docs/how-tuning-works.md).
 
 ## Use it
 

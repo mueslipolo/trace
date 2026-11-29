@@ -1199,3 +1199,14 @@ test('margin notes: a note stands near its subject (beside, above or below it), 
   const x = +res.svg.match(/<text class="ntext" x="([\d.]+)"/)[1];
   assert.ok(x < D.x, `the note (x ${x}) stands before the last box (x ${D.x}), near Edge proxy (x ${B.x})`);
 });
+
+test('notes: a note can choose its own style, [margin] or [numbered], whatever the diagram\'s', async () => {
+  const src = 'a: A\nb: B\na -> b\nnotes numbered\nnote a : a long note, numbered and listed under the drawing\nnote b [margin] : beside its box';
+  const m = parse(src);
+  assert.deepStrictEqual(m.errors, []);
+  assert.deepStrictEqual(m.annotations.map(x => x.style), [null, 'margin']);
+  const res = await compile(src, measure, ELK, {});
+  assert.match(res.svg, /class="ntext"[^>]*>beside its box</, 'the margin note');
+  assert.match(res.svg, /class="ntextlist"[^>]*>a long note/, 'the numbered one, listed');
+  assert.strictEqual((res.svg.match(/class="nnumlist"/g) || []).length, 1, 'only the numbered note has a number');
+});

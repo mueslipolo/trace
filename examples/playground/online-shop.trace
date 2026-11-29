@@ -86,3 +86,4 @@ note fw1 : [bridge] and [span]: each firewall sits on the border it guards, as w
 note pay : row and same-width: each service stands over its data store, in four straight columns
 note stripe : [side span]: third parties and monitoring stand beside the tiers, level with what they talk to; the log links meet one line ([gather])
 note pg : logos: [database postgresql] keeps the role icon and names the technology
+note otel [margin] : a short note stands beside its subject; longer ones are numbered and listed below
