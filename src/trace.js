@@ -1474,69 +1474,6 @@ function placeLabels(rm, measure) {
   }
 }
 
-// Keep links off frame borders: a stretch of link that runs along a frame's border closer than 8px
-// (ELK routed it before the frames were drawn tight around their members, or a node on a border sent it
-// along that border) moves to 12px from it, on the side it was on, when that touches no node and runs
-// along no other link. Only the middle of a link moves: the first and last stretch stay on their nodes.
-function clearFrames(rm) {
-  if (!rm.frames.length) return;
-  const NEAR = 8, GOAL = 12, MIN = 12;
-  const eq = (a, b) => Math.abs(a - b) < 0.5;
-  for (const r of rm.edges) {
-    if (r.e.rail || !r.pts || r.pts.length < 4) continue;
-    const q = simplifyPts(r.pts);
-    if (q.length < 4) continue;
-    let changed = false;
-    for (let k = 1; k < q.length - 2; k++) {
-      const a = q[k], b = q[k + 1];
-      const horizontal = eq(a.y, b.y), vertical = eq(a.x, b.x);
-      if (horizontal === vertical) continue;
-      const A = horizontal ? 'y' : 'x', B = horizontal ? 'x' : 'y';
-      const lo = Math.min(a[B], b[B]), hi = Math.max(a[B], b[B]);
-      for (const f of rm.frames) {
-        const sides = horizontal ? [f.y, f.y + f.h] : [f.x, f.x + f.w];
-        const along = horizontal ? [f.x, f.x + f.w] : [f.y, f.y + f.h];
-        if (Math.min(hi, along[1]) - Math.max(lo, along[0]) < MIN) continue;
-        const border = sides.find(v => Math.abs(a[A] - v) < NEAR);
-        if (border === undefined) continue;
-        // which side of the border to be on: where it already is, or either when exactly on it
-        const dirs = Math.abs(a[A] - border) < 0.5 ? [-1, 1] : [Math.sign(a[A] - border)];
-        let moved = false;
-        for (const [dir, goal] of dirs.flatMap(d => [12, 10, 14, 16].map(g => [d, g]))) {
-          const target = border + dir * goal, delta = target - a[A];
-          const prev = q[k - 1], next = q[k + 2];
-          // the stretches on either side stretch or shrink: they must keep their direction
-          const prevLen = a[A] + delta - prev[A], nextLen = next[A] - (b[A] + delta);
-          if (Math.sign(prevLen) !== Math.sign(a[A] - prev[A]) || Math.abs(prevLen) < 4) continue;
-          if (Math.sign(nextLen) !== Math.sign(next[A] - b[A]) || Math.abs(nextLen) < 4) continue;
-          const seg = horizontal ? { x1: lo, x2: hi, y1: target, y2: target } : { x1: target, x2: target, y1: lo, y2: hi };
-          if (rm.nodes.some(n => n.x !== undefined && seg.x1 < n.x + n.w && n.x < seg.x2 && seg.y1 < n.y + n.h && n.y < seg.y2)) continue;
-          // no other frame border near the new place
-          if (rm.frames.some(g => g !== f && (horizontal ? [g.y, g.y + g.h] : [g.x, g.x + g.w]).some(v => Math.abs(v - target) < NEAR) &&
-            Math.min(hi, (horizontal ? g.x + g.w : g.y + g.h)) - Math.max(lo, (horizontal ? g.x : g.y)) >= MIN)) continue;
-          // not along another link
-          const clash = rm.edges.some(o => {
-            if (o === r || !o.pts) return false;
-            for (let i = 1; i < o.pts.length; i++) {
-              const u = o.pts[i - 1], w = o.pts[i];
-              if (horizontal && eq(u.y, w.y) && Math.abs(u.y - target) < 3 && Math.min(u.x, w.x) < hi && lo < Math.max(u.x, w.x)) return true;
-              if (!horizontal && eq(u.x, w.x) && Math.abs(u.x - target) < 3 && Math.min(u.y, w.y) < hi && lo < Math.max(u.y, w.y)) return true;
-            }
-            return false;
-          });
-          if (clash) continue;
-          a[A] = target; b[A] = target;
-          changed = true;
-          moved = true;
-          break;
-        }
-        if (moved) continue;
-      }
-    }
-    if (changed) r.pts = q;
-  }
-}
-
 // A link that runs through a node that is not one of its ends is routed again: an orthogonal route on the
 // grid of lines just outside every node, the shortest with the fewest bends, from where it leaves its source to
 // the side of its target that its route reaches first. Links that are clear are not touched.
@@ -2735,52 +2672,6 @@ function alignTierColumns(rm, model) {
   } }
 }
 
-// A span box feeds the boxes on one side of it (after it along the flow, or before): it grows across the flow to cover
-// all of them, also when they stand in several zones side by side (the span hint alone sizes it to one row), and each
-// link to a box it covers drops straight. It grows only if it then touches no other box and stays in its zone, and has
-// no link on a side that moves.
-function fitSpans(rm, model) {
-  const flowH = model.direction === 'RIGHT';
-  const A = flowH ? 'x' : 'y', AS = flowH ? 'w' : 'h', C = flowH ? 'y' : 'x', CS = flowH ? 'h' : 'w';
-  const zoneOf = n => { const m = model.nodes.get(n.id); for (let p = m && m.parent; p; p = p.parent) if (p.type === 'frame') return p; return null; };
-  const ov = (a, b, m) => a.x < b.x + b.w + m && b.x - m < a.x + a.w && a.y < b.y + b.h + m && b.y - m < a.y + a.h;
-  for (const S of rm.nodes.filter(n => n.x !== undefined && (n.tags || []).includes('span') && !n.cols)) {
-    const links = rm.edges.filter(r => r.pts && r.pts.length > 1 && !r.merged && (r.e.a === S.id || r.e.b === S.id) && r.e.a !== r.e.b);
-    const other = r => rm.nodes.find(m => m.id === (r.e.a === S.id ? r.e.b : r.e.a));
-    const after = links.filter(r => { const T = other(r); return T && T[A] >= S[A] + S[AS] - 1; });
-    const before = links.filter(r => { const T = other(r); return T && T[A] + T[AS] <= S[A] + 1; });
-    const fed = after.length >= before.length ? after : before;
-    if (fed.length < 2) continue;
-    const targets = fed.map(other);
-    const lo = Math.min(S[C], ...targets.map(T => T[C])), hi = Math.max(S[C] + S[CS], ...targets.map(T => T[C] + T[CS]));
-    if (hi - lo > S[CS] + 1) {
-      const grown = { x: S.x, y: S.y, w: S.w, h: S.h, [C]: lo, [CS]: hi - lo };
-      if (rm.nodes.some(o => o !== S && o.x !== undefined && !targets.includes(o) && ov(grown, o, 8))) continue;
-      const fz = rm.frames.find(b => b.f === zoneOf(S));
-      if (fz && (grown[C] < fz[C] + 8 || grown[C] + grown[CS] > fz[C] + fz[CS] - 8)) continue;
-      // no link on the sides that move (across the flow)
-      const onSide = r => { const p = r.e.a === S.id ? r.pts[0] : r.pts[r.pts.length - 1]; return (lo < S[C] - 0.5 && Math.abs(p[C] - S[C]) < 1.5) || (hi > S[C] + S[CS] + 0.5 && Math.abs(p[C] - S[C] - S[CS]) < 1.5); };
-      if (links.some(onSide)) continue;
-      S[C] = lo; S[CS] = hi - lo;
-    }
-    // each link to a box it covers drops straight, when nothing stands in its way
-    for (const r of fed) {
-      const T = other(r), c = T[C] + T[CS] / 2;
-      if (c < S[C] + 6 || c > S[C] + S[CS] - 6) continue;
-      const sEdge = T[A] > S[A] ? S[A] + S[AS] : S[A], tEdge = T[A] > S[A] ? T[A] : T[A] + T[AS];
-      const a = { [A]: sEdge, [C]: c }, b = { [A]: tEdge, [C]: c };
-      const seg = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
-      if (rm.nodes.some(o => o !== S && o !== T && o.x !== undefined && ov(seg, o, 4))) continue;
-      // not 20px or closer to another link's end on the same box, nor through a zone's title corner
-      const endsNear = rm.edges.some(o => o !== r && o.pts && o.pts.length > 1 && [[o.e.a, o.pts[0]], [o.e.b, o.pts[o.pts.length - 1]]].some(([id, p]) => (id === T.id || id === S.id) && Math.abs(p[A] - (id === T.id ? tEdge : sEdge)) < 1.5 && Math.abs(p[C] - c) < 20));
-      if (endsNear) continue;
-      // (a title sits in the zone's top right corner, 12px in, after its logo if it has one)
-      if (rm.frames.some(f => f.f.title && seg.y < f.y + 26 && f.y + 4 < seg.y + seg.h && seg.x > f.x + f.w - 12 - (f.titleW || f.f.titleW || 80) - 6 && seg.x < f.x + f.w - 6)) continue;
-      r.pts = r.e.a === S.id ? [a, b] : [b, a];
-    }
-  }
-}
-
 function spanSides(rm, model) {
   const allSides = [...model.frames.values()].filter(f => f.side);
   const zones = allSides;
@@ -3078,8 +2969,6 @@ async function layout(model, measure, ELK, opts) {
     ['splitDecisions', rm => splitDecisions(rm, flowH)],
     ['spanSides', rm => spanSides(rm, model)],
     ['alignTierColumns', rm => { if (!off.has('columns')) alignTierColumns(rm, model); }],
-    ['fitSpans', rm => { if (!off.has('columns')) fitSpans(rm, model); }],
-    ['clearFrames', rm => clearFrames(rm)],
     ['alignJogs', rm => alignJogs(rm)],
     ['simplifySnakes', rm => simplifySnakes(rm)],
     ['mergeHubs', rm => { if (!off.has('merge')) mergeHubs(rm, model.gather); }],

@@ -14,9 +14,9 @@
         "nodeOverlap": 0,
         "frameCover": 1,
         "wide": 8,
-        "hug": 0,
-        "cost": 5534,
-        "lines": 830,
+        "hug": 1,
+        "cost": 5540,
+        "lines": 831,
         "spread": 3459
       }
     },
