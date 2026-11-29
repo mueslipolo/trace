@@ -5702,18 +5702,23 @@ const cornerSpots = fr => [
   { x: fr.x + fr.w - 12, y: fr.y + 20, a: 'end' }, { x: fr.x + 12, y: fr.y + 20, a: 'start' },
   { x: fr.x + fr.w - 12, y: fr.y + fr.h - 10, a: 'end' }, { x: fr.x + 12, y: fr.y + fr.h - 10, a: 'start' },
 ];
-// a title at sp covers no node, label or link
-function titleClear(rm, fr, sp, tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5) {
-  const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 11;
+// a title at sp covers no node, label or link, and keeps room round it (the owner: a title squeezed against a box or a
+// line reads badly): 8px from boxes and links, 6px from labels, 14px from a box standing on a zone border (a bridge,
+// which takes the band round that border)
+function titleClear(rm, fr, sp, tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5, tight = false) {
+  const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 11, H = 14;
+  // tight: only clear, with no room round it (when no place has room, a tight one beats one across a link)
+  if (tight) return titleClearTight(rm, sp, tw);
+  const near = (x, y, w, h, m) => x < x0 + tw + m && x0 - m < x + w && y < y0 + H + m && y0 - m < y + h;
   const onLabel = rm.edges.some(r => r.lab && r.e.lab && (() => {
     const b0 = r.lab.anchor === 'middle' ? r.lab.x - r.e.lab.w / 2 : r.lab.anchor === 'end' ? r.lab.x - r.e.lab.w : r.lab.x;
-    return b0 < x0 + tw + 4 && x0 - 4 < b0 + r.e.lab.w && r.lab.y < y0 + 14 && y0 < r.lab.y + r.e.lab.h;
+    return near(b0, r.lab.y, r.e.lab.w, r.e.lab.h, 6);
   })());
-  return !onLabel && !rm.nodes.some(n => n.x < x0 + tw + 4 && x0 - 4 < n.x + n.w && n.y < y0 + 14 && y0 < n.y + n.h) &&
+  return !onLabel && !rm.nodes.some(n => n.x !== undefined && near(n.x, n.y, n.w, n.h, (n.tags || []).includes('bridge') ? 14 : 8)) &&
     !rm.edges.some(r => r.pts && !r.e.lifeline && r.pts.some((q, i) => {
       if (!i) return false;
       const a = r.pts[i - 1];
-      return Math.min(a.x, q.x) < x0 + tw + 4 && x0 - 4 < Math.max(a.x, q.x) && Math.min(a.y, q.y) < y0 + 14 && y0 < Math.max(a.y, q.y);
+      return near(Math.min(a.x, q.x), Math.min(a.y, q.y), Math.abs(a.x - q.x), Math.abs(a.y - q.y), 8);
     }));
 }
 
@@ -5746,7 +5751,21 @@ function sameTitleCorners(rm) {
   }
 }
 
-function titleSpot(rm, fr, edge) {
+function titleClearTight(rm, sp, tw) {
+  const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 11;
+  const onLabel = rm.edges.some(r => r.lab && r.e.lab && (() => {
+    const b0 = r.lab.anchor === 'middle' ? r.lab.x - r.e.lab.w / 2 : r.lab.anchor === 'end' ? r.lab.x - r.e.lab.w : r.lab.x;
+    return b0 < x0 + tw + 4 && x0 - 4 < b0 + r.e.lab.w && r.lab.y < y0 + 14 && y0 < r.lab.y + r.e.lab.h;
+  })());
+  return !onLabel && !rm.nodes.some(n => n.x < x0 + tw + 4 && x0 - 4 < n.x + n.w && n.y < y0 + 14 && y0 < n.y + n.h) &&
+    !rm.edges.some(r => r.pts && !r.e.lifeline && r.pts.some((q, i) => {
+      if (!i) return false;
+      const a = r.pts[i - 1];
+      return Math.min(a.x, q.x) < x0 + tw + 4 && x0 - 4 < Math.max(a.x, q.x) && Math.min(a.y, q.y) < y0 + 14 && y0 < Math.max(a.y, q.y);
+    }));
+}
+
+function titleSpot(rm, fr, edge, tightOnly) {
   // first corner where the title clears every node (edge 'top' or 'bottom' keeps to that edge); then the free place
   // along the top edge, then the bottom edge, nearest the right; then down the right side, then the left, nearest a
   // corner. The corner the zones touching this one share comes first (titleCorner); a side they share (titleSide)
@@ -5767,11 +5786,14 @@ function titleSpot(rm, fr, edge) {
   }
   if (edge) spots = spots.filter(sp => edge === 'top' ? sp.y < fr.y + fr.h / 2 : sp.y > fr.y + fr.h / 2);
   const half = sp => { if (!fr.titleSide) return true; const cx = sp.a === 'end' ? sp.x - tw / 2 : sp.x + tw / 2; return fr.titleSide === 'right' ? cx >= fr.x + fr.w / 2 : cx <= fr.x + fr.w / 2; };
-  const clear = sp => titleClear(rm, fr, sp, tw);
-  // with a side shared, the places down that side come before the places along the top and bottom edges
+  // a place with room round it first; when there is none, a tight one (clear, with no room)
   const order = fr.titleSide ? [spots, sides.filter(q => (q.a === 'end') === (fr.titleSide === 'right')), along] : [spots, along, sides];
-  for (const list of order) { const sp = list.find(q => half(q) && clear(q)); if (sp) return sp; }
-  if (fr.titleSide) for (const list of [spots, along, sides]) { const sp = list.find(clear); if (sp) return sp; }
+  for (const tight of tightOnly === false ? [false] : [false, true]) {
+    const clear = sp => titleClear(rm, fr, sp, tw, tight);
+    // with a side shared, the places down that side come before the places along the top and bottom edges
+    for (const list of order) { const sp = list.find(q => half(q) && clear(q)); if (sp) return sp; }
+    if (fr.titleSide) for (const list of [spots, along, sides]) { const sp = list.find(clear); if (sp) return sp; }
+  }
   return null;
 }
 
@@ -6234,7 +6256,8 @@ function labelBlocked(rm, r) {
 }
 
 // What makes a finished drawing hard to read, in one number (lower is better): link crossings, bends, links
-// through a box, labels crossed by a link, links across half the page, two links on one point of a box, disorder (boxes on many edge lines, uneven gaps between them), and a page
+// through a box, labels crossed by a link, links across half the page, two links on one point of a box, zone titles
+// with no clean place, disorder (boxes on many edge lines, uneven gaps between them), and a page
 // shape far from a screen or a sheet (wider than 3:1 or taller than 1:1.25). The engine compares its own candidates with it (the direction today).
 function drawingCost(rm) {
   const E = rm.edges.filter(r => r.pts && r.pts.length > 1 && !r.e.rail && r.e.a !== r.e.b);
@@ -6301,6 +6324,8 @@ function drawingCost(rm) {
     const mu = gap.reduce((t, v) => t + v, 0) / gap.length;
     if (mu > 0) cost += 1.5 * ns.length * Math.sqrt(gap.reduce((t, v) => t + (v - mu) ** 2, 0) / gap.length) / mu;
   }
+  // a zone whose title has no clean place (it will be squeezed or the zone grows a band for it)
+  for (const fr of rm.frames) if (fr.f && fr.f.title && !titleSpot(rm, fr, null, false)) cost += 3;
   const ratio = rm.width / rm.height;
   return cost + 8 * Math.max(0, Math.log2(ratio / 3)) + 8 * Math.max(0, Math.log2(0.8 / ratio));
 }
