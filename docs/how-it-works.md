@@ -216,23 +216,8 @@ A side zone stretches along the zones it serves; its nodes move level with their
 
 </details>
 
-<!-- step: pullSides -->
-### 5. Side zones come close
-
-A side zone slides back beside the zones level with it, whatever sticks out elsewhere.
-
-<table>
-<tr><th>Before</th><th>After</th></tr>
-<tr>
-<td valign="top"><img src="images/algo/pullSides.sketch-before.png" alt="Side zones come close, sketched: before" width="100%"></td>
-<td valign="top"><img src="images/algo/pullSides.sketch-after.png" alt="Side zones come close, sketched: after" width="100%"></td>
-</tr>
-</table>
-
-<sub>No diagram in `examples/` shows it visibly at the moment.</sub>
-
 <!-- step: alignTierColumns -->
-### 6. Columns through the tiers
+### 5. Columns through the tiers
 
 A box slides to share its centre with the box in the next tier, so the columns carry on.
 
@@ -259,7 +244,7 @@ A box slides to share its centre with the box in the next tier, so the columns c
 </details>
 
 <!-- step: fitSpans -->
-### 7. Spans cover what they feed
+### 6. Spans cover what they feed
 
 A span box grows over every box it feeds, in one zone or several, and its links drop straight.
 
@@ -286,7 +271,7 @@ A span box grows over every box it feeds, in one zone or several, and its links 
 </details>
 
 <!-- step: clearFrames -->
-### 8. Off the borders
+### 7. Off the borders
 
 A link running along a zone border moves off it.
 
@@ -313,7 +298,7 @@ A link running along a zone border moves off it.
 </details>
 
 <!-- step: alignJogs -->
-### 9. Steps at one height
+### 8. Steps at one height
 
 Links into one node take their step at the same height.
 
@@ -340,7 +325,7 @@ Links into one node take their step at the same height.
 </details>
 
 <!-- step: simplifySnakes -->
-### 10. No snakes
+### 9. No snakes
 
 A link that zigzags more than it needs takes the shorter route.
 
@@ -367,7 +352,7 @@ A link that zigzags more than it needs takes the shorter route.
 </details>
 
 <!-- step: mergeHubs -->
-### 11. Gathered links
+### 10. Gathered links
 
 Five or more alike links into one node (`gather N` changes the number) become one bus, the label written once.
 
@@ -394,7 +379,7 @@ Five or more alike links into one node (`gather N` changes the number) become on
 </details>
 
 <!-- step: rerouteBlocked -->
-### 12. Around, never through
+### 11. Around, never through
 
 A link through or along a node, or on top of another link, is routed again on a grid.
 
@@ -421,7 +406,7 @@ A link through or along a node, or on top of another link, is routed again on a 
 </details>
 
 <!-- step: straightenSmallJogs -->
-### 13. Small steps removed
+### 12. Small steps removed
 
 A step of a few pixels is not worth a bend: the end slides and the link is straight.
 
@@ -448,7 +433,7 @@ A step of a few pixels is not worth a bend: the end slides and the link is strai
 </details>
 
 <!-- step: reorderEnds -->
-### 14. Ends that do not cross
+### 13. Ends that do not cross
 
 Links leaving one side of a node take the order that crosses least.
 
@@ -475,7 +460,7 @@ Links leaving one side of a node take the order that crosses least.
 </details>
 
 <!-- step: spreadEnds -->
-### 15. Arrowheads apart
+### 14. Arrowheads apart
 
 Ends on one side of a node are pushed apart, in the order their links go.
 
@@ -502,7 +487,7 @@ Ends on one side of a node are pushed apart, in the order their links go.
 </details>
 
 <!-- step: separateParallels -->
-### 16. Parallel links apart
+### 15. Parallel links apart
 
 Two links running side by side too close are pulled apart.
 
@@ -529,7 +514,7 @@ Two links running side by side too close are pulled apart.
 </details>
 
 <!-- step: uncrossSteps -->
-### 17. Steps swapped
+### 16. Steps swapped
 
 Two links that cross twice swap their steps and cross no more.
 
@@ -556,7 +541,7 @@ Two links that cross twice swap their steps and cross no more.
 </details>
 
 <!-- step: resolveOverlaps -->
-### 18. Nothing on top
+### 17. Nothing on top
 
 Links still lying on top of each other are separated.
 
@@ -583,7 +568,7 @@ Links still lying on top of each other are separated.
 </details>
 
 <!-- step: slideToStraighten -->
-### 19. Nodes slide to their links
+### 18. Nodes slide to their links
 
 A node whose links all arrive with a short step slides so they arrive straight.
 
@@ -610,7 +595,7 @@ A node whose links all arrive with a short step slides so they arrive straight.
 </details>
 
 <!-- step: rerouteSiblings -->
-### 20. A second look
+### 19. A second look
 
 A link crossing a sibling of its own node is routed again, kept only if it crosses less.
 
@@ -637,7 +622,7 @@ A link crossing a sibling of its own node is routed again, kept only if it cross
 </details>
 
 <!-- step: squareUp -->
-### 21. Square
+### 20. Square
 
 Every stretch is made exactly horizontal or vertical.
 
@@ -652,7 +637,7 @@ Every stretch is made exactly horizontal or vertical.
 <sub>No diagram in `examples/` shows it visibly at the moment.</sub>
 
 <!-- step: sameSizeLines -->
-### 22. Lined-up boxes the same size
+### 21. Lined-up boxes the same size
 
 Boxes side by side take the height of the tallest, boxes one above the other the width of the widest.
 
@@ -679,7 +664,7 @@ Boxes side by side take the height of the tallest, boxes one above the other the
 </details>
 
 <!-- step: placeLabels -->
-### 23. Labels placed
+### 22. Labels placed
 
 Each label goes beside its link where it covers nothing.
 
@@ -706,7 +691,7 @@ Each label goes beside its link where it covers nothing.
 </details>
 
 <!-- step: roomForTitles -->
-### 24. Room for titles
+### 23. Room for titles
 
 A link through the title corner slides along its box; failing that, the zone grows a band for its title; when nothing makes room, the title turns up the zone's side.
 
@@ -733,7 +718,7 @@ A link through the title corner slides along its box; failing that, the zone gro
 </details>
 
 <!-- step: alignTitleEdges -->
-### 25. Titles in line
+### 24. Titles in line
 
 Zones side by side put their titles on the same edge.
 
@@ -760,7 +745,7 @@ Zones side by side put their titles on the same edge.
 </details>
 
 <!-- step: sameTitleCorners -->
-### 26. Titles alike at each depth
+### 25. Titles alike at each depth
 
 The zones at one depth of nesting take the same orientation and place: one corner for all, else all turned up the side.
 
@@ -786,23 +771,8 @@ The zones at one depth of nesting take the same orientation and place: one corne
 
 </details>
 
-<!-- step: sameSizeFrames -->
-### 27. Same size
-
-Zones written `same-width` or `same-height` grow to one size.
-
-<table>
-<tr><th>Before</th><th>After</th></tr>
-<tr>
-<td valign="top"><img src="images/algo/sameSizeFrames.sketch-before.png" alt="Same size, sketched: before" width="100%"></td>
-<td valign="top"><img src="images/algo/sameSizeFrames.sketch-after.png" alt="Same size, sketched: after" width="100%"></td>
-</tr>
-</table>
-
-<sub>No diagram in `examples/` shows it visibly at the moment.</sub>
-
 <!-- step: fitCanvas -->
-### 28. Cut to size
+### 26. Cut to size
 
 The drawing is cut to what it holds, with a margin.
 

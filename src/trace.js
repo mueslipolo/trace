@@ -2781,52 +2781,6 @@ function fitSpans(rm, model) {
   }
 }
 
-function pullSides(rm, model) {
-  const flowH = model.direction === 'RIGHT';
-  const sides = [...model.frames.values()].filter(f => f.side);
-  if (!sides.length) return;
-  const C = flowH ? 'y' : 'x', CS = flowH ? 'h' : 'w', A = flowH ? 'x' : 'y', AS = flowH ? 'w' : 'h';
-  const within = (f, F) => { for (let p = f; p; p = p.parent) if (p === F) return true; return false; };
-  const inSide = f => sides.some(F => within(f, F));
-  const nodeIn = (n, F) => { const m = model.nodes.get(n.id); return !!m && within(m.parent, F); };
-  // what a side zone could run into: everything outside every side zone
-  const others = [...rm.nodes.filter(n => n.x !== undefined && !sides.some(G => nodeIn(n, G))), ...rm.frames.filter(b => !inSide(b.f))];
-  if (!others.length) return;
-  // the zones on one side stay in line: they move together, as far as the one that can move least
-  for (const side of new Set(sides.map(F => F.side))) {
-    const group = sides.filter(F => F.side === side).map(F => ({ F, FB: rm.frames.find(b => b.f === F) })).filter(g => g.FB);
-    if (!group.length) continue;
-    const far = side === 'right' || side === 'bottom';            // beyond the main block across the flow
-    const edge = list => far ? Math.max(...list.map(b => b[C] + b[CS])) : Math.min(...list.map(b => b[C]));
-    // only what lies wholly on the main side of these zones counts (a rail along the bottom reaches under them)
-    const inner = far ? Math.min(...group.map(g => g.FB[C])) : Math.max(...group.map(g => g.FB[C] + g.FB[CS]));
-    const main = others.filter(b => far ? b[C] + b[CS] <= inner + 1 : b[C] >= inner - 1);
-    if (!main.length) continue;
-    const all = edge(main);
-    let d = null;
-    for (const { FB } of group) {
-      const lo = FB[A] - 20, hi = FB[A] + FB[AS] + 20;
-      const level = main.filter(b => b[A] < hi && b[A] + b[AS] > lo);
-      const di = level.length ? edge(level) - all : 0;
-      d = d === null ? di : far ? Math.max(d, di) : Math.min(d, di);
-    }
-    if (!d || Math.abs(d) < 1) continue;
-    const past = v => far ? v > all + 0.5 : v < all - 0.5;          // out in the gutter or beyond
-    for (const { F, FB } of group) {
-      FB[C] += d;
-      for (const b of rm.frames) if (b !== FB && within(b.f, F)) b[C] += d;
-      const mine = new Set(rm.nodes.filter(n => n.x !== undefined && nodeIn(n, F)).map(n => n.id));
-      for (const n of rm.nodes) if (mine.has(n.id)) n[C] += d;
-      for (const r of rm.edges) {
-        if (!r.pts || !(mine.has(r.e.a) || mine.has(r.e.b))) continue;
-        const both = mine.has(r.e.a) && mine.has(r.e.b);
-        for (const p of r.pts) if (both || past(p[C])) p[C] += d;
-        if (r.lab && (both || past(r.lab[C]))) r.lab[C] += d;
-      }
-    }
-  }
-}
-
 function spanSides(rm, model) {
   const allSides = [...model.frames.values()].filter(f => f.side);
   const zones = allSides;
@@ -3123,7 +3077,6 @@ async function layout(model, measure, ELK, opts) {
     ['placeOnConcentrators', rm => placeOnConcentrators(rm)],
     ['splitDecisions', rm => splitDecisions(rm, flowH)],
     ['spanSides', rm => spanSides(rm, model)],
-    ['pullSides', rm => pullSides(rm, model)],
     ['alignTierColumns', rm => { if (!off.has('columns')) alignTierColumns(rm, model); }],
     ['fitSpans', rm => { if (!off.has('columns')) fitSpans(rm, model); }],
     ['clearFrames', rm => clearFrames(rm)],
@@ -3145,13 +3098,14 @@ async function layout(model, measure, ELK, opts) {
     ['roomForTitles', rm => roomForTitles(rm)],
     ['alignTitleEdges', rm => alignTitleEdges(rm)],
     ['sameTitleCorners', rm => sameTitleCorners(rm)],
-    ['sameSizeFrames', rm => sameSizeFrames(rm, model)],
     ['fitCanvas', rm => fitCanvas(rm)],
   ];
   const onStage = opts && opts.onStage;
+  // steps switched off to measure what each one is worth (TRACE_SKIP=name,name)
+  const skipped = new Set(((typeof process !== 'undefined' && process.env && process.env.TRACE_SKIP) || '').split(',').filter(Boolean));
   const finish = rm => {
     if (onStage) onStage('layout', rm);
-    for (const [name, step] of steps) { step(rm); if (onStage) onStage(name, rm); }
+    for (const [name, step] of steps) { if (!skipped.has(name)) step(rm); if (onStage) onStage(name, rm); }
     return rm;
   };
   const run = async () => finish(await chooseLayout(model, measure, ELK));
@@ -5668,7 +5622,7 @@ function measureHead(model, rm, measure) {
   return head;
 }
 
-// (zones written the same size are evened up again afterwards: sameSizeFrames runs after this)
+// (zones written the same size grow together: their partners take the same band)
 // A zone whose title has no free place (a narrow zone with a link through its middle) grows, when the room it
 // grows into is empty (no node, no other zone, no label, no link running along it): by a title band below its
 // contents, else above them, else wide enough to hold the title beside the links that cross its top, to the right

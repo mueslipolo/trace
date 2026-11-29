@@ -28,6 +28,19 @@ layout) and add what makes the drawing look good. Two rules follow, and every ch
   the diagrams we know and worse on everyone else's (the owner, November 2026). Design and debug on
   `examples/cases/` and `test/fixtures/`; the held-out set only measures, and when a held-out diagram had to be
   looked into to find a cause, say so.
+- **ELK first; a tidy-up step only for what ELK cannot know.** ELK does the layering, the order, the placement and
+  the routing. A step after it is right for what is Trace's own (boxes on a zone border, spans, buses, zone titles,
+  notes, rails, tables). Before adding a step that moves boxes or reroutes links, ask why ELK did not do it: most
+  often Trace hid something from it (each zone laid out alone, so ELK never sees the links between zones; rows and
+  columns handed over as fixed blocks) or did not use one of its options. Fix that input first; patch the drawing
+  only when ELK cannot be told. A decision between ELK's results is made by the drawing's own cost (`drawingCost`),
+  once tidied up. A step that improves the drawing has to earn its place on the held-out set: switched off
+  (`TRACE_SKIP=name`), the held-out cost must rise; one that changes nothing there is a fix for the diagrams we know,
+  and goes. A step that prevents a fault (links on top of each other, a link through a box, a crossed label) is kept
+  when a test shows the fault it prevents, however rare. Related steps are also switched off together, as one may
+  stand in for another. One router only: a link that needs a new route gets it from the router in `rerouteBlocked`,
+  never from a new one. The held-out set grows (public C4 and Mermaid sources) whenever it starts to steer
+  decisions: the more it is used, the less it tells (the owner, November 2026).
 
 The rendered cases in `examples/cases/` are the quality bar: when in doubt about how something should look, follow the style rules below and look at those.
 

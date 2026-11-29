@@ -22,7 +22,6 @@ const STEPS = [
   ['placeOnConcentrators', 'Junctions inside zones', 'Five or more alike links from one zone meet one line inside it; each runs straight across to it.'],
   ['splitDecisions', 'Decisions part at the box', "A question's yes and no leave from different sides."],
   ['spanSides', 'Side zones line up', 'A side zone stretches along the zones it serves; its nodes move level with their links.'],
-  ['pullSides', 'Side zones come close', 'A side zone slides back beside the zones level with it, whatever sticks out elsewhere.'],
   ['alignTierColumns', 'Columns through the tiers', 'A box slides to share its centre with the box in the next tier, so the columns carry on.'],
   ['fitSpans', 'Spans cover what they feed', 'A span box grows over every box it feeds, in one zone or several, and its links drop straight.'],
   ['clearFrames', 'Off the borders', 'A link running along a zone border moves off it.'],
@@ -44,7 +43,6 @@ const STEPS = [
   ['roomForTitles', 'Room for titles', 'A link through the title corner slides along its box; failing that, the zone grows a band for its title; when nothing makes room, the title turns up the zone\'s side.'],
   ['alignTitleEdges', 'Titles in line', 'Zones side by side put their titles on the same edge.'],
   ['sameTitleCorners', 'Titles alike at each depth', 'The zones at one depth of nesting take the same orientation and place: one corner for all, else all turned up the side.'],
-  ['sameSizeFrames', 'Same size', 'Zones written `same-width` or `same-height` grow to one size.'],
   ['fitCanvas', 'Cut to size', 'The drawing is cut to what it holds, with a margin.'],
 ];
 
