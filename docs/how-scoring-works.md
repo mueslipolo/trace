@@ -2,7 +2,7 @@
 
 Trace often draws a diagram several ways (going down or going right, zones side by side or stacked, and the tuner's many tries) and keeps the clearest one. "Clearest" is one number, the drawing's **cost** (`drawingCost` in `src/trace.js`): every fault adds to it, and the lowest cost wins. The same number judges a change to the engine: on the held-out diagrams (`npm run metrics`), a change may not raise the total.
 
-The cost is the sum of the faults below. A crossing, 3, is the unit most faults are priced against. Links are scored as they are drawn: the links of one bus share stretches (the bus line, the trunk, a zone's line), drawn once, so a shared bend, length or crossing is counted once. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.
+A rail, and the boxes in it, stand outside the layout: they take no part in the cost. The cost is the sum of the faults below. A crossing, 3, is the unit most faults are priced against. Links are scored as they are drawn: the links of one bus share stretches (the bus line, the trunk, a zone's line), drawn once, so a shared bend, length or crossing is counted once. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.
 
 ## Links
 
@@ -85,6 +85,15 @@ A label with a line through it can no longer be read cleanly.
 <table><tr>
 <td valign="top" width="50%"><img src="images/score/label.costly.png" alt="A label crossed by a link: the fault" width="100%"><br><sub>the label under the line: costs 3</sub></td>
 <td valign="top" width="50%"><img src="images/score/label.clear.png" alt="A label crossed by a link: without it" width="100%"><br><sub>the label beside it: costs 0</sub></td>
+</tr></table>
+
+### A link against the written order: 10
+
+You write the boxes in an order, and a reader expects the drawing to read the same way. A link from a box written earlier to one written later that the drawing runs backwards (up, going down; left, going right) stops the reader as much as a link through a box. A strip folded into rows reads row by row, like lines of text.
+
+<table><tr>
+<td valign="top" width="50%"><img src="images/score/backward.costly.png" alt="A link against the written order: the fault" width="100%"><br><sub>drawn bottom to top, going down: costs 20</sub></td>
+<td valign="top" width="50%"><img src="images/score/backward.clear.png" alt="A link against the written order: without it" width="100%"><br><sub>top to bottom, as written: costs 0</sub></td>
 </tr></table>
 
 ## Order

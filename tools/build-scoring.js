@@ -42,6 +42,9 @@ const TERMS = [
   ['label', 'A label crossed by a link', '3', 'A label with a line through it can no longer be read cleanly.',
     [{ nodes: [['A', 40, 50], ['B', 220, 50], ['C', 130, 125]], links: [[[[62, 50], [198, 50]], { label: { text: '443/tcp', at: [130, 46] } }], [[[130, 20], [130, 114]], O]] }, 'the label under the line: costs 3'],
     [{ nodes: [['A', 40, 50], ['B', 220, 50], ['C', 130, 125]], links: [[[[62, 50], [198, 50]], { label: { text: '443/tcp', at: [170, 46] } }], [[[130, 20], [130, 114]]]] }, 'the label beside it: costs 0']],
+  ['backward', 'A link against the written order', '10', 'You write the boxes in an order, and a reader expects the drawing to read the same way. A link from a box written earlier to one written later that the drawing runs backwards (up, going down; left, going right) stops the reader as much as a link through a box. A strip folded into rows reads row by row, like lines of text.',
+    [{ nodes: [['Raw', 60, 115], ['Clean', 130, 75], ['Train', 200, 35]], links: [[[[82, 115], [100, 115], [100, 75], [108, 75]], O], [[[152, 75], [160, 75], [160, 35], [178, 35]], O]], texts: [['written: Raw, Clean, Train', 130, 140]] }, 'drawn bottom to top, going down: costs 20'],
+    [{ nodes: [['Raw', 130, 30], ['Clean', 130, 75], ['Train', 130, 120]], links: [[[[130, 41], [130, 64]]], [[[130, 86], [130, 109]]]], texts: [['written: Raw, Clean, Train', 130, 145]] }, 'top to bottom, as written: costs 0']],
   ['Order', null],
   ['lines', 'Boxes lined up', '3 for each line', 'Count the different places where boxes start: their left edges, and their top edges. Boxes that share a left edge (or a top edge) share one line. Each line costs as much as a crossing, so a drawing whose boxes stand in a few rows and columns, like a grid, costs less than one whose boxes are scattered.',
     [{ nodes: [['A', 50, 35], ['B', 160, 50], ['C', 80, 115], ['D', 205, 100]], links: [[[[28, 10], [28, 145]], guide], [[[138, 10], [138, 145]], guide], [[[58, 10], [58, 145]], guide], [[[183, 10], [183, 145]], guide]] }, '4 different left edges (and 4 tops): costs 24'],
@@ -63,7 +66,7 @@ function build() {
   fs.mkdirSync(imgDir, { recursive: true });
   const md = ['# How Trace scores a drawing', '',
     'Trace often draws a diagram several ways (going down or going right, zones side by side or stacked, and the tuner\'s many tries) and keeps the clearest one. "Clearest" is one number, the drawing\'s **cost** (`drawingCost` in `src/trace.js`): every fault adds to it, and the lowest cost wins. The same number judges a change to the engine: on the held-out diagrams (`npm run metrics`), a change may not raise the total.', '',
-    'The cost is the sum of the faults below. A crossing, 3, is the unit most faults are priced against. Links are scored as they are drawn: the links of one bus share stretches (the bus line, the trunk, a zone\'s line), drawn once, so a shared bend, length or crossing is counted once. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.', ''];
+    'A rail, and the boxes in it, stand outside the layout: they take no part in the cost. The cost is the sum of the faults below. A crossing, 3, is the unit most faults are priced against. Links are scored as they are drawn: the links of one bus share stretches (the bus line, the trunk, a zone\'s line), drawn once, so a shared bend, length or crossing is counted once. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.', ''];
   for (const t of TERMS) {
     if (t[1] === null) { md.push(`## ${t[0]}`, ''); continue; }
     const [id, title, price, why, [bad, badCap], [good, goodCap]] = t;

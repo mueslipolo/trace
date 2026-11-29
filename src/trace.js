@@ -2997,7 +2997,24 @@ async function layout(model, measure, ELK, opts) {
     for (const [name, step] of steps) { if (!skipped.has(name)) step(rm); if (onStage) onStage(name, rm); }
     return rm;
   };
-  const run = async () => finish(await chooseLayout(model, measure, ELK));
+  // the ways of placing the zones are judged as they will be drawn: each tidied up, then costed
+  // (the drawing's boxes are the model's, and a step may resize one, or put a label on two lines: the try leaves
+  // the model as it was, or the next layouts would be given other sizes)
+  const tidied = rm => {
+    const labs = model.edges.map(e => [e, e.lab]), sizes = [...model.nodes.values()].map(n => [n, n.w, n.h]);
+    for (const [name, step] of steps) if (!skipped.has(name)) step(rm);
+    for (const [e, lab] of labs) e.lab = lab;
+    for (const [n, w, h] of sizes) { n.w = w; n.h = h; }
+    return rm;
+  };
+  // every run starts from the sizes the diagram had before the first (a finished drawing resizes its boxes: lines
+  // of one size, a label on two lines), so drawing again gives the same drawing
+  const base = { labs: model.edges.map(e => [e, e.lab]), sizes: [...model.nodes.values()].map(n => [n, n.w, n.h]) };
+  const run = async () => {
+    for (const [e, lab] of base.labs) e.lab = lab;
+    for (const [n, w, h] of base.sizes) { n.w = w; n.h = h; }
+    return finish(await chooseLayout(model, measure, ELK, tidied));
+  };
   let rm = await run();
 
   // going down, unlinked parts of a zone side by side (across the flow) rather than one under the other, when
@@ -3006,18 +3023,35 @@ async function layout(model, measure, ELK, opts) {
     const want = model.tuned.across === 'on';
     if (want) { model.partsAcross = true; rm = await run(); }
   } else if (!flowH && !off.has('across')) {
+    // (the cost of the first drawing is taken before drawing again: its boxes are the model's, and the next layout
+    // moves them)
+    const c0 = drawingCost(rm);
     model.partsAcross = true;
     const across = await run();
-    if (drawingCost(across) < drawingCost(rm)) rm = across;
+    if (drawingCost(across) < c0) rm = across;
     else { model.partsAcross = false; rm = await run(); }
   }
   // going down, a label drawn beside its link that found no free place there gets its own layer after all
   // (each new layout can crowd another: five rounds at most)
-  for (let k = 0; k < 5 && !flowH; k++) {
-    const crowded = rm.edges.filter(r => r.e.lab && !r.e.labelLayer && r.e.lab.lines.length <= 3 && labelBlocked(rm, r));
-    if (!crowded.length) break;
-    for (const r of crowded) r.e.labelLayer = true;
-    rm = await run();
+  // (of the rounds, the drawing with the fewest crossed labels is kept, then the lowest cost: a round can crowd
+  // another label, and the next mend it)
+  if (!flowH) {
+    const layers = () => new Set(model.edges.filter(e => e.labelLayer));
+    let best = { hits: labelHits(rm), cost: drawingCost(rm), set: layers(), last: true };
+    for (let k = 0; k < 5; k++) {
+      const crowded = rm.edges.filter(r => r.e.lab && !r.e.labelLayer && r.e.lab.lines.length <= 3 && labelBlocked(rm, r));
+      if (!crowded.length) break;
+      for (const r of crowded) r.e.labelLayer = true;
+      rm = await run();
+      const h = labelHits(rm), c = drawingCost(rm);
+      best.last = false;
+      if (h < best.hits || (h === best.hits && c < best.cost)) best = { hits: h, cost: c, set: layers(), last: true };
+    }
+    if (!best.last) {
+      // the model holds the last try: draw the one kept again
+      for (const e of model.edges) e.labelLayer = best.set.has(e);
+      rm = await run();
+    }
   }
   // A strip that is still much wider than tall is folded: the top-level items, in the order they lie, go into
   // two or three rows (items above each other stay one column). Kept only when the finished drawing is
@@ -3303,7 +3337,7 @@ function centreParents(rm, flowH) {
   }
 }
 
-async function chooseLayout(model, measure, ELK) {
+async function chooseLayout(model, measure, ELK, tidy) {
   // Three ways to place frames, best valid one wins (fewest link bends, then the earlier one):
   //  1. per frame: each frame laid out by its own ELK run, then composed (null if it cannot)
   //  2. flat: only members are laid out, frames are drawn around them afterwards
@@ -3384,16 +3418,23 @@ async function chooseLayout(model, measure, ELK) {
       const at = new Map(rm.nodes.map(n => [n.id, n]));
       const back = rm.edges.filter(({ e }) => { const A = at.get(e.a), B = at.get(e.b); if (!A || !B || e.a === e.b || order.indexOf(e.a) > order.indexOf(e.b)) return false; return flowH ? B.x + B.w <= A.x : B.y + B.h <= A.y; }).length;
       const bends = rm.edges.reduce((t, e) => t + Math.max(0, e.pts.length - 2), 0);
-      tried.push({ m, cyc, id: m + '|' + (cyc || ''), rm, bends, back, cost: cost(rm, bends) });
+      // judged by the drawing's own cost once tidied up, as every other choice of the engine (it used to count
+      // bends only); the tidy-up works on a copy of its own (the winner is placed again and tidied for good)
+      const judged = tidy ? drawingCost(tidy(await layoutOnce(model, measure, ELK, modes[m][0], modes[m][1], modes[m][2], cyc))) : drawingCost(rm);
+      tried.push({ m, cyc, id: m + '|' + (cyc || ''), rm, bends, back, cost: judged, old: cost(rm, bends) });
       if (env.TRACE_DEBUG) console.error(m, cyc || '', Math.round(rm.width) + 'x' + Math.round(rm.height), 'bends', bends, 'cost', cost(rm, bends).toFixed(1));
     }
   }
   let best = tried[0];
   // a later candidate has to win by a margin (3%, 8% for folding: its long return links are a real cost),
   // so a near tie keeps the earlier, simpler layout
-  for (const c of tried.slice(1)) if (c.cost < best.cost * (c.m === 'hierwrap' ? 0.92 : 0.97) || (c.cost <= best.cost && c.back < best.back)) best = c;
+  // (folding into rows keeps its own conditions: a strip wider than 4:1, fewer bends and less shrinking by 8%; and it
+  // must cost less)
+  // (by the drawing's cost a lower one wins, with no margin: a near tie by bends hid a crossing it now sees)
+  const wins = c => c.m === 'hierwrap' ? c.old < best.old * 0.92 && c.cost < best.cost : c.cost < best.cost - 0.01;
+  for (const c of tried.slice(1)) if (wins(c) || (c.cost <= best.cost && c.back < best.back)) best = c;
   // the model carries the state of the last run, so run the winner again if it was not last
-  return best.id === last ? best.rm : layoutOnce(model, measure, ELK, modes[best.m][0], modes[best.m][1], modes[best.m][2], best.cyc);
+  return best.id === last && !tidy ? best.rm : layoutOnce(model, measure, ELK, modes[best.m][0], modes[best.m][1], modes[best.m][2], best.cyc);
 }
 
 // Crossings between links that do not share a node.
@@ -3448,7 +3489,7 @@ async function foldCandidate(model, rm, choose) {
   const root = model.root;
   const cost = (r, bends) => bends + 160 * (1 - Math.min(1, 1100 / r.width));
   const bendsOf = r => r.edges.reduce((t, e) => t + Math.max(0, e.pts.length - 2), 0);
-  const best = { rm, cost: cost(rm, bendsOf(rm)) };
+  const best = { rm, cost: cost(rm, bendsOf(rm)), dc: drawingCost(rm) };
   const movable = root.items.filter(it => it.type === 'node' || it.type === 'frame' || it.type === 'group' || it.type === 'lane');
   if (movable.length < 3 || movable.length !== root.items.filter(it => it.type !== 'rail').length) return null;
   const boxOf = it => {
@@ -3501,13 +3542,14 @@ async function foldCandidate(model, rm, choose) {
     let r2 = null;
     try { r2 = await choose(); } catch (err) { if (DEBUG) console.error('fold', rows, 'failed:', err.message); }
     if (!r2) continue;
-    const c2 = cost(r2, bendsOf(r2));
+    const c2 = cost(r2, bendsOf(r2)), d2 = drawingCost(r2);
     if (DEBUG) console.error('fold', rows, Math.round(r2.width) + 'x' + Math.round(r2.height), 'cost', c2.toFixed(1), 'vs', best.cost.toFixed(1));
     // a fold may not trade the width for a tangle: no more crossings, no more than 15% more bends, and no return link longer than 30% of the width than the strip
     const worse = crossingsOf(r2) > crossingsOf(best.rm) || bendsOf(r2) > bendsOf(best.rm) * 1.15 + 2 || labelHits(r2) > labelHits(best.rm)
       // the link that comes back to the start of the next row must not cross most of the page
       || longestReturn(r2) > Math.max(0.3 * r2.width, longestReturn(best.rm));
-    if (!worse && c2 < best.cost * 0.92 && (!winner || c2 < winner.cost)) winner = { cost: c2, rows };
+    // and the folded drawing must cost less by its own score (of two folds, the cheaper)
+    if (!worse && c2 < best.cost * 0.92 && d2 < best.dc && (!winner || d2 < winner.dc)) winner = { cost: c2, dc: d2, rows };
   }
   if (!winner) { restore(); return null; }
   // build the winning fold again, so the model holds it
@@ -3981,6 +4023,8 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
   fitFrames(rm, model, flowH);
   sameSizeFrames(rm, model);
   placeRails(rm, model, flowH);
+  // a strip folded into rows reads like lines of text (the score reads it so)
+  rm.folded = !!WRAP;
   return rm;
 
   // ---- per-frame layout (see docs/dev/architecture.md). Frames are laid out bottom-up, each by
@@ -6430,7 +6474,9 @@ function drawingCost(rm) {
   // order, what the owner's full diagrams have and plain ones lack: boxes lined up on few left and top edges (each
   // edge line costs as much as a crossing), and boxes evenly spread, each about as far from its nearest neighbour as
   // the others are (the spread of those gaps, relative to their mean, weighs with the number of boxes)
-  const ns = rm.nodes.filter(n => n.x !== undefined && n.kind !== 'junction');
+  // a rail and the boxes in it stand outside the layout: they take no part in its order or its shape
+  const railBoxes = new Set(rm.edges.filter(r => r.e.rail && r.e.a === r.e.rail.id).map(r => r.e.b));
+  const ns = rm.nodes.filter(n => n.x !== undefined && n.kind !== 'junction' && !railBoxes.has(n.id));
   if (ns.length > 1) {
     const lines = vals => { const v = [...vals].sort((a, b) => a - b); let c = 0, last = -Infinity; for (const x of v) if (x - last > 2) { c++; last = x; } return c; };
     cost += 3 * (lines(ns.map(n => n.x)) + lines(ns.map(n => n.y)));
@@ -6440,7 +6486,22 @@ function drawingCost(rm) {
   }
   // a zone title with no place with room round it (in a corner, or turned up the side)
   for (const fr of rm.frames) if (fr.f && fr.f.title && !titleSpot(rm, fr, null, false)) cost += 3;
-  const ratio = rm.width / rm.height;
+  // a link written forward (its source declared first) that the drawing runs backward reads against the story as
+  // written (the owner, part 2 rule 8): as dear as a link through a box, as both stop the reader
+  if (rm.model && rm.model.nodes) {
+    const order = new Map([...rm.model.nodes.keys()].map((id, i) => [id, i])), flowH = rm.model.direction === 'RIGHT';
+    const at = new Map(rm.nodes.filter(n => n.x !== undefined).map(n => [n.id, n]));
+    for (const r of E) {
+      const A = at.get(r.e.a), B = at.get(r.e.b);
+      if (!A || !B || r.e.lifeline || !(order.get(r.e.a) < order.get(r.e.b))) continue;
+      // (a strip folded into rows reads row by row: a link to a later row goes forward, wherever it points)
+      const before = rm.folded && flowH ? B.y + B.h <= A.y || (B.y < A.y + A.h && A.y < B.y + B.h && B.x + B.w <= A.x) : flowH ? B.x + B.w <= A.x : B.y + B.h <= A.y;
+      if (before) cost += 10;
+    }
+  }
+  let W = rm.width, Hh = rm.height;
+  for (const rl of rm.rails || []) { if (rl.side === 'bottom' || rl.side === 'top') Hh -= rl.h; else W -= rl.w; }
+  const ratio = Math.max(1, W) / Math.max(1, Hh);
   return cost + 8 * Math.max(0, Math.log2(ratio / 3)) + 8 * Math.max(0, Math.log2(0.8 / ratio));
 }
 

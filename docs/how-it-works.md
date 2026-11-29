@@ -158,7 +158,7 @@ Five or more alike links from one zone meet one line inside it; each runs straig
 </tr>
 </table>
 
-<sub>From [Home network](#examples-cases-simple-home-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Home network](#examples-cases-home-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -239,7 +239,7 @@ A box slides to share its centre with the box in the next tier, so the columns c
 </tr>
 </table>
 
-<sub>From [Containers: techtribes.js](#examples-holdout-techtribes-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Home network](#examples-cases-home-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -266,7 +266,7 @@ Links into one node take their step at the same height.
 </tr>
 </table>
 
-<sub>From [Ingress: fan-out by path](#examples-holdout-k8s-ingress-fanout-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [System landscape: Widgets Limited](#examples-holdout-enterprise-context-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -293,7 +293,7 @@ A link that zigzags more than it needs takes the shorter route.
 </tr>
 </table>
 
-<sub>From [CQRS with event sourcing](#examples-cases-simple-cqrs-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Payment lifecycle](#examples-cases-simple-payment-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -320,7 +320,7 @@ Five or more alike links into one node (`gather N` changes the number) become on
 </tr>
 </table>
 
-<sub>From [CI/CD with canary releases](#examples-cases-cicd-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Build graph of a monorepo](#examples-cases-monorepo-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -347,7 +347,7 @@ A link through or along a node, or on top of another link, is routed again on a 
 </tr>
 </table>
 
-<sub>From [Containers: techtribes.js](#examples-holdout-techtribes-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Order processing on Kafka](#examples-cases-simple-kafka-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -374,7 +374,7 @@ A step of a few pixels is not worth a bend: the end slides and the link is strai
 </tr>
 </table>
 
-<sub>From [eShop reference application](#examples-holdout-eshop-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [CQRS with event sourcing](#examples-cases-simple-cqrs-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -428,7 +428,7 @@ Ends on one side of a node are pushed apart, in the order their links go.
 </tr>
 </table>
 
-<sub>From [Network boundaries](#examples-playground-network-boundaries-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Branch office LAN with dual ISPs](#examples-cases-simple-office-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -455,7 +455,7 @@ Two links running side by side too close are pulled apart.
 </tr>
 </table>
 
-<sub>From [Three-tier network behind a DMZ](#examples-cases-simple-dmz-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Containers: Internet Banking System](#examples-holdout-bigbank-container-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -509,7 +509,7 @@ Links still lying on top of each other are separated.
 </tr>
 </table>
 
-<sub>From [Home network: UniFi, four VLANs](#examples-holdout-unifi-home-vlans-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Zero-trust access to internal apps](#examples-cases-simple-zerotrust-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -536,7 +536,7 @@ A node whose links all arrive with a short step slides so they arrive straight.
 </tr>
 </table>
 
-<sub>From [Incident response](#examples-cases-incident-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Order processing on Kafka](#examples-cases-simple-kafka-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -563,7 +563,7 @@ A link crossing a sibling of its own node is routed again, kept only if it cross
 </tr>
 </table>
 
-<sub>From [Deployment: Internet Banking System, live](#examples-holdout-bigbank-deployment-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Build graph of a monorepo](#examples-cases-simple-monorepo-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -605,7 +605,7 @@ Boxes side by side take the height of the tallest, boxes one above the other the
 </tr>
 </table>
 
-<sub>From [Hybrid cloud: datacenter to AWS](#examples-cases-hybrid-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Sources, storage and output](#examples-holdout-mermaid-groups-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -632,7 +632,7 @@ Each label goes beside its link where it covers nothing.
 </tr>
 </table>
 
-<sub>From [Who may delete audit rows](#examples-playground-who-may-delete-audit-rows-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Microservices sharing one identity provider](#examples-cases-simple-hub-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -659,7 +659,7 @@ A link through the title corner slides along its box; failing that, the zone gro
 </tr>
 </table>
 
-<sub>From [CI/CD with canary releases](#examples-cases-simple-cicd-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Zero-trust access to internal apps](#examples-cases-simple-zerotrust-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -686,7 +686,7 @@ Zones side by side put their titles on the same edge.
 </tr>
 </table>
 
-<sub>From [Zero trust and security operations](#examples-holdout-security-operations-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Network boundaries](#examples-playground-network-boundaries-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -713,7 +713,7 @@ The zones at one depth of nesting take the same orientation and place: one corne
 </tr>
 </table>
 
-<sub>From [eShop reference application](#examples-holdout-eshop-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [OpenTelemetry demo: telemetry data flow](#examples-holdout-otel-telemetry-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -740,7 +740,7 @@ The drawing is cut to what it holds, with a margin.
 </tr>
 </table>
 
-<sub>From [Components: API Application](#examples-holdout-bigbank-components-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Ingress: one service](#examples-holdout-k8s-ingress-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -805,6 +805,171 @@ airflow --> gold [muted]
 </details>
 <!-- /source -->
 
+<a id="examples-cases-simple-office-trace"></a>
+**Branch office LAN with dual ISPs** (`examples/cases/simple/office.trace`)
+
+<!-- source examples/cases/simple/office.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Branch office LAN with dual ISPs"
+direction down
+
+pill isp1: ISP A | fiber 1 Gb
+pill isp2: ISP B | LTE backup
+
+frame edge "edge" [orange] {
+  r1: Edge router A
+  r2: Edge router B
+  fw: Firewall HA pair | active / passive
+}
+
+frame core "core" [blue] {
+  coresw: Core switch stack | L3, inter-VLAN routing
+}
+
+frame access "access layer" [green] {
+  staff: VLAN 10 | staff
+  voip: VLAN 20 | VoIP phones
+  iot: VLAN 40 | printers, cameras
+  guest [dashed]: VLAN 30 | guest, internet only
+}
+
+frame sec "security services" [purple] {
+  proxy: Web proxy | TLS inspection, category filter
+  nac: NAC | 802.1X, RADIUS
+}
+
+isp1 -> r1 : BGP 179/tcp, 1 Gb
+isp2 --> r2 : LTE, IPsec 4500/udp
+r1 -> fw : VLAN 100
+r2 --> fw : VLAN 101
+fw -> coresw : 802.1Q trunk
+coresw -> staff : VLAN 10
+coresw -> voip : VLAN 20, SIP 5060/udp
+coresw -> guest : VLAN 30
+coresw -> iot : VLAN 40
+staff -> proxy : 3128/tcp web traffic
+proxy -> fw : 443/tcp inspected egress
+guest -> fw [dashed] : 80/tcp, 443/tcp straight out, isolated
+nac -> staff [muted] : RADIUS 1812/udp, assigns VLAN
+
+key box [dashed] : isolated VLAN
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-monorepo-trace"></a>
+**Build graph of a monorepo** (`examples/cases/monorepo.trace`)
+
+<!-- source examples/cases/monorepo.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Build graph of a monorepo"
+gather 4
+
+app-web [globe]: app-web
+app-mobile [smartphone]: app-mobile
+app-admin [shield]: app-admin
+ui [palette]: ui-kit
+forms [list-checks]: forms
+charts [chart-bar]: charts
+auth [key]: auth-client
+api [api]: api-client
+http [arrow-right-left]: http
+logger [file-text]: logger
+config [settings]: config
+types [code]: types
+utils [wrench]: utils
+
+app-web -> ui
+app-web -> forms
+app-web -> charts
+app-web -> auth
+app-mobile -> ui
+app-mobile -> auth
+app-mobile -> api
+app-admin -> ui
+app-admin -> forms
+app-admin -> charts
+app-admin -> api
+ui -> utils
+ui -> types
+forms -> ui
+forms -> utils
+charts -> utils
+charts -> types
+auth -> api
+auth -> logger
+api -> http
+api -> types
+http -> logger
+http -> config
+logger -> config
+logger -> utils
+
+mark utils "depends on utils"
+mark types "depends on types"
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-simple-monorepo-trace"></a>
+**Build graph of a monorepo** (`examples/cases/simple/monorepo.trace`)
+
+<!-- source examples/cases/simple/monorepo.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Build graph of a monorepo"
+
+app-web: app-web
+app-mobile: app-mobile
+app-admin: app-admin
+ui: ui-kit
+forms: forms
+charts: charts
+auth: auth-client
+api: api-client
+http: http
+logger: logger
+config: config
+types: types
+utils: utils
+
+app-web -> ui
+app-web -> forms
+app-web -> charts
+app-web -> auth
+app-mobile -> ui
+app-mobile -> auth
+app-mobile -> api
+app-admin -> ui
+app-admin -> forms
+app-admin -> charts
+app-admin -> api
+ui -> utils
+ui -> types
+forms -> ui
+forms -> utils
+charts -> utils
+charts -> types
+auth -> api
+auth -> logger
+api -> http
+api -> types
+http -> logger
+http -> config
+logger -> config
+logger -> utils
+```
+
+</details>
+<!-- /source -->
+
 <a id="examples-cases-simple-cicd-trace"></a>
 **CI/CD with canary releases** (`examples/cases/simple/cicd.trace`)
 
@@ -857,143 +1022,40 @@ align slo rollback
 </details>
 <!-- /source -->
 
-<a id="examples-cases-cicd-trace"></a>
-**CI/CD with canary releases** (`examples/cases/cicd.trace`)
+<a id="examples-holdout-bigbank-container-trace"></a>
+**Containers: Internet Banking System** (`examples/holdout/bigbank-container.trace`)
 
-<!-- source examples/cases/cicd.trace -->
+<!-- source examples/holdout/bigbank-container.trace -->
 <details><summary>Trace source</summary>
 
 ```
-title "CI/CD with canary releases"
-
-column {
-  row {
-    dev [user]: Developer push
-    frame ci "CI, every commit" [blue] {
-      build [span container]: Build | cached Docker layers
-      column {
-        unit [flask-conical]: Unit tests
-        lint [list-checks]: Lint + typecheck
-        sast [shield]: SAST + dependency scan
-      }
-      ask gate [gather]: all green?
-    }
-  }
-  row {
-    store registry [package]: Image registry | signed with cosign
-    frame staging "staging" [green] {
-      deploy [rocket]: Deploy | Helm
-      e2e [monitor-check]: E2E + smoke tests
-    }
-    ask approve: release approved?
-  }
-  column {
-    frame prod "production" [orange] {
-      canary [bird]: Canary 5%
-      ask slo: SLOs held 30 min?
-      full [ok server]: Roll out 100%
-    }
-    rollback [bad undo-2]: Automatic rollback
-  }
-}
-
-dev -> build
-build -> unit
-build -> lint
-build -> sast
-unit -> gate
-lint -> gate
-sast -> gate
-dev <- gate [bad] : no, PR blocked
-gate -> registry [ok] : yes, push
-registry -> deploy -> e2e -> approve
-approve -> canary [ok] : yes
-canary -> slo
-slo -> full [ok] : yes
-slo -> rollback [bad] : no
-
-align registry deploy e2e approve
-align slo rollback
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-bigbank-components-trace"></a>
-**Components: API Application** (`examples/holdout/bigbank-components.trace`)
-
-<!-- source examples/holdout/bigbank-components.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Adapted from C4-PlantUML, samples/C4_Component Diagram Sample - bigbankplc.puml (MIT)
+# Adapted from C4-PlantUML, samples/C4_Container Diagram Sample - bigbankplc.puml (MIT)
 direction down
-title "Components: API Application"
+title "Containers: Internet Banking System"
 
-spa: Single Page Application | JavaScript, Angular
-ma [mobile]: Mobile App | Xamarin
-store db [database]: Database | relational schema
-engine mbs: Mainframe Banking System | core banking information
+pill customer [user]: Customer | personal bank accounts
 
-frame api "API Application" [blue] {
-  sign: Sign In Controller | MVC Rest Controller
-  accounts: Accounts Summary Controller | MVC Rest Controller
-  security [lock]: Security Component | Spring Bean
-  facade: Mainframe Banking System Facade | Spring Bean
+frame c1 "Internet Banking" [blue] {
+  web [browser]: Web Application | Java, Spring MVC
+  spa: Single-Page App | JavaScript, Angular
+  mobile [mobile]: Mobile App | C#, Xamarin
+  store database [database]: Database | SQL Database
+  api [api]: API Application | Java, Docker Container
 }
 
-sign -> security : uses
-accounts -> facade : uses
-security -> db : read and write, JDBC
-facade -> mbs : uses, XML/HTTPS
-spa -> sign : uses, JSON/HTTPS
-spa -> accounts : uses, JSON/HTTPS
-ma -> sign : uses, JSON/HTTPS
-ma -> accounts : uses, JSON/HTTPS
-```
+engine email [mail]: E-Mail System | Microsoft Exchange
+engine banking: Mainframe Banking System | core banking information
 
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-techtribes-trace"></a>
-**Containers: techtribes.js** (`examples/holdout/techtribes.trace`)
-
-<!-- source examples/holdout/techtribes.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Adapted from C4-PlantUML, samples/C4_Container Diagram Sample - techtribesjs.puml (MIT)
-direction down
-title "Containers: techtribes.js"
-
-pill anon [user]: Anonymous User
-pill aggregated [user]: Aggregated User
-pill admin [user]: Administration User
-
-frame c1 "techtribes.js" [blue] {
-  web [server]: Web Application | Java, Spring MVC, Tomcat 7
-  store reldb [database]: Relational Database | MySQL 5.5
-  store fs: File System | search indexes
-  store nosql [database]: NoSQL Data Store | MongoDB 2.2
-  updater [clock]: Updater | Java 7 console app
-}
-
-engine twitter: Twitter
-engine github: GitHub
-engine blogs: Blogs
-
-anon -> web : uses, HTTPS
-aggregated -> web : uses, HTTPS
-admin -> web : uses, HTTPS
-web -> reldb : reads and writes, SQL/JDBC 3306
-web -> fs : reads from
-web -> nosql : reads from, MongoDB 27017
-updater -> reldb : reads and writes, SQL/JDBC 3306
-updater -> fs : writes to
-updater -> nosql : reads and writes, MongoDB 27017
-updater -> twitter : profiles and tweets, HTTPS
-updater -> github : public repositories, HTTPS
-updater -> blogs : RSS and Atom feeds, HTTP
+customer -> web : uses, HTTPS
+customer -> spa : uses, HTTPS
+customer -> mobile : uses
+web -> spa : delivers
+spa -> api : async, JSON/HTTPS
+mobile -> api : async, JSON/HTTPS
+api -> database : reads and writes, JDBC
+email -> customer : sends e-mails to
+api -> email : sends e-mails, SMTP
+api -> banking : sync/async, XML/HTTPS
 ```
 
 </details>
@@ -1038,49 +1100,6 @@ bus -> mail
 bus -> search
 bus -> bill
 events -> agg [dashed] : rebuild state
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-bigbank-deployment-trace"></a>
-**Deployment: Internet Banking System, live** (`examples/holdout/bigbank-deployment.trace`)
-
-<!-- source examples/holdout/bigbank-deployment.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Adapted from C4-PlantUML, samples/C4_Deployment Diagram Sample - bigbankplc.puml (MIT)
-direction down
-title "Deployment: Internet Banking System, live"
-
-frame plc "Big Bank plc data center" [grey] {
-  frame dn "bigbank-api x8, Ubuntu 16.04" [blue] {
-    api [api]: API Application | Java, Spring MVC, Tomcat 8
-  }
-  frame db01 "bigbank-db01, Oracle primary" [purple] {
-    store db [database]: Database | relational schema
-  }
-  frame db02 "bigbank-db02, Oracle secondary" [purple dashed] {
-    store db2 [muted database]: Database | relational schema
-  }
-  frame bb2 "bigbank-web x4, Ubuntu 16.04" [blue] {
-    web [server]: Web Application | Java, Spring MVC, Tomcat 8
-  }
-}
-frame mob "Customer's mobile device" [grey] {
-  mobile [mobile]: Mobile App | Xamarin
-}
-frame comp "Customer's computer, web browser" [grey] {
-  spa [browser]: Single Page Application | JavaScript, Angular
-}
-
-mobile -> api : API calls, json/HTTPS
-spa -> api : API calls, json/HTTPS
-web -> spa : delivers to the browser
-api -> db : reads and writes, JDBC
-api --> db2 [muted] : reads and writes, JDBC
-db -> db2 : replicates data to
 ```
 
 </details>
@@ -1140,117 +1159,34 @@ data -> bi
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-eshop-trace"></a>
-**eShop reference application** (`examples/holdout/eshop.trace`)
+<a id="examples-cases-home-trace"></a>
+**Home network** (`examples/cases/home.trace`)
 
-<!-- source examples/holdout/eshop.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Adapted from the architecture diagram of dotnet/eShop (eShop reference application), README, img/eshop_architecture.png (MIT)
-title "eShop reference application"
-
-frame clients "Client Apps" [blue] {
-  mobileapp [mobile]: Mobile App
-  browser [browser]: Browser
-}
-
-frame cloud "Cloud Services: Aspire orchestration" [purple] {
-  frame bff "Mobile BFF" [grey] {
-    mobileapi: Mobile API
-  }
-  frame web "Web App" [grey] {
-    blazor: Blazor App
-  }
-  frame identity "Identity Service" {
-    identityapi: Identity API
-    store identitydb [database]: PostgreSQL
-  }
-  frame catalog "Catalog Service" {
-    catalogapi: Catalog API
-    store catalogdb [database]: PostgreSQL
-  }
-  frame order "Order Service" {
-    orderingapi: Ordering API
-    orderprocessor: Order Processor
-    store orderingdb [database]: PostgreSQL
-  }
-  frame basket "Basket Service" {
-    basketapi: Basket API | gRPC
-    store redis [cache]: Redis
-  }
-  frame payment "Payment Service" {
-    paymentprocessor: Payment Processor
-  }
-  store eventbus [queue]: Event Bus | RabbitMQ
-  frame admin "Admin Services" [grey] {
-    webhookclient: Webhook Client
-    frame webhooks "Webhooks Service" {
-      webhooksapi: Webhooks API
-      store webhooksdb [database]: PostgreSQL
-    }
-    observability: Observability
-  }
-}
-
-engine openai: OpenAI
-
-mobileapp -> mobileapi
-browser -> blazor
-mobileapi -> identityapi
-mobileapi -> catalogapi
-mobileapi -> orderingapi
-mobileapi -> basketapi
-blazor -> identityapi
-blazor -> catalogapi
-blazor -> orderingapi
-blazor -> basketapi
-identityapi -> identitydb
-catalogapi -> catalogdb
-orderingapi -> orderingdb
-orderprocessor -> orderingdb
-basketapi -> redis
-basketapi <-> eventbus [dashed]
-catalogapi <-> eventbus [dashed]
-orderingapi <-> eventbus [dashed]
-paymentprocessor <-> eventbus [dashed]
-eventbus --> blazor
-eventbus --> webhooksapi
-catalogapi --> openai
-blazor --> openai
-webhookclient -> webhooksapi
-webhooksapi -> webhooksdb
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-cases-simple-home-trace"></a>
-**Home network** (`examples/cases/simple/home.trace`)
-
-<!-- source examples/cases/simple/home.trace -->
+<!-- source examples/cases/home.trace -->
 <details><summary>Trace source</summary>
 
 ```
 direction down
 title "Home network"
 
-pill isp: Fiber ISP | 1 Gb
-router: Router | firewall, DHCP, DNS
-switch: Switch | 8 ports
-ap: Access point
+pill isp [internet]: Fiber ISP | 1 Gb
+router [router]: Router | firewall, DHCP, DNS
+switch [network]: Switch | 8 ports
+ap [wifi]: Access point
 frame wired "wired" [grey] {
-  printer: Printer
-  tv: Living room TV
-  console: Game console
-  pc: Desktop PC
-  nas: NAS
+  row {
+    printer [printer]: Printer
+    tv [tv]: Living room TV
+    console [gamepad-2]: Game console
+    pc [monitor]: Desktop PC
+    nas [hard-drive]: NAS
+  }
 }
-laptop: Laptop
-phone: Phones
-cam: Cameras
-lamp: Smart lights
-pihole: Pi-hole | ad blocking
+laptop [laptop]: Laptop
+phone [smartphone]: Phones
+cam [camera]: Cameras
+lamp [lightbulb]: Smart lights
+pihole [shield]: Pi-hole | ad blocking
 
 isp -> router
 router -> switch
@@ -1272,223 +1208,78 @@ laptop -> nas [dashed] : backup
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-unifi-home-vlans-trace"></a>
-**Home network: UniFi, four VLANs** (`examples/holdout/unifi-home-vlans.trace`)
+<a id="examples-holdout-k8s-ingress-trace"></a>
+**Ingress: one service** (`examples/holdout/k8s-ingress.trace`)
 
-<!-- source examples/holdout/unifi-home-vlans.trace -->
+<!-- source examples/holdout/k8s-ingress.trace -->
 <details><summary>Trace source</summary>
 
 ```
-# Adapted from romvek/home-network-diagram, diagrams/network.mmd (MIT); converted with tools/mermaid-to-trace.js, original in unifi-home-vlans.mmd
-title "Home network: UniFi, four VLANs"
-direction down
-
-pill ISP [internet]: ISP Fiber Modem / ONT | WAN handoff
-UDM [router]: UniFi Dream Machine SE | Router · Firewall · IDS/IPS · Controller\nVLAN_TRUSTED · YOUR_TRUSTED_SUBNET
-frame CORE "Core switching" [blue] {
-  USW [switch]: USW-24-G2 | 24-port · PoE+ · VLAN trunk
-  FM1 [switch]: "Flex Mini #1" | 5-port cluster A
-  FM2 [switch]: "Flex Mini #2" | 5-port cluster B
-}
-frame WIFI "Wi-Fi — 2× U7 Pro (Wi-Fi 7 · 2.4 / 5 / 6 GHz)" [blue] {
-  SSID1 [wifi]: Trusted 2.4 GHz | VLAN_TRUSTED · YOUR_TRUSTED_SUBNET
-  SSID2 [wifi]: Trusted 5 GHz | VLAN_TRUSTED · YOUR_TRUSTED_SUBNET
-  SSID3 [wifi]: IoT SSID | VLAN_IOT · YOUR_IOT_SUBNET
-  SSID4 [wifi]: Kids SSID | VLAN_KIDS · YOUR_KIDS_SUBNET
-}
-frame VLAN1W "VLAN_TRUSTED — wireless" [purple] {
-  PH [smartphone]: Phones
-  LAP [laptop]: Laptops
-}
-frame VLAN65W "VLAN_IOT — IoT wireless" [orange] {
-  ECH [speaker]: Echo speakers
-  WLED [lightbulb]: WLED strips
-  CAM [camera]: IP cameras
-  PLUG [plug]: Smart plugs
-}
-frame VLAN64W "VLAN_KIDS — Kids" [orange] {
-  KIDS [tablet]: Kids devices
-}
-frame VLAN1W2 "VLAN_TRUSTED — wired" [purple] {
-  PC [monitor]: Desktop PC
-  ATV [tv]: Apple TV
-  CON [gamepad-2]: Gaming console
-  TV [tv]: Smart TV
-}
-frame VLAN62 "VLAN_SERVERS — Secure Server Net · YOUR_SERVER_SUBNET" [green] {
-  NAS [hard-drive]: NAS / home server
-}
-frame VLAN65W2 "VLAN_IOT — IoT wired" [orange] {
-  HUE [lightbulb]: Philips Hue bridge
-}
-
-ISP -> UDM : WAN
-USW -> FM1 : trunk
-USW -> FM2 : trunk
-UDM -> USW : trunk all VLANs
-UDM -> WIFI : VLAN-tagged SSIDs
-SSID1 -> PH
-SSID2 -> LAP
-SSID3 -> ECH
-SSID3 -> WLED
-SSID3 -> CAM
-SSID3 -> PLUG
-SSID4 -> KIDS
-FM1 -> PC
-FM1 -> NAS
-FM2 -> ATV
-FM2 -> CON
-FM2 -> TV
-USW -> HUE
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-cases-hybrid-trace"></a>
-**Hybrid cloud: datacenter to AWS** (`examples/cases/hybrid.trace`)
-
-<!-- source examples/cases/hybrid.trace -->
-<details><summary>Trace source</summary>
-
-```
-title "Hybrid cloud: datacenter to AWS"
-
-frame dc "on-prem datacenter" [grey] {
-  column {
-    row {
-      ad [users]: Active Directory
-      erp [database]: ERP | Oracle
-    }
-    core [switch]: Core switch
-    dcfw [firewall]: Datacenter firewall | IPsec peer
-  }
-}
-
-column {
-  pill users [user]: Internet users
-  frame aws "AWS eu-west-1" [orange] {
-    tgw [bridge router]: Transit gateway
-    frame vpc "VPC 10.20.0.0/16" [blue] {
-     column {
-      frame pub "public subnets" [green] {
-        igw [internet]: Internet gateway
-        alb [loadbalancer]: Application load balancer
-      }
-      frame priv "private subnets" [green] {
-        row {
-          app1 [server]: app ASG | az-a
-          app2 [server]: app ASG | az-b
-        }
-        nat [arrow-right-left]: NAT gateway
-      }
-      frame dbs "database subnets" [purple] {
-        row {
-          store rds [database]: RDS primary
-          store rdss [database]: RDS standby
-        }
-      }
-     }
-    }
-  }
-}
-pill internet [internet]: Internet | egress
-
-ad -> core : 389/tcp, 636/tcp LDAP(S)
-erp -> core : 1521/tcp
-core -> dcfw : 802.1Q trunk
-dcfw -> tgw : BGP 179/tcp, Direct Connect 10 Gb
-dcfw --> tgw : IPsec 500/udp, 4500/udp, backup
-users -> igw : 443/tcp
-igw -> alb : 443/tcp
-alb -> app1 : 8080/tcp
-alb -> app2 : 8080/tcp
-app1 -> rds : 5432/tcp
-app2 -> rds : 5432/tcp
-rds -> rdss : 5432/tcp, sync replication
-tgw <- app1 [muted] : LDAPS 636/tcp to AD
-app1 -> nat : any/tcp
-app2 -> nat : any/tcp
-nat -> internet : 443/tcp egress
-
-same-width pub priv dbs
-same-height dc aws
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-cases-incident-trace"></a>
-**Incident response** (`examples/cases/incident.trace`)
-
-<!-- source examples/cases/incident.trace -->
-<details><summary>Trace source</summary>
-
-```
-title "Incident response"
-direction down
-
-alert [bell]: Alert fires | SLO burn rate
-ask real: actionable?
-tune [muted bell-off]: Tune or silence the alert
-ask sev: customer impact?
-sev3 [ticket]: SEV-3 | fix in business hours
-page [phone-call]: Page on-call | PagerDuty, 5 min ack
-ask ack: acknowledged?
-escalate [bad arrow-up-right]: Escalate | secondary, then manager
-ic [siren]: Declare incident | commander, Slack channel
-status [muted megaphone]: Status page | every 30 min
-mitigate [wrench]: Mitigate | rollback, failover, flag
-ask fixed: impact over?
-review [ok document]: Postmortem | within 5 days, blameless
-
-alert -> real
-real -> tune [muted] : no
-real -> sev : yes
-sev -> sev3 : none
-sev -> page : yes
-page -> ack
-ack -> escalate [bad] : no
-escalate -> ic
-ack -> ic : yes
-ic -> status [muted dashed]
-ic -> mitigate
-mitigate -> fixed
-mitigate <- fixed : no, next option
-fixed -> review [ok] : yes
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-k8s-ingress-fanout-trace"></a>
-**Ingress: fan-out by path** (`examples/holdout/k8s-ingress-fanout.trace`)
-
-<!-- source examples/holdout/k8s-ingress-fanout.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/concepts/services-networking/ingress.md (CC BY 4.0); original in k8s-ingress-fanout.mmd
-title "Ingress: fan-out by path"
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/concepts/services-networking/ingress.md (CC BY 4.0); original in k8s-ingress.mmd
+title "Ingress: one service"
 
 pill client: client
 frame g0 "cluster" {
-  ingress: Ingress, 178.91.123.132
-  service1: Service service1:4200
+  ingress: Ingress
+  service: Service
   pod1: Pod
   pod2: Pod
-  service2: Service service2:8080
-  pod3: Pod
-  pod4: Pod
 }
 
 client --> ingress : Ingress-managed load balancer
-ingress -> service1 : /foo
-ingress -> service2 : /bar
-service1 -> pod1
-service1 -> pod2
-service2 -> pod3
-service2 -> pod4
+ingress -> service : routing rule
+service -> pod1
+service -> pod2
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-simple-hub-trace"></a>
+**Microservices sharing one identity provider** (`examples/cases/simple/hub.trace`)
+
+<!-- source examples/cases/simple/hub.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Microservices sharing one identity provider"
+
+web: Web app
+mobile: Mobile app
+gw: API gateway | routing, rate limits
+
+frame services "services" [blue] {
+  orders: Orders
+  catalog: Catalog
+  search: Search
+  billing: Billing
+  shipping: Shipping
+  notify: Notifications
+  reports: Reports
+}
+
+idp: Identity provider | OIDC, tokens, roles
+
+web -> gw
+mobile -> gw
+gw -> orders
+gw -> catalog
+gw -> search
+gw -> billing
+gw -> reports
+web -> idp : login
+mobile -> idp : login
+gw -> idp : validate token
+orders -> idp : validate token
+catalog -> idp : validate token
+search -> idp : validate token
+billing -> idp : validate token
+shipping -> idp : validate token
+notify -> idp : validate token
+reports -> idp : validate token
+orders -> shipping
+orders -> notify
+billing -> orders
 ```
 
 </details>
@@ -1543,6 +1334,136 @@ workers -> gotenberg : only worker-gotenberg is on converter
 </details>
 <!-- /source -->
 
+<a id="examples-holdout-otel-telemetry-trace"></a>
+**OpenTelemetry demo: telemetry data flow** (`examples/holdout/otel-telemetry.trace`)
+
+<!-- source examples/holdout/otel-telemetry.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Converted with tools/mermaid-to-trace.js from opentelemetry.io, content/en/docs/demo/architecture.md (CC BY 4.0); original in otel-telemetry.mmd
+title "OpenTelemetry demo: telemetry data flow"
+direction down
+
+frame tdf "Telemetry Data Flow" {
+  engine op-b: Browser | OpAMP UI
+  engine pr-b: Browser | Prometheus UI
+  engine ja-b: Browser | Jaeger UI
+  engine gr-b: Browser | Grafana UI
+  frame od "OpenTelemetry Demo" {
+    ms: Microservice
+  }
+  frame oc "OTel Collector" {
+    oc-grpc: OTLP Receiver | listening on grpc://localhost:4317
+    oc-http: OTLP Receiver | listening on localhost:4318
+    oc-proc: Processors
+    oc-spanmetrics: Span Metrics Connector
+    oc-prom: OTLP HTTP Exporter
+    oc-otlp: OTLP Exporter
+    oc-opensearch: OpenSearch Exporter
+    oc-opamp: OpAMP Extension
+  }
+  frame op "OpAMP Server" {
+    op-srv: OpAMP Server
+    op-http: OpAMP HTTP | listening on localhost:8080/opamp/
+  }
+  frame pr "Prometheus" {
+    pr-sc: Prometheus OTLP Write Receiver
+    store pr-tsdb: Prometheus TSDB
+    pr-http: Prometheus HTTP | listening on localhost:9090
+  }
+  frame ja "Jaeger" {
+    ja-col: Jaeger Collector | listening on grpc://jaeger:4317
+    store ja-db: Jaeger DB
+    ja-http: Jaeger HTTP | listening on localhost:16686
+  }
+  frame os "OpenSearch" {
+    os-http: OpenSearch | listening on localhost:9200
+    store os-db: OpenSearch Index
+  }
+  frame gr "Grafana" {
+    gr-srv: Grafana Server
+    gr-http: Grafana HTTP | listening on localhost:3000
+  }
+}
+
+ms --> oc-grpc : OTLP gRPC
+ms --> oc-http : OTLP HTTP POST
+oc-grpc -> oc-proc
+oc-http -> oc-proc
+oc-proc -> oc-prom
+oc-proc -> oc-otlp
+oc-proc -> oc-opensearch
+oc-proc -> oc-spanmetrics
+oc-spanmetrics -> oc-prom
+oc-prom -> pr-sc : localhost:9090/api/v1/otlp
+oc-otlp -> ja-col : gRPC
+oc-opensearch -> os-http : HTTP
+op-srv -> op-http
+oc-opamp -> op-srv : reports status over WebSocket
+op-http -> op-b : localhost:8080/opamp/
+pr-sc -> pr-tsdb
+pr-tsdb -> pr-http
+pr-http -> pr-b : localhost:9090/graph
+ja-col -> ja-db
+ja-db -> ja-http
+os-http -> os-db
+gr-srv -> gr-http
+pr-http -> gr-srv : localhost:9090/api
+ja-http -> gr-srv : localhost:16686/api
+os-http -> gr-srv : localhost:9200/api
+ja-http -> ja-b : localhost:16686/search
+gr-http -> gr-b : localhost:3000/dashboard
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-simple-kafka-trace"></a>
+**Order processing on Kafka** (`examples/cases/simple/kafka.trace`)
+
+<!-- source examples/cases/simple/kafka.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Order processing on Kafka"
+
+checkout: Checkout API
+frame orders "order service" [blue] {
+  store odb: orders DB | with outbox table
+  relay: Outbox relay | Debezium
+}
+
+frame kafka "Kafka" [grey] {
+  store tOrders: orders.created
+  store tPay: payments.settled
+  store tShip: shipments.updated
+}
+
+inventory: Inventory service
+payment: Payment service
+notify: Notification service
+shipping: Shipping service
+engine psp: Payment provider
+store dlq [bad]: Dead-letter topic
+
+checkout -> odb : one transaction
+odb -> relay : change stream
+relay -> tOrders
+tOrders -> payment
+tOrders -> inventory
+tOrders -> notify
+payment -> tPay [dashed] : publishes
+tPay -> shipping : ship when paid
+shipping -> tShip [dashed] : publishes
+tShip -> notify
+payment -> psp
+payment -> dlq [bad] : after 5 retries
+```
+
+</details>
+<!-- /source -->
+
 <a id="examples-cases-simple-payment-trace"></a>
 **Payment lifecycle** (`examples/cases/simple/payment.trace`)
 
@@ -1579,6 +1500,79 @@ disputed -> lost [bad] : dispute lost
 
 key final : terminal state
 key -> [bad] : money at risk
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-mermaid-groups-trace"></a>
+**Sources, storage and output** (`examples/holdout/mermaid-groups.trace`)
+
+<!-- source examples/holdout/mermaid-groups.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Adapted from the Mermaid documentation, syntax/architecture.md, the sources, storage and output example (MIT)
+direction down
+title "Sources, storage and output"
+
+frame sources "Sources" [blue] {
+  srca [server]: Source A
+  srcb [server]: Source B
+  srcc [server]: Source C
+}
+frame storage "Storage" [purple] {
+  store dbone [database]: DB One
+  store dbtwo [database]: DB Two
+  store dbthree [database]: DB Three
+}
+frame output "Output" [green] {
+  brief: Brief
+  analyst [server]: Analyst
+  delivery [cloud]: Delivery
+}
+
+srca -> dbone
+srcb -> dbtwo
+srcc -> dbthree
+dbtwo -> brief
+brief -> analyst
+analyst -> delivery
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-enterprise-context-trace"></a>
+**System landscape: Widgets Limited** (`examples/holdout/enterprise-context.trace`)
+
+<!-- source examples/holdout/enterprise-context.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Adapted from C4-PlantUML, samples/C4_Context Diagram Sample - enterprise.puml (MIT)
+direction down
+title "System landscape: Widgets Limited"
+
+pill customer [user]: Customer | of Widgets Limited
+
+frame c0 "Widgets Limited" [grey] {
+  pill csa [user]: Customer Service Agent | deals with enquiries
+  ecommerce: E-commerce System | widgets.com
+  fulfillment [package]: Fulfillment System | processing and shipping
+}
+
+engine taxamo: Taxamo | local tax, front-end for Braintree
+engine braintree [credit-card]: Braintree Payments | credit card payments
+engine post: Jersey Post | shipping costs
+
+customer -> csa : asks questions, telephone
+customer -> ecommerce : places orders using
+csa -> ecommerce : looks up order information
+ecommerce -> fulfillment : sends order information
+fulfillment -> post : gets shipping charges
+ecommerce -> taxamo : delegates card processing
+taxamo -> braintree : credit card processing
 ```
 
 </details>
@@ -1651,113 +1645,51 @@ fw3 -> siem [dashed] : 514/udp
 </details>
 <!-- /source -->
 
-<a id="examples-playground-who-may-delete-audit-rows-trace"></a>
-**Who may delete audit rows** (`examples/playground/who-may-delete-audit-rows.trace`)
+<a id="examples-cases-simple-zerotrust-trace"></a>
+**Zero-trust access to internal apps** (`examples/cases/simple/zerotrust.trace`)
 
-<!-- source examples/playground/who-may-delete-audit-rows.trace -->
+<!-- source examples/cases/simple/zerotrust.trace -->
 <details><summary>Trace source</summary>
 
 ```
-title "Who may delete audit rows"
-direction down
+title "Zero-trust access to internal apps"
 
-stmt: statement on audit_event
-ask who: connected as?
-app: SELECT and INSERT only | UPDATE, DELETE, TRUNCATE, DDL refused by privilege
-purge: SELECT, INSERT and DELETE
-ask trig: row trigger? | DELETE and habeas.audit_purge = on in this transaction
-deleted [ok]: row deleted | any row
-refuse [bad]: RAISE | audit_event is append-only
-owner [dashed]: outside the guarantee | can drop or disable the triggers, skip them with session_replication_role
+pill emp: Employee laptop | managed device
+pill contractor: Contractor | browser only
 
-stmt -> who
-who -> app : habeas_app: api, worker, console
-who -> purge : habeas_purge: habeas purge
-who -> owner [dashed] : owner or superuser
-purge -> trig
-trig -> deleted [ok] : yes
-trig -> refuse [bad] : no
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-security-operations-trace"></a>
-**Zero trust and security operations** (`examples/holdout/security-operations.trace`)
-
-<!-- source examples/holdout/security-operations.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Written for Trace, modelled on a common zero-trust and security-operations setup (MDM and EDR on devices, SSO with MFA, access proxy, log pipeline, SIEM, SOAR, privileged access); frozen at its first draft
-title "Zero trust and security operations"
-direction down
-
-frame endpoints "Endpoints" [blue] {
-  laptops [laptop]: Staff laptops | MDM enrolled
-  phones [smartphone]: Mobile phones
-  edr [shield]: EDR agent | on every device
+frame edge "access edge" [orange] {
+  proxy: Identity-aware proxy | per-request policy
 }
 
-frame identity "Identity" [purple] {
-  idp [key]: SSO / IdP | SAML, OIDC
-  mfa [fingerprint]: MFA | push, FIDO2
-  mdm [tablet-smartphone]: MDM | device posture
+frame idp "identity" [purple] {
+  sso: SSO / IdP | SAML, OIDC
+  mfa: MFA | WebAuthn
+  posture: Device posture | MDM signals
 }
 
-ztna [lock]: Zero-trust access proxy
-waf [shield]: WAF | public apps
-
-frame apps "Applications" [green] {
-  hr [users]: HR system
-  crm [contact]: CRM
-  git [git-branch]: Git hosting
-  wiki [book-open]: Wiki
+frame private "private network, no inbound ports" [blue] {
+  connector: App connector | dials out to the edge
+  wiki: Wiki
+  git: Git server
+  admin [bad]: Admin console
 }
 
-frame admin "Privileged access" [orange] {
-  pam [vault]: PAM vault | session recording
-  bastion [terminal]: Jump host
-  prod [server]: Production servers
-}
+vpn [dashed]: Legacy VPN | being retired
 
-frame soc "Security operations" [grey] {
-  collector [funnel]: Log collector
-  siem [monitor]: SIEM | correlation, detections
-  soar [workflow]: SOAR | playbooks
-  ti [radar]: Threat intelligence feed
-  vuln [scan]: Vulnerability scanner
-  tickets [ticket]: Ticketing
-}
+emp -> proxy : 443/tcp mTLS
+contractor -> proxy : 443/tcp
+proxy -> sso : 443 SAML/OIDC redirect
+sso -> mfa : 443 WebAuthn
+posture -> proxy [muted] : 443 device health
+proxy -> connector : 443 over the tunnel
+connector -> wiki : 443/tcp
+connector -> git : 22/tcp, 443/tcp
+connector -> admin [bad] : 8443/tcp admins only
+emp --> vpn : IPsec UDP 500/4500, until Q3
+vpn --> git : 22/tcp
 
-analysts [user]: SOC analysts
-
-laptops -> ztna : every request
-phones -> ztna : every request
-ztna -> idp : who is it?
-idp -> mfa : second factor
-ztna -> mdm : device healthy?
-ztna -> hr
-ztna -> crm
-ztna -> git
-ztna -> wiki
-waf -> crm
-pam -> bastion : brokered session
-bastion -> prod : SSH
-idp -> pam : SSO
-edr -> collector [dashed] : telemetry
-idp -> collector [dashed] : sign-in logs
-ztna -> collector [dashed] : access logs
-waf -> collector [dashed] : WAF logs
-pam -> collector [dashed] : session logs
-collector -> siem
-ti -> siem : indicators
-vuln -> prod : weekly scan
-vuln -> siem : findings
-siem -> soar : alerts
-soar -> tickets : cases
-soar -> edr : isolate device
-analysts -> tickets : triage
+key -> [bad] : restricted
+key box [dashed] : being retired
 ```
 
 </details>

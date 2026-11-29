@@ -7,17 +7,17 @@
         "through": 0,
         "near": 0,
         "overlap": 0,
-        "crossings": 38,
-        "bends": 678,
-        "border": 1,
+        "crossings": 34,
+        "bends": 665,
+        "border": 0,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 1,
-        "wide": 8,
+        "wide": 10,
         "hug": 1,
-        "cost": 5540,
-        "lines": 831,
-        "spread": 3459
+        "cost": 5506,
+        "lines": 826,
+        "spread": 3236
       }
     },
     "holdout": {
@@ -25,19 +25,19 @@
       "total": {
         "crash": 0,
         "through": 0,
-        "near": 2,
+        "near": 1,
         "overlap": 0,
-        "crossings": 90,
-        "bends": 559,
-        "border": 3,
+        "crossings": 67,
+        "bends": 576,
+        "border": 2,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 0,
-        "wide": 2,
-        "hug": 0,
-        "cost": 4066,
-        "lines": 506,
-        "spread": 1635
+        "wide": 1,
+        "hug": 1,
+        "cost": 3914,
+        "lines": 507,
+        "spread": 1363
       }
     }
   }
