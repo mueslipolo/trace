@@ -34,10 +34,6 @@ What is left to do, by theme, the most wanted first. What is done is described i
 
 ## Layout quality: open problems
 
-- Zones side by side inside a zone (Kubernetes and VMs in an application network) keep their own column spacing:
-  the tiers around them cannot line up with their members, and links from a firewall above or below wander. Needed
-  for a realistic platform diagram (mocked as a README candidate, November 2026).
-
 - Links between zones in different rows of a grid loop round it when the zones are far apart (DMZ to app).
 - A bridge between rows (a firewall on a horizontal border while the diagram flows right).
 - The per-zone layout gives up when even the margin route is blocked; a short jogged stub would let more through.
@@ -49,8 +45,6 @@ What is left to do, by theme, the most wanted first. What is done is described i
 - The hub case is busy: Orders' links cross inside the zone, the login links run round the whole drawing.
 - Members of a gathered set in several columns of a zone reach its line round each other (hub: Search, Catalog).
 - A dashed bus looks a little heavier on its shared stretches (the strokes add up); draw them once.
-- A margin note about a node in the middle of a row goes to the far right of the drawing, with a long hairline
-  round the row, when the room beside its node is taken by links.
 - ELK sometimes puts a label below a horizontal link.
 
 ## Features, smaller
