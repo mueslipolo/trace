@@ -1051,18 +1051,34 @@ function layoutNotes(model, rm, measure) {
   return { style, items: order, CW };
 }
 
-function wrap(text, font, maxW, measure) {
+// Words in lines no wider than maxW. balanced: as many lines as filling each one in turn would take, but the breaks
+// chosen so that the longest line is as short as it can be (a label on two lines has two lines of about one length,
+// so it takes less room beside its link); the text in boxes and prose (notes) fill each line in turn.
+function wrap(text, font, maxW, measure, balanced = false) {
   const out = [];
   for (const para of String(text).split('\n')) {
     const words = para.split(/\s+/).filter(Boolean);
     if (!words.length) { out.push(''); continue; }
+    const lines = [];
     let line = words[0];
     for (let i = 1; i < words.length; i++) {
       const t = line + ' ' + words[i];
       if (measure(t, font) <= maxW) line = t;
-      else { out.push(line); line = words[i]; }
+      else { lines.push(line); line = words[i]; }
     }
-    out.push(line);
+    lines.push(line);
+    if (!balanced || lines.length < 2 || words.length > 40) { out.push(...lines); continue; }
+    // the k lines with the shortest longest line: best[j][i], the first i words in j lines
+    const k = lines.length, n = words.length, W = (i, j) => measure(words.slice(i, j).join(' '), font);
+    const best = Array.from({ length: k + 1 }, () => new Array(n + 1).fill(Infinity)), cut = best.map(r => r.map(() => 0));
+    best[0][0] = 0;
+    for (let j = 1; j <= k; j++) for (let i = j; i <= n; i++) for (let h = j - 1; h < i; h++) {
+      const v = Math.max(best[j - 1][h], W(h, i));
+      if (v < best[j][i] - 0.01) { best[j][i] = v; cut[j][i] = h; }
+    }
+    const res = [];
+    for (let j = k, i = n; j > 0; j--) { const h = cut[j][i]; res.unshift(words.slice(h, i).join(' ')); i = h; }
+    out.push(...res);
   }
   return balanceRuns(out);
 }
@@ -1124,7 +1140,7 @@ function sizeNode(n, measure) {
 
 function sizeLabel(text, measure) {
   if (!text) return null;
-  const lines = wrap(text, FONT_NOTE, 150, measure);
+  const lines = wrap(text, FONT_NOTE, 150, measure, true);
   return { lines, w: Math.ceil(Math.max(...lines.map(l => measure(l, FONT_NOTE)))) + 6, h: lines.length * 13 + 2 };
 }
 
@@ -2021,7 +2037,7 @@ function mergeHubs(rm, MIN = 5) {
     const hits = (a, b, skip) => rm.nodes.some(n => n.x !== undefined && !skip.has(n.id) && Math.min(a.x, b.x) < n.x + n.w + 6 && n.x - 6 < Math.max(a.x, b.x) && Math.min(a.y, b.y) < n.y + n.h + 6 && n.y - 6 < Math.max(a.y, b.y));
     const ok = items.filter(it => sideOf(it.P[it.P.length - 1]) === side);
     // the bus stands where the branches are short: just past the sources, as near to them as a free place allows
-    const build = busM => {
+    const build = (busM, zj) => {
       const res = new Map(), taken = [];      // taken: runs across toward the bus already planned {c, m1, m2}
       const inflated = (a, b, skip, g) => rm.nodes.some(n => n.x !== undefined && !skip.has(n.id) && Math.min(a.x, b.x) < n.x + n.w + g && n.x - g < Math.max(a.x, b.x) && Math.min(a.y, b.y) < n.y + n.h + g && n.y - g < Math.max(a.y, b.y));
       const bounds = rm.nodes.filter(n => n.x !== undefined);
@@ -2033,12 +2049,36 @@ function mergeHubs(rm, MIN = 5) {
         // nor on another link (the links of this group share the bus, that is the point)
         // (7px: two links side by side closer than that read as one; another bus's line included)
         if (overlapsLinks(rm, path, new Set(ok.map(x => x.r)), 7)) return null;
+        // nor beside another branch of its own bus, closer than 7px, before the bus line: two branches side by side
+        // read as one (on the bus line and the trunk they share one line, on purpose; the members of a zone share
+        // their zone's line exactly)
+        const own = path.slice(0, path.length - 2);
+        for (const g of res.values()) {
+          const theirs = g.path.slice(0, g.path.length - 2);
+          for (let i = 1; i < own.length; i++) for (let j = 1; j < theirs.length; j++) {
+            const a = own[i - 1], b = own[i], u = theirs[j - 1], w = theirs[j];
+            const hA = eq(a.y, b.y), hU = eq(u.y, w.y);
+            if (hA !== hU || (!hA && (!eq(a.x, b.x) || !eq(u.x, w.x)))) continue;
+            const d = hA ? Math.abs(a.y - u.y) : Math.abs(a.x - u.x);
+            if (d < 0.5 || d >= 7) continue;
+            const A = hA ? 'x' : 'y', ov = Math.min(Math.max(a[A], b[A]), Math.max(u[A], w[A])) - Math.max(Math.min(a[A], b[A]), Math.min(u[A], w[A]));
+            if (ov > 8) return null;
+          }
+        }
         return { it, path, c };
       };
       const lane = (c, m1, m2) => !taken.some(t => Math.abs(t.c - c) < 14 && Math.min(t.m1, t.m2) < Math.max(m1, m2) && Math.min(m1, m2) < Math.max(t.m1, t.m2));
       const borderOk = (c, m1, m2) => !rm.frames.some(f => vert
         ? (Math.min(m1, m2) < f.y + f.h && f.y < Math.max(m1, m2) && (Math.abs(c - f.x) < 9 || Math.abs(c - f.x - f.w) < 9))
         : (Math.min(m1, m2) < f.x + f.w && f.x < Math.max(m1, m2) && (Math.abs(c - f.y) < 9 || Math.abs(c - f.y - f.h) < 9)));
+      // 0. the members of a zone onto their zone's line, which runs on into the bus (zoneJoinPlans)
+      if (zj) for (const cl of zj.clusters) {
+        if (cl.members.some(m => (busM - m.m) * dir < 12)) continue;
+        const got = cl.members.map(m => tryPath(m.it, [m.a0, mk(m.m, cl.c)], cl.c));
+        if (got.some(g => !g) || !lane(cl.c, cl.m0, busM)) continue;
+        got.forEach(g => res.set(g.it, g));
+        taken.push({ c: cl.c, m1: cl.m0, m2: busM });
+      }
       // 1. straight out of the source toward the bus
       // a link that leaves its node sideways (not toward the bus) is let out of the side that faces the bus
       const startOf = it => {
@@ -2051,6 +2091,7 @@ function mergeHubs(rm, MIN = 5) {
         return { a0: mk(mSide, c0), a1: mk(mSide + dir * 10, c0), fresh: true };
       };
       for (const it of ok) {
+        if (res.has(it)) continue;
         const st = startOf(it); if (!st) continue;
         const a0 = st.a0;
         if ((busM - M(a0)) * dir > 4) {
@@ -2073,7 +2114,7 @@ function mergeHubs(rm, MIN = 5) {
             if (best && cost >= best.cost) continue;
             const p1 = mk(mj, C(a0)), p2 = mk(mj, c), p3 = mk(busM, c);
             if (inflated(a0, p1, skip, 0) || inflated(p1, p2, skip, 8) || inflated(p2, p3, skip, 8)) continue;
-            if (!lane(c, mj, busM) || !borderOk(c, mj, busM) || !borderOk(mj, C(a0), c) && false) continue;
+            if (!lane(c, mj, busM) || !borderOk(c, mj, busM)) continue;
             const got = tryPath(it, [a0, p1, p2], c);
             if (got) best = { cost, got, c, mj };
           }
@@ -2106,68 +2147,165 @@ function mergeHubs(rm, MIN = 5) {
     // (a join that was asked for makes do with a little less)
     const ask = need === 2 ? 0.8 : 1;
     const TR = (arrowAtHub ? 30 : 16) * ask, BR = (arrowAtHub ? 16 : 30) * ask;
-    let plan = [], busM;
-    if (J) {
-      // the members' side needs room for arrowheads only when the branches have them there
-      const arrowAtOthers = role === 'b' ? !!e0.start : !!e0.end;
-      if (endM * dir - startMax < (arrowAtOthers ? 30 : 12)) continue;
-      busM = endM;
-      plan = build(busM);
-    } else {
-      if (endM * dir - startMax < TR + BR) continue;
-      const near = startMax + Math.min(BR + 10, endM * dir - startMax - TR);
-      const far = endM * dir - Math.min(TR + 6, endM * dir - startMax - BR);
-      busM = near * dir;
-      for (let m = near; m <= far + 0.1; m += 6) {
-        const bm = m * dir;
-        if (frameNear(bm)) continue;
-        const pl = build(bm);
-        if (pl.length > plan.length) { plan = pl; busM = bm; }
+    // the members of one zone may first meet on a line of their own just outside their zone, on the same side for
+    // every zone of the bus (the owner: a bus joined near its sources, every zone's join on one side), the line
+    // running on into the bus; built both ways, the clearer drawing kept (drawingCost)
+    const zoneJoins = zoneJoinPlans(rm, hub, ok, rev, vert, dir, M, C, mk);
+    const attempt = zj => {
+      const snap = { joins: rm.joins.length, lines: busLines.length, hub: [hub.x, hub.y], links: list.map(r => [r, r.pts, r.merged, r.mergeHub, r.mergeRep, r.lab, used.has(r)]) };
+      const undo = () => {
+        rm.joins.length = snap.joins; busLines.length = snap.lines; [hub.x, hub.y] = snap.hub;
+        for (const [r, pts, m, mh, mr, lab, u] of snap.links) { r.pts = pts; r.merged = m; r.mergeHub = mh; r.mergeRep = mr; r.lab = lab; if (!u) used.delete(r); }
+      };
+      const ok2 = (() => {
+      let plan = [], busM;
+      if (J) {
+        // the members' side needs room for arrowheads only when the branches have them there
+        const arrowAtOthers = role === 'b' ? !!e0.start : !!e0.end;
+        if (endM * dir - startMax < (arrowAtOthers ? 30 : 12)) return null;
+        busM = endM;
+        plan = build(busM, zj);
+      } else {
+        if (endM * dir - startMax < TR + BR) return null;
+        const near = startMax + Math.min(BR + 10, endM * dir - startMax - TR);
+        const far = endM * dir - Math.min(TR + 6, endM * dir - startMax - BR);
+        busM = near * dir;
+        for (let m = near; m <= far + 0.1; m += 6) {
+          const bm = m * dir;
+          if (frameNear(bm)) continue;
+          const pl = build(bm, zj);
+          if (pl.length > plan.length) { plan = pl; busM = bm; }
+        }
+        if (!plan.length && !frameNear(busM)) plan = build(busM, zj);
       }
-      if (!plan.length && !frameNear(busM)) plan = build(busM);
-    }
-    if (plan.length < need) continue;
-    // a bus never crosses the line of another bus: a branch cutting across it reads as joining it, so such a
-    // branch stays an ordinary link (crossing another bus's branch is an ordinary crossing, with a hop)
-    // and a bus that would leave out more than a quarter of its links is not built: it would not say they are alike
-    const whole = plan.length;
-    plan = plan.filter(x => !x.path.some((p, j) => j && busLines.some(([u, w]) => crossSeg(x.path[j - 1], p, u, w))));
-    if (plan.length < Math.max(need, Math.ceil(whole * 0.75))) continue;
-    // the trunk never runs a few pixels beside a branch (it reads as a slip): it goes midway between two branches,
-    // on the hub's side, or the hub slides to such a place when it is free to; else it lines up with the branch
-    const placed = placeTrunk(rm, hub, plan.map(x => x.c), trunkC, vert, new Set(plan.map(x => x.it.r)));
-    const trunkAt = placed.t;
-    if (trunkAt !== trunkC) {
-      const t = trunkAt;
-      plan.forEach(x => {
-        const n = x.path.length;
-        x.path[n - 2] = mk(busM, t); x.path[n - 1] = mk(endM, t);
+      if (plan.length < need) return null;
+      // a bus never crosses the line of another bus: a branch cutting across it reads as joining it, so such a
+      // branch stays an ordinary link (crossing another bus's branch is an ordinary crossing, with a hop)
+      // and a bus that would leave out more than a quarter of its links is not built: it would not say they are alike
+      const whole = plan.length;
+      plan = plan.filter(x => !x.path.some((p, j) => j && busLines.some(([u, w]) => crossSeg(x.path[j - 1], p, u, w))));
+      if (plan.length < Math.max(need, Math.ceil(whole * 0.75))) return null;
+      // the trunk never runs a few pixels beside a branch (it reads as a slip): it goes midway between two branches,
+      // on the hub's side, or the hub slides to such a place when it is free to; else it lines up with the branch
+      const placed = placeTrunk(rm, hub, plan.map(x => x.c), trunkC, vert, new Set(plan.map(x => x.it.r)));
+      const trunkAt = placed.t;
+      if (trunkAt !== trunkC) {
+        const t = trunkAt;
+        plan.forEach(x => {
+          const n = x.path.length;
+          x.path[n - 2] = mk(busM, t); x.path[n - 1] = mk(endM, t);
+        });
+      }
+      const trunkC2 = trunkAt;
+      const cs = plan.map(x => x.c).concat(trunkC2), lo = Math.min(...cs), hi = Math.max(...cs);
+      // nor is it built where branches of a bus already drawn would cut across its own line
+      const mine = [[mk(busM, lo), mk(busM, hi)], [mk(busM, trunkC2), mk(endM, trunkC2)]];
+      if (rm.edges.some(o => o.merged && o.e.a !== hub.id && o.e.b !== hub.id && o.pts.some((p, j) => j && mine.some(([u, w]) => crossSeg(o.pts[j - 1], p, u, w))))) return null;
+      if (placed.d) { if (vert) hub.x += placed.d; else hub.y += placed.d; }
+      busLines.push([mk(busM, lo), mk(busM, hi)], [mk(busM, trunkC2), mk(endM, trunkC2)]);
+      plan.forEach((x, i) => {
+        const r = x.it.r;
+        let out = x.path.filter((p, j, a) => j === 0 || Math.hypot(p.x - a[j - 1].x, p.y - a[j - 1].y) > 0.5);
+        out = simplifyPts(out);
+        r.pts = rev ? out.reverse() : out;
+        r.merged = true; r.mergeHub = hub.id; r.mergeRep = i === 0; used.add(r);
+        if (x.c > lo + 0.5 && x.c < hi - 0.5 && !eq(x.c, trunkC2)) rm.joins.push(mk(busM, x.c));
+        if (i) r.lab = null;
       });
+      if (plan.some(x => x.c < trunkC2 - 0.5) && plan.some(x => x.c > trunkC2 + 0.5)) rm.joins.push(mk(busM, trunkC2));
+      const keep = plan[0].it.r;
+      // the one label on the trunk, the stretch every link shares: above it when it runs across, beside it when it runs
+      // up or down
+      if (keep.lab && keep.e.lab) keep.lab = vert ? { x: trunkC2 + 6, y: (busM + endM) / 2 - keep.e.lab.h / 2, anchor: 'start' } : { x: (busM + endM) / 2, y: trunkC2 - 4 - keep.e.lab.h, anchor: 'middle' };
+
+        return true;
+      })();
+      if (!ok2) { undo(); return null; }
+      // a dot where a member's stub meets its zone's line (not at the far end, where the line turns into the stub)
+      if (zj) for (const cl of zj.clusters) {
+        const on = cl.members.filter(m => m.it.r.merged && m.it.r.mergeHub === hub.id && m.it.r.pts.some(p => Math.abs(M(p) - m.m) < 0.5 && Math.abs(C(p) - cl.c) < 0.5));
+        if (on.length < 2) continue;
+        const far = on.reduce((a, b) => (a.m * dir < b.m * dir ? a : b));
+        for (const m of on) if (m !== far) rm.joins.push(mk(m.m, cl.c));
+      }
+      return undo;
+    };
+    let undo = attempt(null);
+    if (zoneJoins.length) {
+      let best = { cost: undo ? drawingCost(rm) : Infinity, zj: null };
+      for (const zj of zoneJoins) {
+        if (undo) undo();
+        undo = attempt(zj);
+        const c = undo ? drawingCost(rm) : Infinity;
+        if (c < best.cost - 0.01) best = { cost: c, zj };
+      }
+      if (undo) undo();
+      undo = best.cost < Infinity ? attempt(best.zj) : null;
     }
-    const trunkC2 = trunkAt;
-    const cs = plan.map(x => x.c).concat(trunkC2), lo = Math.min(...cs), hi = Math.max(...cs);
-    // nor is it built where branches of a bus already drawn would cut across its own line
-    const mine = [[mk(busM, lo), mk(busM, hi)], [mk(busM, trunkC2), mk(endM, trunkC2)]];
-    if (rm.edges.some(o => o.merged && o.e.a !== hub.id && o.e.b !== hub.id && o.pts.some((p, j) => j && mine.some(([u, w]) => crossSeg(o.pts[j - 1], p, u, w))))) continue;
-    if (placed.d) { if (vert) hub.x += placed.d; else hub.y += placed.d; }
-    busLines.push([mk(busM, lo), mk(busM, hi)], [mk(busM, trunkC2), mk(endM, trunkC2)]);
-    plan.forEach((x, i) => {
-      const r = x.it.r;
-      let out = x.path.filter((p, j, a) => j === 0 || Math.hypot(p.x - a[j - 1].x, p.y - a[j - 1].y) > 0.5);
-      out = simplifyPts(out);
-      r.pts = rev ? out.reverse() : out;
-      r.merged = true; r.mergeHub = hub.id; r.mergeRep = i === 0; used.add(r);
-      if (x.c > lo + 0.5 && x.c < hi - 0.5 && !eq(x.c, trunkC2)) rm.joins.push(mk(busM, x.c));
-      if (i) r.lab = null;
-    });
-    if (plan.some(x => x.c < trunkC2 - 0.5) && plan.some(x => x.c > trunkC2 + 0.5)) rm.joins.push(mk(busM, trunkC2));
-    const keep = plan[0].it.r;
-    // the one label on the trunk, the stretch every link shares: above it when it runs across, beside it when it runs
-    // up or down
-    if (keep.lab && keep.e.lab) keep.lab = vert ? { x: trunkC2 + 6, y: (busM + endM) / 2 - keep.e.lab.h / 2, anchor: 'start' } : { x: (busM + endM) / 2, y: trunkC2 - 4 - keep.e.lab.h, anchor: 'middle' };
   }
   const seen = new Set();
   rm.joins = rm.joins.filter(p => { const k = Math.round(p.x) + ',' + Math.round(p.y); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+// Plans for joining a bus's links zone by zone: the sources in one zone (the innermost holding them, not the hub)
+// meet on a line just outside it, running along the flow toward the bus, on the same side for every zone (the two
+// sides along the flow: below or above when the bus is reached going across, right or left when going down). Each
+// member drops a stub straight onto the line from the side of its box that faces it. The line keeps clear of
+// boxes and other zones: midway in the gap beyond the border, at most 12px out. A member whose stub is blocked, or
+// lands within 14px of another's, joins the bus on its own. A plan per side where two or more zones have two or
+// more members: { clusters: [{ c: the line, m0: where it starts, members: [{ it, a0: the stub's start, m }] }] }.
+function zoneJoinPlans(rm, hub, ok, rev, vert, dir, M, C, mk) {
+  const inside = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
+  const holdsF = (f, n) => f.x <= n.x + 0.5 && f.y <= n.y + 0.5 && f.x + f.w >= n.x + n.w - 0.5 && f.y + f.h >= n.y + n.h - 0.5;
+  const holds = (f, n) => f.x <= n.x + 0.5 && f.y <= n.y + 0.5 && f.x + f.w >= n.x + n.w - 0.5 && f.y + f.h >= n.y + n.h - 0.5;
+  const byZone = new Map();
+  for (const it of ok) {
+    const sn = rm.nodes.find(n => n.id === (rev ? it.r.e.b : it.r.e.a));
+    if (!sn || sn.x === undefined || sn.cols || sn.span) continue;
+    const fs = rm.frames.filter(f => holds(f, sn) && !holds(f, hub));
+    if (!fs.length) continue;
+    const f = fs.reduce((a, b) => (a.w * a.h < b.w * b.h ? a : b));
+    if (!byZone.has(f)) byZone.set(f, []);
+    byZone.get(f).push({ it, sn });
+  }
+  const zones = [...byZone].filter(([, ms]) => ms.length >= 2);
+  if (zones.length < 2) return [];
+  const lo = f => (vert ? f.x : f.y), hi = f => (vert ? f.x + f.w : f.y + f.h);
+  const mLo = f => (vert ? f.y : f.x), mHi = f => (vert ? f.y + f.h : f.x + f.w);
+  const plans = [];
+  for (const far of [true, false]) {                 // below (right) first, then above (left)
+    const clusters = [];
+    for (const [f, ms] of zones) {
+      // the free gap beyond the border, across the zone's length
+      const border = far ? hi(f) : lo(f);
+      let room = 40;
+      for (const o of [...rm.nodes.filter(n => n.x !== undefined), ...rm.frames.filter(g => g !== f && !inside(g, f) && !inside(f, g))]) {
+        if (mHi(o) <= mLo(f) || mLo(o) >= mHi(f)) continue;
+        const d = far ? lo(o) - border : border - hi(o);
+        if (d >= 0 && d < room) room = d;
+      }
+      if (room < 14) continue;
+      const c = border + (far ? 1 : -1) * Math.min(12, room / 2);
+      // on its way to the bus the line keeps clear of the boxes (6px) and runs through no zone but its own and those
+      // holding it (beside a border it may run: the score counts that)
+      const hubM = vert ? hub.y + hub.h / 2 : hub.x + hub.w / 2, m1 = Math.min(mLo(f), hubM), m2 = Math.max(mHi(f), hubM);
+      const across = (o, g) => mHi(o) > m1 && mLo(o) < m2 && lo(o) - g < c && c < hi(o) + g;
+      if (rm.nodes.some(n => n.x !== undefined && n !== hub && !ms.some(x => x.sn === n) && across(n, 6))) continue;
+      if (rm.frames.some(g => g !== f && !inside(g, f) && !holdsF(g, hub) && across(g, 0))) continue;
+      const members = [];
+      for (const { it, sn } of ms.sort((a, b) => (vert ? a.sn.y - b.sn.y : a.sn.x - b.sn.x))) {
+        const m = vert ? sn.y + sn.h / 2 : sn.x + sn.w / 2, a0 = mk(m, far ? hi(sn) : lo(sn));
+        const s1 = mk(m, c);
+        const blocked = rm.nodes.some(n => n.x !== undefined && n !== sn && Math.min(a0.x, s1.x) < n.x + n.w + 6 && n.x - 6 < Math.max(a0.x, s1.x) && Math.min(a0.y, s1.y) < n.y + n.h + 6 && n.y - 6 < Math.max(a0.y, s1.y));
+        if (blocked || members.some(x => Math.abs(x.m - m) < 14)) continue;
+        members.push({ it, a0, m });
+      }
+      if (members.length < 2) continue;
+      clusters.push({ c, m0: Math.min(...members.map(x => x.m * dir)) * dir, members });
+    }
+    if (clusters.length >= 2) plans.push({ clusters });
+  }
+  return plans;
 }
 
 // Where a bus's trunk meets its hub. A trunk a few pixels beside a branch reads as a slip, so when one is that
@@ -5686,10 +5824,20 @@ function slideOffTitle(rm, fr, tw) {
         // no other link's upright stretch within 10px, nor its end on the node's side within 10px
         return !others.some(o => o.pts.some((p, k) => k && eq(o.pts[k - 1].x, p.x) && Math.abs(p.x - x) < 10 && Math.min(p.y, o.pts[k - 1].y) < hi && lo < Math.max(p.y, o.pts[k - 1].y)));
       };
-      const x = xs.find(ok);
+      // the link's label, when it stands beside the moving stretch, moves with it: to a place no other link crosses
+      // and no box covers
+      const labMoves = r.lab && r.e.lab && Math.abs(r.lab.y + r.e.lab.h / 2 - (A.y + E.y) / 2) < Math.abs(A.y - E.y) / 2 + 2 && r.lab.anchor !== 'middle';
+      const labClear = x => {
+        if (!labMoves) return true;
+        const lx = r.lab.x + x - (r.lab.anchor === 'start' ? r.lab.x - 6 : r.lab.x + 6), w = r.e.lab.w, h = r.e.lab.h;
+        const b = { x: r.lab.anchor === 'end' ? lx - w : lx, y: r.lab.y, w, h };
+        const hitB = (a, q) => Math.min(a.x, q.x) < b.x + b.w && b.x < Math.max(a.x, q.x) && Math.min(a.y, q.y) < b.y + b.h && b.y < Math.max(a.y, q.y);
+        return !others.some(o => o.pts.some((q, k) => k && hitB(o.pts[k - 1], q))) && !rm.nodes.some(m => m.x !== undefined && b.x < m.x + m.w && m.x < b.x + b.w && b.y < m.y + m.h && m.y < b.y + b.h);
+      };
+      const x = xs.find(x => ok(x) && labClear(x));
       if (x === undefined) continue;
+      if (labMoves) r.lab.x += x - (r.lab.anchor === 'start' ? r.lab.x - 6 : r.lab.x + 6);
       A.x = x; E.x = x;
-      if (r.lab && r.e.lab && Math.abs(r.lab.y + r.e.lab.h / 2 - (A.y + E.y) / 2) < Math.abs(A.y - E.y) / 2 + 2 && r.lab.anchor !== 'middle') r.lab.x += x - (r.lab.anchor === 'start' ? r.lab.x - 6 : r.lab.x + 6);
       moved = true;
     }
   }
@@ -6375,15 +6523,27 @@ function drawingCost(rm) {
   const hit = (a, b, n, g) => Math.min(a.x, b.x) < n.x + n.w + g && n.x - g < Math.max(a.x, b.x) && Math.min(a.y, b.y) < n.y + n.h + g && n.y - g < Math.max(a.y, b.y);
   let cost = 0;
   const longest = (rm.width + rm.height) / 2;
+  // what is drawn: the links of one bus share stretches, drawn once (as the renderer does, uncoveredPieces), so a
+  // shared bend, length or crossing is scored once, not once per link
+  const busCov = new Map(), pieces = new Map();
   for (const r of E) {
-    cost += Math.max(0, r.pts.length - 2);
+    if (!r.merged) { pieces.set(r, [r.pts]); continue; }
+    const key = r.mergeHub + '|' + !!r.e.dashed, cov = busCov.get(key);
+    pieces.set(r, cov ? uncoveredPieces(r.pts, cov) : [r.pts]);
+    busCov.set(key, (cov || []).concat(r.pts.slice(1).map((q, i) => [r.pts[i], q])));
+  }
+  const segsOf = r => pieces.get(r).flatMap(pc => pc.slice(1).map((q, i) => [pc[i], q]));
+  // how much line is drawn: 1 for every 100px (a crossing, 3, is worth a 300px detour); less line reads calmer
+  for (const r of E) for (const [a, b] of segsOf(r)) cost += (Math.abs(b.x - a.x) + Math.abs(b.y - a.y)) / 100;
+  for (const r of E) {
+    const S = segsOf(r);
+    for (const pc of pieces.get(r)) cost += Math.max(0, pc.length - 2);
     // a link running across half the page and more (the return links of a strip folded into rows)
-    if (r.pts.reduce((t, p, i) => i ? t + Math.abs(p.x - r.pts[i - 1].x) + Math.abs(p.y - r.pts[i - 1].y) : 0, 0) > longest) cost += 3;
-    if (r.pts.some((p, i) => i && rm.nodes.some(n => n.x !== undefined && n.id !== r.e.a && n.id !== r.e.b && hit(r.pts[i - 1], p, n, -1)))) cost += 10;
+    if (S.reduce((t, [a, b]) => t + Math.abs(b.x - a.x) + Math.abs(b.y - a.y), 0) > longest) cost += 3;
+    if (S.some(([a, b]) => rm.nodes.some(n => n.x !== undefined && n.id !== r.e.a && n.id !== r.e.b && hit(a, b, n, -1)))) cost += 10;
     // a stretch along a zone's border, where it reads as part of the border: two lines on top of each other, as dear
     // as two links on top of each other (below)
-    for (let i = 1; i < r.pts.length; i++) {
-      const a = r.pts[i - 1], b = r.pts[i];
+    for (const [a, b] of S) {
       for (const f of rm.frames) {
         if (eq(a.x, b.x) && Math.min(Math.max(a.y, b.y), f.y + f.h) - Math.max(Math.min(a.y, b.y), f.y) > 20 && (Math.abs(a.x - f.x) < 8 || Math.abs(a.x - f.x - f.w) < 8)) cost += 5;
         if (eq(a.y, b.y) && Math.min(Math.max(a.x, b.x), f.x + f.w) - Math.max(Math.min(a.x, b.x), f.x) > 20 && (Math.abs(a.y - f.y) < 8 || Math.abs(a.y - f.y - f.h) < 8)) cost += 5;
@@ -6415,13 +6575,14 @@ function drawingCost(rm) {
   for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) {
     const A = E[i], B = E[j];
     if (A.e.a === B.e.a || A.e.a === B.e.b || A.e.b === B.e.a || A.e.b === B.e.b) continue;
-    for (let a = 1; a < A.pts.length; a++) for (let b = 1; b < B.pts.length; b++) if (X(A.pts[a - 1], A.pts[a], B.pts[b - 1], B.pts[b])) cost += 3;
+    const SA = segsOf(A), SB = segsOf(B);
+    for (const [a0, a1] of SA) for (const [b0, b1] of SB) if (X(a0, a1, b0, b1)) cost += 3;
   }
   for (const r of E) {
     if (!r.lab || !r.e.lab) continue;
     const w = r.e.lab.w, h = r.e.lab.h, x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
     const box = { x: x0 + 1, y: r.lab.y + 1, w: w - 2, h: h - 2 };
-    if (E.some(o => o !== r && o.pts.some((p, i) => i && hit(o.pts[i - 1], p, box, 0)))) cost += 3;
+    if (E.some(o => o !== r && segsOf(o).some(([a, b]) => hit(a, b, box, 0)))) cost += 3;
   }
   // order, what the owner's full diagrams have and plain ones lack: boxes lined up on few left and top edges (each
   // edge line costs as much as a crossing), and boxes evenly spread, each about as far from its nearest neighbour as

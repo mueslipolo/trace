@@ -12,8 +12,9 @@ layout) and add what makes the drawing look good. Two rules follow, and every ch
   evenly spread) nor any hard fault (a diagram that fails, a link through a box, boxes on top of each other, a zone
   over a box not its own, a crossed label); the other counts may trade (two bends for better order) and are
   reported (the owner, November 2026). `npm run metrics -- --check` applies the rule. When the score itself changes,
-  the baseline's drawings are scored with the new one (`TRACE_SCORER`). A hint must never be needed for a drawing to
-  be correct.
+  the baseline's drawings are scored with the new one (`TRACE_SCORER`), and the owner reviews every drawing the change
+  alters, before and after, before it is committed (the owner, November 2026). A hint must never be needed for a
+  drawing to be correct.
 - **Hints take it to the next level.** Every layout feature is optional and says something the engine cannot
   guess (these links are one, this is a hierarchy, this is the main path). A hint that carries meaning is never
   turned on by default (`tree`, `gather`, `[main]`, a reversed link; the owner turned the org-chart drawing into the

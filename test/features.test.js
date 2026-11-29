@@ -1240,3 +1240,52 @@ test('the zone titles of a diagram stand alike: one corner for all, else all tur
   const plain = await compile('frame z "app zone" [blue] {\n  a: A\n  b: B\n}\na -> b', measure, ELK, {});
   assert.doesNotMatch(plain.svg, /rotate\(-90/);
 });
+
+test('a bus joins zone by zone: the members of a zone meet on a line just outside it, every zone on one side', async () => {
+  const res = await compileFile('test/fixtures/log-fan-in.trace');
+  assert.deepStrictEqual(res.errors, []);
+  const bus = res.rm.edges.filter(r => r.merged && r.mergeHub === 'siem');
+  assert.ok(bus.length >= 5, 'the logs gathered into one bus');
+  // the application zone's members leave on one shared line above or below their zone
+  const app = res.rm.frames.find(f => f.f.id === 'app');
+  const ys = ['web', 'api', 'worker'].map(id => bus.find(r => r.e.a === id)).filter(Boolean).map(r => r.pts[1].y);
+  assert.strictEqual(ys.length, 3);
+  assert.ok(ys.every(y => Math.abs(y - ys[0]) < 0.5) && (ys[0] < app.y || ys[0] > app.y + app.h), `one line outside the zone (${ys})`);
+});
+
+test('two branches of one bus never run side by side closer than 7px before the bus line', async () => {
+  for (const f of ['test/fixtures/log-fan-in.trace', 'examples/cases/simple/kafka.trace']) {
+    const res = await compileFile(f);
+    const eq = (a, b) => Math.abs(a - b) < 0.5;
+    const bus = res.rm.edges.filter(r => r.merged);
+    for (let i = 0; i < bus.length; i++) for (let j = i + 1; j < bus.length; j++) {
+      const A = bus[i], B = bus[j];
+      if (A.mergeHub !== B.mergeHub) continue;
+      for (let a = 1; a < A.pts.length; a++) for (let b = 1; b < B.pts.length; b++) {
+        const p = A.pts[a - 1], q = A.pts[a], u = B.pts[b - 1], w = B.pts[b];
+        const h = eq(p.y, q.y) && eq(u.y, w.y), v = eq(p.x, q.x) && eq(u.x, w.x);
+        if (!h && !v) continue;
+        const d = h ? Math.abs(p.y - u.y) : Math.abs(p.x - u.x);
+        const K = h ? 'x' : 'y', ov = Math.min(Math.max(p[K], q[K]), Math.max(u[K], w[K])) - Math.max(Math.min(p[K], q[K]), Math.min(u[K], w[K]));
+        assert.ok(!(d > 0.5 && d < 7 && ov > 8), `${f}: ${A.e.a} and ${B.e.a} run ${d.toFixed(1)}px apart`);
+      }
+    }
+  }
+});
+
+test('a link label on two lines is balanced: the breaks make the longest line as short as can be', async () => {
+  const res = await compile('a: A\nb: B\na -> b : BGP 179/tcp, Direct Connect 10 Gb', measure, ELK, {});
+  const lines = res.rm.edges[0].e.lab.lines;
+  assert.ok(lines.length >= 2);
+  const w = lines.map(l => measure(l, FONT_NOTE));
+  assert.ok(Math.max(...w) - Math.min(...w) < 40, `lines of about one length (${lines.join(' / ')})`);
+});
+
+test('the score counts a bus\'s shared stretches once, and how much line is drawn', async () => {
+  const { drawingCost } = require('../src/trace.js');
+  const res = await compileFile('test/fixtures/log-fan-in.trace');
+  const c0 = drawingCost(res.rm);
+  // the same links drawn apart (every one whole, not a bus) cost more: each shared stretch counted again
+  for (const r of res.rm.edges) r.merged = false;
+  assert.ok(drawingCost(res.rm) > c0, 'the shared stretches counted once');
+});

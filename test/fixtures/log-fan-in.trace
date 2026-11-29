@@ -1,0 +1,32 @@
+title "Logs from every tier"
+direction right
+user [user]: Users
+frame edge "edge" [orange] {
+  waf: WAF
+  lb: Load balancer
+}
+frame app "application" [blue] {
+  web: Web
+  api: API
+  worker: Worker
+}
+frame data "data" [purple] {
+  db [database]: Postgres
+  cache: Redis
+}
+siem: SIEM | log collection
+user -> waf : 443/tcp
+waf -> lb
+lb -> web
+lb -> api
+api -> worker
+web -> api
+api -> db : 5432/tcp
+worker -> cache : 6379/tcp
+waf --> siem : 514/udp
+lb --> siem : 514/udp
+web --> siem : 514/udp
+api --> siem : 514/udp
+worker --> siem : 514/udp
+db --> siem : 514/udp
+cache --> siem : 514/udp

@@ -254,7 +254,7 @@ A box slides to share its centre with the box in the next tier, so the columns c
 </tr>
 </table>
 
-<sub>From [Event-driven order processing](#examples-holdout-event-driven-orders-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Containers: techtribes.js](#examples-holdout-techtribes-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -1380,83 +1380,6 @@ identityapi <-> eventbus
 catalogapi <-> eventbus
 orderingapi <-> eventbus
 basketapi <-> eventbus
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-event-driven-orders-trace"></a>
-**Event-driven order processing** (`examples/holdout/event-driven-orders.trace`)
-
-<!-- source examples/holdout/event-driven-orders.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Written for Trace, modelled on a common event-driven order system (API gateway, identity provider, Kafka topics, transactional outbox, dead-letter queue, warehouse sink); frozen at its first draft
-title "Event-driven order processing"
-
-pill web [globe]: Web shop
-pill mobile [smartphone]: Mobile app
-pill partner [handshake]: Partner API clients
-
-gw [kong]: API gateway | Kong
-idp [keycloak]: Identity provider | Keycloak, OIDC
-
-frame services "Services" [blue] {
-  orders [package]: Order service
-  payments [credit-card]: Payment service
-  inventory [boxes]: Inventory service
-  shipping [truck]: Shipping service
-  notify [bell]: Notification service
-}
-
-frame data "Databases" [orange] {
-  store ordersdb [database postgresql]: Orders DB | with outbox table
-  store paydb [database postgresql]: Payments DB
-  store invdb [database]: Inventory DB
-}
-
-relay [refresh-cw]: Outbox relay | Debezium
-
-frame kafka "Kafka" [purple kafka] {
-  store placed [list]: order.placed
-  store paid [list]: payment.completed
-  store reserved [list]: stock.reserved
-  store shipped [list]: shipment.created
-  store dlq [list]: dead letters
-}
-
-psp [landmark]: Payment provider | Stripe
-carrier [truck]: Carrier API
-email [mail]: Email / SMS provider
-connect [plug]: Kafka Connect
-store dwh [warehouse]: Data warehouse
-
-web -> gw : HTTPS
-mobile -> gw : HTTPS
-partner -> gw : HTTPS, API key
-gw -> idp : validate token
-gw -> orders : REST
-orders -> ordersdb : write order + outbox
-relay -> ordersdb : read outbox
-relay -> placed : publish
-payments -> placed [dashed] : consume
-payments -> psp : charge
-payments -> paydb
-payments -> paid : publish
-inventory -> paid [dashed] : consume
-inventory -> invdb
-inventory -> reserved : publish
-shipping -> reserved [dashed] : consume
-shipping -> carrier : book
-shipping -> shipped : publish
-notify -> shipped [dashed] : consume
-notify -> paid [dashed] : consume
-notify -> email : send
-payments -> dlq [dashed] : failed
-shipping -> dlq [dashed] : failed
-connect -> placed [dashed] : consume all
-connect -> dwh : load
 ```
 
 </details>

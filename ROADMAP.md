@@ -43,8 +43,13 @@ What is left to do, by theme, the most wanted first. What is done is described i
 - Dense publish/subscribe and log fan-ins stay tangled even with rows (event-driven orders, security operations).
   Tried and dropped (November 2026): gathering links of one style whatever their labels (each label on its branch):
   it made buses where none were needed (a proxy's fan-out, its labels on the shared trunk) and missed the log links
-  (held-out cost +40). The log links run down from far apart as long parallel lines; the bus is built near the hub,
-  where they have no room to meet. What they need is a bus joined near the sources, a different shape.
+  (held-out cost +40). Done: a bus joined zone by zone (the members of a zone meet on a line just outside it, every
+  zone on one side, kept when clearer), now that the score counts how much line is drawn; no held-out diagram takes
+  it yet, a zone's line must run clear of the other zones on its way to the bus.
+- Two links leaving one box that cross once (their ends already swapped on the box) could swap their steps and their
+  places on the box: tried (hybrid, the load balancer to the app servers), it made one held-out diagram 4 worse.
+- Boxes linked across a gap between zones lined up, so the links drop straight and the gap closes (the owner liked the
+  mock-up of the hybrid case: 114px shorter); and AWS's 63px above its VPC, more than its title needs.
 - The OpenTelemetry held-out diagram stays busy (one node used by most of the diagram, no zones in the source).
 - The hub case is busy: Orders' links cross inside the zone, the login links run round the whole drawing.
 - Members of a gathered set in several columns of a zone reach its line round each other (hub: Search, Catalog).

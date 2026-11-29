@@ -159,7 +159,7 @@ Tags (in brackets, before the colon or at the end of the label):
 | `dashed` | dashed border (planned, optional, retired) |
 | `muted` | soft grey border |
 | `span` | grows to the full height (direction right) or width (down) of the column or row it links to; one connection point per member, so each link runs straight |
-| `gather` | links into (or out of) it that look the same meet a line with a dot first, then one arrow reaches it, label written once; done by itself from five such links (see `gather`), the tag asks for it from two. For a parallel stage closing on a gate, or log links into one collector. `join` is its older name |
+| `gather` | links into (or out of) it that look the same meet a line with a dot first, then one arrow reaches it, label written once; done by itself from five such links (see `gather`), the tag asks for it from two. For a parallel stage closing on a gate, or log links into one collector. When the sources sit in several zones, the links of a zone may first meet on a line just outside it, every zone on the same side, when that draws less line. `join` is its older name |
 | `bridge` | sits on the border between its frame and the frame of a node linking into it, with the two frames widened into bands; for firewalls, gateways, anything on two networks |
 
 ### Links
@@ -188,6 +188,8 @@ arrow points at Postgres; `fw <- proxy` sends traffic back up without the layout
 Link tags: `ok`, `bad`, `muted` (colour), `dashed`, `main` (thicker: the path to follow first), `refused` (a cross
 at the target: traffic that is dropped), and `gather` (the tagged links into one node meet one line, from two up).
 `==>` and `-x` count only with spaces around them, so a name such as `app-xray` stays a name.
+
+A long label wraps onto two lines (or more) of about one length, so it takes little room beside its link.
 
 Where the label goes: the engine puts it beside the link where it crosses nothing. A tag can ask for a place:
 `[label-start]` (just past the source, on the first stretch), `[label-end]` (just before the target, on the last),

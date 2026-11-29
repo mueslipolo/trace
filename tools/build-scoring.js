@@ -10,10 +10,14 @@ const root = path.join(__dirname, '..');
 const imgDir = path.join(root, 'docs/images/score');
 const O = { orange: true };
 const guide = { orange: true, dashed: true, noArrow: true };
+const D = { dashed: true }, DO = { dashed: true, orange: true };
 
 // [id, title, price, explanation, [costly sketch, its caption], [clear sketch, its caption]]
 const TERMS = [
   ['Links', null],
+  ['ink', 'How much line is drawn', '1 for every 100px', 'Less line reads calmer. A crossing (3) is worth a detour of 300px. The links of one bus share their bus line and trunk, drawn once and counted once.',
+    [{ nodes: [['A', 40, 30], ['B', 40, 75], ['C', 40, 120], ['Log', 225, 75]], links: [[[[62, 30], [160, 30], [160, 72], [203, 72]], DO], [[[62, 75], [150, 75], [150, 75], [203, 75]], DO], [[[62, 120], [170, 120], [170, 78], [203, 78]], DO]] }, 'three lines all the way, about 500px: costs 5'],
+    [{ nodes: [['A', 40, 30], ['B', 40, 75], ['C', 40, 120], ['Log', 225, 75]], links: [[[[62, 30], [110, 30], [110, 120], [62, 120]], { ...D, noArrow: true }], [[[62, 75], [110, 75]], { ...D, noArrow: true }], [[[110, 75], [203, 75]], D]], dots: [[110, 75]] }, 'one bus, about 330px: costs 3']],
   ['bend', 'A bend', '1 for each bend', 'Every turn is one more thing for the eye to follow.',
     [{ nodes: [['A', 50, 40], ['B', 210, 110]], links: [[[[72, 40], [130, 40], [130, 110], [188, 110]], O]] }, '2 bends: costs 2'],
     [{ nodes: [['A', 50, 75], ['B', 210, 75]], links: [[[[72, 75], [188, 75]]]] }, 'straight: costs 0']],
@@ -59,7 +63,7 @@ function build() {
   fs.mkdirSync(imgDir, { recursive: true });
   const md = ['# How Trace scores a drawing', '',
     'Trace often draws a diagram several ways (going down or going right, zones side by side or stacked, and the tuner\'s many tries) and keeps the clearest one. "Clearest" is one number, the drawing\'s **cost** (`drawingCost` in `src/trace.js`): every fault adds to it, and the lowest cost wins. The same number judges a change to the engine: on the held-out diagrams (`npm run metrics`), a change may not raise the total.', '',
-    'The cost is the sum of the faults below. A crossing, 3, is the unit most faults are priced against. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.', ''];
+    'The cost is the sum of the faults below. A crossing, 3, is the unit most faults are priced against. Links are scored as they are drawn: the links of one bus share stretches (the bus line, the trunk, a zone\'s line), drawn once, so a shared bend, length or crossing is counted once. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.', ''];
   for (const t of TERMS) {
     if (t[1] === null) { md.push(`## ${t[0]}`, ''); continue; }
     const [id, title, price, why, [bad, badCap], [good, goodCap]] = t;

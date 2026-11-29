@@ -2,9 +2,18 @@
 
 Trace often draws a diagram several ways (going down or going right, zones side by side or stacked, and the tuner's many tries) and keeps the clearest one. "Clearest" is one number, the drawing's **cost** (`drawingCost` in `src/trace.js`): every fault adds to it, and the lowest cost wins. The same number judges a change to the engine: on the held-out diagrams (`npm run metrics`), a change may not raise the total.
 
-The cost is the sum of the faults below. A crossing, 3, is the unit most faults are priced against. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.
+The cost is the sum of the faults below. A crossing, 3, is the unit most faults are priced against. Links are scored as they are drawn: the links of one bus share stretches (the bus line, the trunk, a zone's line), drawn once, so a shared bend, length or crossing is counted once. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.
 
 ## Links
+
+### How much line is drawn: 1 for every 100px
+
+Less line reads calmer. A crossing (3) is worth a detour of 300px. The links of one bus share their bus line and trunk, drawn once and counted once.
+
+<table><tr>
+<td valign="top" width="50%"><img src="images/score/ink.costly.png" alt="How much line is drawn: the fault" width="100%"><br><sub>three lines all the way, about 500px: costs 5</sub></td>
+<td valign="top" width="50%"><img src="images/score/ink.clear.png" alt="How much line is drawn: without it" width="100%"><br><sub>one bus, about 330px: costs 3</sub></td>
+</tr></table>
 
 ### A bend: 1 for each bend
 
