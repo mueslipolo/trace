@@ -2636,7 +2636,8 @@ function fitSpans(rm, model) {
       // not 20px or closer to another link's end on the same box, nor through a zone's title corner
       const endsNear = rm.edges.some(o => o !== r && o.pts && o.pts.length > 1 && [[o.e.a, o.pts[0]], [o.e.b, o.pts[o.pts.length - 1]]].some(([id, p]) => (id === T.id || id === S.id) && Math.abs(p[A] - (id === T.id ? tEdge : sEdge)) < 1.5 && Math.abs(p[C] - c) < 20));
       if (endsNear) continue;
-      if (rm.frames.some(f => f.f.title && seg.y < f.y + 26 && f.y + 4 < seg.y + seg.h && seg.x > f.x + f.w - (f.f.titleW || 80) - 30 && seg.x < f.x + f.w)) continue;
+      // (a title sits in the zone's top right corner, 12px in, after its logo if it has one)
+      if (rm.frames.some(f => f.f.title && seg.y < f.y + 26 && f.y + 4 < seg.y + seg.h && seg.x > f.x + f.w - 12 - (f.titleW || f.f.titleW || 80) - 6 && seg.x < f.x + f.w - 6)) continue;
       r.pts = r.e.a === S.id ? [a, b] : [b, a];
     }
   }
