@@ -5473,6 +5473,35 @@ function cardinalitySVG(P, Q, kind) {
   return `<path class="card" d="${foot}"/>${circle(17)}`;
 }
 
+// the stretches of a link no earlier link of its bus has drawn, as polylines in the link's own direction
+function uncoveredPieces(pts, covered) {
+  const eq = (a, b) => Math.abs(a - b) < 0.5;
+  const out = [];
+  let cur = null;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], h = eq(a.y, b.y), v = eq(a.x, b.x);
+    if (!h && !v) { cur = null; out.push([a, b]); continue; }
+    const A = h ? 'x' : 'y', c = h ? a.y : a.x, lo = Math.min(a[A], b[A]), hi = Math.max(a[A], b[A]);
+    // the parts of [lo, hi] that covered stretches on this line leave free
+    let free = [[lo, hi]];
+    for (const [u, w] of covered) {
+      if (h ? !(eq(u.y, w.y) && eq(u.y, c)) : !(eq(u.x, w.x) && eq(u.x, c))) continue;
+      const ul = Math.min(u[A], w[A]), uh = Math.max(u[A], w[A]);
+      free = free.flatMap(([l, r]) => uh <= l + 0.5 || ul >= r - 0.5 ? [[l, r]] : [[l, Math.max(l, ul)], [Math.min(r, uh), r]].filter(([x, y]) => y - x > 0.5));
+    }
+    const fwd = b[A] >= a[A];
+    free.sort((p, q) => fwd ? p[0] - q[0] : q[0] - p[0]);
+    for (const [l, r] of free) {
+      const s0 = fwd ? l : r, s1 = fwd ? r : l;
+      const P = { [A]: s0, [h ? 'y' : 'x']: c }, Q = { [A]: s1, [h ? 'y' : 'x']: c };
+      if (cur && eq(cur[cur.length - 1].x, P.x) && eq(cur[cur.length - 1].y, P.y)) cur.push(Q);
+      else { cur = [P, Q]; out.push(cur); }
+    }
+    if (!free.length || (fwd ? free[free.length - 1][1] < hi - 0.5 : free[free.length - 1][0] > lo + 0.5)) cur = null;
+  }
+  return out;
+}
+
 function headId(e, pfx) {
   const c = e.tags.includes('bad') ? 'bad' : e.tags.includes('ok') ? 'ok' : e.tags.includes('muted') ? 'mu' : 'a';
   return pfx + c + (e.tags.includes('main') ? 'M' : '');
@@ -5974,6 +6003,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     }
     return out.some(h => h.length) ? out : null;
   };
+  const busDrawn = new Map();
   for (const r of rm.edges) {
     const { e, pts, lab } = r;
     const cls = ['arrow'];
@@ -5987,9 +6017,29 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     // the links of a dashed bus share their trunk and stretches of the bus line: each is drawn from the hub out, so
     // the dashes on the shared stretches fall in the same places (drawn from their own ends, the gaps of one
     // would be filled by the dashes of another, and the trunk would look solid)
+    // the links of one bus share stretches (the trunk, the bus line): the first draws them, the others only what is
+    // theirs, so the shared stretches are drawn once (dashes drawn over each other read heavier, almost solid)
+    let drawn = false;
+    if (r.merged && !card) {
+      const key = [r.mergeHub, cls.join(' ')].join('|');
+      const covered = busDrawn.get(key);
+      const segs = hp.slice(1).map((q, i) => [hp[i], q]);
+      if (covered) {
+        for (const piece of uncoveredPieces(hp, covered)) {
+          const first = piece[0] === hp[0] || (Math.abs(piece[0].x - hp[0].x) < 0.5 && Math.abs(piece[0].y - hp[0].y) < 0.5);
+          const lastP = piece[piece.length - 1], zl = hp[hp.length - 1];
+          const last = Math.abs(lastP.x - zl.x) < 0.5 && Math.abs(lastP.y - zl.y) < 0.5;
+          const pm = (last && (e.end || xEnd) ? ` marker-end="url(#${endId(e, pfx)})"` : '') + (first && e.start ? ` marker-start="url(#${headId(e, pfx)}s)"` : '');
+          body.push(`<path class="${cls.join(' ')}" d="${roundPath(piece, 7, null, rm.joins)}"${pm}/>`);
+        }
+        covered.push(...segs);
+        drawn = true;
+      } else busDrawn.set(key, segs.slice());
+    }
     const hub = r.merged && e.dashed && !card && rm.nodes.find(n => n.id === r.mergeHub);
     const z = hp[hp.length - 1];
-    if (hub && z.x >= hub.x - 3 && z.x <= hub.x + hub.w + 3 && z.y >= hub.y - 3 && z.y <= hub.y + hub.h + 3) {
+    if (drawn) { /* its own stretches are drawn above */ }
+    else if (hub && z.x >= hub.x - 3 && z.x <= hub.x + hub.w + 3 && z.y >= hub.y - 3 && z.y <= hub.y + hub.h + 3) {
       const hops = hopsFor(r);
       const rmk = (e.start ? ` marker-end="url(#${headId(e, pfx)})"` : '') + (e.end || xEnd ? ` marker-start="url(#${endId(e, pfx)}${xEnd ? '' : 's'})"` : '');
       body.push(`<path class="${cls.join(' ')}" d="${roundPath([...hp].reverse(), 7, hops && hops.map(h => [...h].reverse()).reverse(), rm.joins)}"${rmk}/>`);

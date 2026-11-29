@@ -48,7 +48,6 @@ What is left to do, by theme, the most wanted first. What is done is described i
 - The OpenTelemetry held-out diagram stays busy (one node used by most of the diagram, no zones in the source).
 - The hub case is busy: Orders' links cross inside the zone, the login links run round the whole drawing.
 - Members of a gathered set in several columns of a zone reach its line round each other (hub: Search, Catalog).
-- A dashed bus looks a little heavier on its shared stretches (the strokes add up); draw them once.
 - ELK sometimes puts a label below a horizontal link.
 
 ## Features, smaller
