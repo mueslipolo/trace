@@ -5541,11 +5541,11 @@ function roomForTitles(rm) {
   const ov = (a, b, m) => a.x < b.x + b.w + m && b.x - m < a.x + a.w && a.y < b.y + b.h + m && b.y - m < a.y + a.h;
   const labBox = r => { const w = r.e.lab.w, x = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x; return { x, y: r.lab.y, w, h: r.e.lab.h }; };
   for (const fr of rm.frames) {
-    if (!fr.f.title || titleSpot(rm, fr)) continue;
+    if (!fr.f.title || titleSpot(rm, fr, null, undefined, false)) continue;
     const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
     // first, a link that drops through the title's strip onto a node in this zone slides along that node's side, far
     // enough that the title fits beside it (its stretch before keeps its height: only where it turns down moves)
-    if (slideOffTitle(rm, fr, tw) && titleSpot(rm, fr)) continue;
+    if (slideOffTitle(rm, fr, tw) && titleSpot(rm, fr, null, undefined, false)) continue;
     // the links crossing the strip under the top edge, where the title would go
     const xs = rm.edges.filter(r => r.pts && !r.e.lifeline).flatMap(r => r.pts.flatMap((q, i) => {
       if (!i) return [];
@@ -5604,7 +5604,7 @@ function roomForTitles(rm) {
         const x2 = Math.max(g.x + g.w, fr.x + fr.w + 10), y2 = Math.max(g.y + g.h, fr.y + fr.h + 10);
         g.x = x; g.y = y; g.w = x2 - x; g.h = y2 - y;
       }
-      if (titleSpot(rm, fr)) break;
+      if (titleSpot(rm, fr, null, undefined, false)) break;
       all.forEach((g, i) => { [g.x, g.y, g.w, g.h] = was[i]; });
     }
   }
@@ -5744,7 +5744,7 @@ function sameTitleCorners(rm) {
     // the same side, right or left: any free place for the title in that half of each zone
     for (const side of ['right', 'left']) {
       list.forEach(f => { f.titleSide = side; });
-      const fits = list.every(f => { const sp = titleSpot(rm, f); if (!sp) return false; const cx = sp.a === 'end' ? sp.x - (f.titleFit || f.f.titleW || 60) / 2 : sp.x + (f.titleFit || f.f.titleW || 60) / 2; return side === 'right' ? cx >= f.x + f.w / 2 : cx <= f.x + f.w / 2; });
+      const fits = list.every(f => { const sp = titleSpot(rm, f); if (!sp) return false; const cx = sp.a === 'up' ? sp.x : sp.a === 'end' ? sp.x - (f.titleFit || f.f.titleW || 60) / 2 : sp.x + (f.titleFit || f.f.titleW || 60) / 2; return side === 'right' ? cx >= f.x + f.w / 2 : cx <= f.x + f.w / 2; });
       if (fits) { list.forEach(f => { delete f.titleEdge; }); break; }
       list.forEach(f => { delete f.titleSide; });
     }
@@ -5765,7 +5765,7 @@ function titleClearTight(rm, sp, tw) {
     }));
 }
 
-function titleSpot(rm, fr, edge, tightOnly) {
+function titleSpot(rm, fr, edge, tightOnly, turn) {
   // first corner where the title clears every node (edge 'top' or 'bottom' keeps to that edge); then the free place
   // along the top edge, then the bottom edge, nearest the right; then down the right side, then the left, nearest a
   // corner. The corner the zones touching this one share comes first (titleCorner); a side they share (titleSide)
@@ -5793,6 +5793,47 @@ function titleSpot(rm, fr, edge, tightOnly) {
     // with a side shared, the places down that side come before the places along the top and bottom edges
     for (const list of order) { const sp = list.find(q => half(q) && clear(q)); if (sp) return sp; }
     if (fr.titleSide) for (const list of [spots, along, sides]) { const sp = list.find(clear); if (sp) return sp; }
+    // no level place with room: the title turned up the zone's left edge (or right), only when it has to (the owner)
+    if (!tight && !edge && turn !== false) { const sp = turnedSpot(rm, fr); if (sp) return sp; }
+  }
+  return null;
+}
+
+// A title turned to read up a zone's side, in the strip between its border and its boxes, where a box standing on
+// the border between two stacked zones (a firewall) never reaches: centred in the longest stretch of that side that
+// no box, link, label or other zone comes near. Left side first (the right when the touching zones share it); none
+// for a zone named with a logo. A place { x, y, a: 'up' }: the text's baseline at x, its middle at y.
+function turnedSpot(rm, fr) {
+  if (fr.f.logo) return null;
+  const tw = fr.f.titleW || fr.f.title.length * 6.5;
+  if (tw + 20 > fr.h) return null;
+  const contains = (g, f) => g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
+  const anc = rm.frames.filter(g => g !== fr && contains(g, fr));
+  const sides = fr.titleSide === 'right' ? ['right', 'left'] : ['left', 'right'];
+  for (const side of sides) {
+    const x = side === 'left' ? fr.x + 12 : fr.x + fr.w - 6;
+    const bx = x - 9, bw = 11.5;                 // the turned glyphs, ascenders to the left of the baseline
+    const clear = y => {
+      const by = y - tw / 2, bh = tw;
+      const near = (X, Y, W, H, mx, my) => X < bx + bw + mx && bx - mx < X + W && Y < by + bh + my && by - my < Y + H;
+      if (rm.nodes.some(n => n.x !== undefined && near(n.x, n.y, n.w, n.h, 3, (n.tags || []).includes('bridge') ? 14 : 8))) return false;
+      if (rm.frames.some(g => g !== fr && !anc.includes(g) && near(g.x, g.y, g.w, g.h, 3, 8))) return false;
+      if (rm.edges.some(r => r.lab && r.e.lab && (() => {
+        const b0 = r.lab.anchor === 'middle' ? r.lab.x - r.e.lab.w / 2 : r.lab.anchor === 'end' ? r.lab.x - r.e.lab.w : r.lab.x;
+        return near(b0, r.lab.y, r.e.lab.w, r.e.lab.h, 4, 6);
+      })())) return false;
+      return !rm.edges.some(r => r.pts && !r.e.lifeline && r.pts.some((q, i) => {
+        if (!i) return false;
+        const a = r.pts[i - 1];
+        return near(Math.min(a.x, q.x), Math.min(a.y, q.y), Math.abs(a.x - q.x), Math.abs(a.y - q.y), 3, 8);
+      }));
+    };
+    // the longest run of clear places, its middle
+    let best = null, run = [];
+    for (let y = fr.y + 10 + tw / 2; y <= fr.y + fr.h - 10 - tw / 2 + 0.01; y += 3) {
+      if (clear(y)) { run.push(y); if (!best || run.length > best.length) best = run.slice(); } else run = [];
+    }
+    if (best) return { x, y: best[Math.floor((best.length - 1) / 2)] + (best.length % 2 ? 0 : 1.5), a: 'up' };
   }
   return null;
 }
@@ -5844,7 +5885,8 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
         const tx0 = sp.a === 'end' ? sp.x - (fr.f.textW || tw - 16) : sp.x + 16;
         out.push(`<g class="logo-soft" transform="translate(${r1(tx0 - 16)} ${r1(sp.y - 10)}) scale(${r1(12 / 24 * 1000) / 1000})"><path d="${zl.d}"/></g>`);
         out.push(`<text class="ztitle muted" x="${r1(tx0)}" y="${r1(sp.y)}">${ttext}</text>`);
-      } else out.push(`<text class="ztitle muted" x="${r1(sp.x)}" y="${r1(sp.y)}" text-anchor="${sp.a}">${ttext}</text>`);
+      } else if (sp.a === 'up') out.push(`<text class="ztitle muted" x="${r1(sp.x)}" y="${r1(sp.y)}" text-anchor="middle" transform="rotate(-90 ${r1(sp.x)} ${r1(sp.y)})">${esc(fr.f.title)}</text>`);
+      else out.push(`<text class="ztitle muted" x="${r1(sp.x)}" y="${r1(sp.y)}" text-anchor="${sp.a}">${ttext}</text>`);
     }
   }
   for (const rl of rm.rails || []) {
@@ -6325,7 +6367,8 @@ function drawingCost(rm) {
     if (mu > 0) cost += 1.5 * ns.length * Math.sqrt(gap.reduce((t, v) => t + (v - mu) ** 2, 0) / gap.length) / mu;
   }
   // a zone whose title has no clean place (it will be squeezed or the zone grows a band for it)
-  for (const fr of rm.frames) if (fr.f && fr.f.title && !titleSpot(rm, fr, null, false)) cost += 3;
+  // a zone title with no level place with room round it; turned up its side, a little
+  for (const fr of rm.frames) if (fr.f && fr.f.title) { const sp = titleSpot(rm, fr, null, false); cost += !sp ? 3 : sp.a === 'up' ? 1 : 0; }
   const ratio = rm.width / rm.height;
   return cost + 8 * Math.max(0, Math.log2(ratio / 3)) + 8 * Math.max(0, Math.log2(0.8 / ratio));
 }

@@ -1215,7 +1215,23 @@ test('notes: a note can choose its own style, [margin] or [numbered], whatever t
 test('zones that touch put their titles in one corner, or at least on one side', async () => {
   const res = await compileFile('test/fixtures/title-corners.trace');
   assert.deepStrictEqual(res.errors, []);
-  const anchor = t => (res.svg.match(new RegExp(`<text class="ztitle[^"]*"[^>]*text-anchor="(start|end)"[^>]*>${t}<`)) || [])[1] || 'start';
+  // a title turned up the zone's side counts on the side it stands
+  const anchor = t => {
+    const m = res.svg.match(new RegExp(`<text class="ztitle[^"]*" x="([\\d.]+)"[^>]*text-anchor="(start|end|middle)"[^>]*>${t}<`));
+    if (!m || m[2] !== 'middle') return (m && m[2]) || 'start';
+    const fr = res.rm.frames.find(f => f.f.title === t);
+    return +m[1] > fr.x + fr.w / 2 ? 'end' : 'start';
+  };
   const sides = ['top zone', 'middle zone', 'low zone'].map(anchor);
   assert.strictEqual(new Set(sides).size, 1, `one side for the three touching zones (${sides})`);
+});
+
+test('a zone title with no level place with room turns up the zone\'s side, and only then', async () => {
+  // the middle zone: a firewall on its top border, a link down through its bottom corner
+  const res = await compileFile('test/fixtures/title-corners.trace');
+  const turned = [...res.svg.matchAll(/<text class="ztitle[^"]*"[^>]*transform="rotate\(-90[^>]*>([^<]*)</g)].map(m => m[1]);
+  assert.deepStrictEqual(turned, ['middle zone'], 'only the zone that has to');
+  // a zone with a free corner keeps its title level
+  const plain = await compile('frame z "app zone" [blue] {\n  a: A\n  b: B\n}\na -> b', measure, ELK, {});
+  assert.doesNotMatch(plain.svg, /rotate\(-90/);
 });

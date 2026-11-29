@@ -708,7 +708,7 @@ Each label goes beside its link where it covers nothing.
 <!-- step: roomForTitles -->
 ### 24. Room for titles
 
-A link through the title corner slides along its box; failing that, the zone grows a band for its title.
+A link through the title corner slides along its box; failing that, the zone grows a band for its title; when nothing makes room, the title turns up the zone's side.
 
 <table>
 <tr><th>Before</th><th>After</th></tr>

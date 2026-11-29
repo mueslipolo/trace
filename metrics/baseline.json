@@ -15,9 +15,9 @@
         "frameCover": 1,
         "wide": 9,
         "hug": 0,
-        "cost": 4086,
+        "cost": 4072,
         "lines": 819,
-        "spread": 3465
+        "spread": 3459
       }
     },
     "holdout": {
@@ -35,7 +35,7 @@
         "frameCover": 0,
         "wide": 2,
         "hug": 0,
-        "cost": 2828,
+        "cost": 2826,
         "lines": 504,
         "spread": 1642
       }

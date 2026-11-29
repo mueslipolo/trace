@@ -41,7 +41,7 @@ const STEPS = [
   ['squareUp', 'Square', 'Every stretch is made exactly horizontal or vertical.'],
   ['sameSizeLines', 'Lined-up boxes the same size', 'Boxes side by side take the height of the tallest, boxes one above the other the width of the widest.'],
   ['placeLabels', 'Labels placed', 'Each label goes beside its link where it covers nothing.'],
-  ['roomForTitles', 'Room for titles', 'A link through the title corner slides along its box; failing that, the zone grows a band for its title.'],
+  ['roomForTitles', 'Room for titles', 'A link through the title corner slides along its box; failing that, the zone grows a band for its title; when nothing makes room, the title turns up the zone\'s side.'],
   ['alignTitleEdges', 'Titles in line', 'Zones side by side put their titles on the same edge.'],
   ['sameTitleCorners', 'Touching zones, one corner', 'Zones that touch put their titles in the same corner, or at least on the same side.'],
   ['sameSizeFrames', 'Same size', 'Zones written `same-width` or `same-height` grow to one size.'],
