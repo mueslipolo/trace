@@ -72,6 +72,12 @@ What is left to do, by theme, the most wanted first. What is done is described i
 
 ## Engineering
 
+- Every tidy-up step was measured (November 2026, `TRACE_SKIP`): four that did nothing went (pullSides,
+  sameSizeFrames, clearFrames, fitSpans). Left to look at: slideToStraighten earns nothing on the held-out set alone
+  or with the other jog steps, and is kept only by a test written on a held-out diagram (eShop): rewrite that test on
+  a fixture of our own, then decide; alignJogs helps the held-out set (38) and hurts the examples (33), perhaps
+  against their rows and columns.
+
 - Split `src/trace.js` into modules (parse, measure, layout, tidy-up, render), keeping both the CommonJS and the
   inline-in-a-page builds.
 - Simplify the layouts: make the per-zone layout as good as the flat one where both are valid, then drop the flat
