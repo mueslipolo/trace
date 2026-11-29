@@ -258,8 +258,35 @@ A box slides to share its centre with the box in the next tier, so the columns c
 
 </details>
 
+<!-- step: fitSpans -->
+### 7. Spans cover what they feed
+
+A span box grows over every box it feeds, in one zone or several, and its links drop straight.
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td valign="top"><img src="images/algo/fitSpans.sketch-before.png" alt="Spans cover what they feed, sketched: before" width="100%"></td>
+<td valign="top"><img src="images/algo/fitSpans.sketch-after.png" alt="Spans cover what they feed, sketched: after" width="100%"></td>
+</tr>
+</table>
+
+<details><summary>In a real diagram</summary>
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td valign="top"><img src="images/algo/fitSpans.before.png" alt="Spans cover what they feed: before" width="100%"></td>
+<td valign="top"><img src="images/algo/fitSpans.after.png" alt="Spans cover what they feed: after" width="100%"></td>
+</tr>
+</table>
+
+<sub>From [Online shop, production](#examples-playground-online-shop-trace), the clearest case among the diagrams in `examples/`.</sub>
+
+</details>
+
 <!-- step: clearFrames -->
-### 7. Off the borders
+### 8. Off the borders
 
 A link running along a zone border moves off it.
 
@@ -286,7 +313,7 @@ A link running along a zone border moves off it.
 </details>
 
 <!-- step: alignJogs -->
-### 8. Steps at one height
+### 9. Steps at one height
 
 Links into one node take their step at the same height.
 
@@ -313,7 +340,7 @@ Links into one node take their step at the same height.
 </details>
 
 <!-- step: simplifySnakes -->
-### 9. No snakes
+### 10. No snakes
 
 A link that zigzags more than it needs takes the shorter route.
 
@@ -340,7 +367,7 @@ A link that zigzags more than it needs takes the shorter route.
 </details>
 
 <!-- step: mergeHubs -->
-### 10. Gathered links
+### 11. Gathered links
 
 Five or more alike links into one node (`gather N` changes the number) become one bus, the label written once.
 
@@ -367,7 +394,7 @@ Five or more alike links into one node (`gather N` changes the number) become on
 </details>
 
 <!-- step: rerouteBlocked -->
-### 11. Around, never through
+### 12. Around, never through
 
 A link through or along a node, or on top of another link, is routed again on a grid.
 
@@ -394,7 +421,7 @@ A link through or along a node, or on top of another link, is routed again on a 
 </details>
 
 <!-- step: straightenSmallJogs -->
-### 12. Small steps removed
+### 13. Small steps removed
 
 A step of a few pixels is not worth a bend: the end slides and the link is straight.
 
@@ -421,7 +448,7 @@ A step of a few pixels is not worth a bend: the end slides and the link is strai
 </details>
 
 <!-- step: reorderEnds -->
-### 13. Ends that do not cross
+### 14. Ends that do not cross
 
 Links leaving one side of a node take the order that crosses least.
 
@@ -448,7 +475,7 @@ Links leaving one side of a node take the order that crosses least.
 </details>
 
 <!-- step: spreadEnds -->
-### 14. Arrowheads apart
+### 15. Arrowheads apart
 
 Ends on one side of a node are pushed apart, in the order their links go.
 
@@ -475,7 +502,7 @@ Ends on one side of a node are pushed apart, in the order their links go.
 </details>
 
 <!-- step: separateParallels -->
-### 15. Parallel links apart
+### 16. Parallel links apart
 
 Two links running side by side too close are pulled apart.
 
@@ -502,7 +529,7 @@ Two links running side by side too close are pulled apart.
 </details>
 
 <!-- step: uncrossSteps -->
-### 16. Steps swapped
+### 17. Steps swapped
 
 Two links that cross twice swap their steps and cross no more.
 
@@ -529,7 +556,7 @@ Two links that cross twice swap their steps and cross no more.
 </details>
 
 <!-- step: resolveOverlaps -->
-### 17. Nothing on top
+### 18. Nothing on top
 
 Links still lying on top of each other are separated.
 
@@ -556,7 +583,7 @@ Links still lying on top of each other are separated.
 </details>
 
 <!-- step: slideToStraighten -->
-### 18. Nodes slide to their links
+### 19. Nodes slide to their links
 
 A node whose links all arrive with a short step slides so they arrive straight.
 
@@ -583,7 +610,7 @@ A node whose links all arrive with a short step slides so they arrive straight.
 </details>
 
 <!-- step: rerouteSiblings -->
-### 19. A second look
+### 20. A second look
 
 A link crossing a sibling of its own node is routed again, kept only if it crosses less.
 
@@ -610,7 +637,7 @@ A link crossing a sibling of its own node is routed again, kept only if it cross
 </details>
 
 <!-- step: squareUp -->
-### 20. Square
+### 21. Square
 
 Every stretch is made exactly horizontal or vertical.
 
@@ -625,7 +652,7 @@ Every stretch is made exactly horizontal or vertical.
 <sub>No diagram in `examples/` shows it visibly at the moment.</sub>
 
 <!-- step: sameSizeLines -->
-### 21. Lined-up boxes the same size
+### 22. Lined-up boxes the same size
 
 Boxes side by side take the height of the tallest, boxes one above the other the width of the widest.
 
@@ -652,7 +679,7 @@ Boxes side by side take the height of the tallest, boxes one above the other the
 </details>
 
 <!-- step: placeLabels -->
-### 22. Labels placed
+### 23. Labels placed
 
 Each label goes beside its link where it covers nothing.
 
@@ -679,7 +706,7 @@ Each label goes beside its link where it covers nothing.
 </details>
 
 <!-- step: roomForTitles -->
-### 23. Room for titles
+### 24. Room for titles
 
 A link through the title corner slides along its box; failing that, the zone grows a band for its title.
 
@@ -706,7 +733,7 @@ A link through the title corner slides along its box; failing that, the zone gro
 </details>
 
 <!-- step: alignTitleEdges -->
-### 24. Titles in line
+### 25. Titles in line
 
 Zones side by side put their titles on the same edge.
 
@@ -733,7 +760,7 @@ Zones side by side put their titles on the same edge.
 </details>
 
 <!-- step: sameSizeFrames -->
-### 25. Same size
+### 26. Same size
 
 Zones written `same-width` or `same-height` grow to one size.
 
@@ -748,7 +775,7 @@ Zones written `same-width` or `same-height` grow to one size.
 <sub>No diagram in `examples/` shows it visibly at the moment.</sub>
 
 <!-- step: fitCanvas -->
-### 26. Cut to size
+### 27. Cut to size
 
 The drawing is cut to what it holds, with a margin.
 
@@ -1774,6 +1801,107 @@ s3 <- workers
 s3 -> gateway : also on store
 gateway -> store
 workers -> gotenberg : only worker-gotenberg is on converter
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-playground-online-shop-trace"></a>
+**Online shop, production** (`examples/playground/online-shop.trace`)
+
+<!-- source examples/playground/online-shop.trace -->
+<details><summary>Trace source</summary>
+
+```
+direction down
+title "Online shop, production"
+caption "One text file, laid out by Trace. The numbered notes say which hint does what."
+notes numbered
+
+column {
+  row {
+    pill users [user]: Customers | web and mobile
+    pill partners [handshake]: Partners | order API
+  }
+  frame edge "edge" [grey] {
+    cdn [span cloud]: CDN + WAF | TLS, bot rules
+  }
+}
+frame dmz "DMZ" [orange] {
+  fw1 [bridge span firewall]: Edge firewall | stateful, geo-block
+  row {
+    relay [mail]: Mail relay
+    lb [loadbalancer]: Load balancer
+    gw [arrow-right-left]: API gateway | partners
+    bastion [terminal]: Bastion host | SSH via SSO
+  }
+}
+frame app "services" [blue] {
+  fw2 [bridge span firewall]: Internal firewall | 443/tcp, 8443/tcp only
+  row {
+    pay [credit-card]: Payments
+    orders [package]: Orders
+    web [browser]: Storefront
+    search [search]: Search
+  }
+}
+frame data "data" [purple] {
+  fw3 [bridge span firewall]: DB firewall | from services only
+  row {
+    store ledger [database postgresql]: Ledger
+    store pg [database postgresql]: Orders DB
+    store redis [zap redis]: Cache | sessions
+    store os [database opensearch]: Search index
+  }
+}
+frame third "third parties" [grey side left span] {
+  engine mailer [mail]: E-mail provider
+  engine stripe [credit-card stripe]: Stripe | card payments
+}
+frame obs "observability" [green side span] {
+  otel [gather activity]: OTel collector | logs, traces
+}
+
+users -> cdn : 443/tcp
+partners -> cdn : 443/tcp
+cdn -> fw1 : 443/tcp, clean traffic
+fw1 -> relay : 25/tcp
+fw1 -> lb : 443/tcp
+fw1 -> gw : 8443/tcp, mTLS
+fw1 -> bastion [dashed] : 22/tcp, VPN only
+relay -> fw2
+lb -> fw2
+gw -> fw2
+bastion -> fw2 [dashed]
+fw2 -> pay
+fw2 -> orders
+fw2 -> web
+fw2 -> search
+pay -> fw3
+orders -> fw3
+web -> fw3
+search -> fw3
+fw3 -> ledger : 5432/tcp
+fw3 -> pg : 5432/tcp
+fw3 -> redis : 6379/tcp
+fw3 -> os : 9200/tcp
+pay <- orders
+orders <- web
+web -> search
+pg --> os : change data
+relay -> mailer : 587/tcp
+pay -> stripe : 443/tcp, mTLS
+fw1 --> otel : logs
+fw2 --> otel : logs
+fw3 --> otel : logs
+
+same-width relay lb gw bastion pay orders web search ledger pg redis os
+
+note fw1 : [bridge] and [span]: each firewall sits on the border it guards, as wide as the row it feeds, so every link drops straight
+note pay : row and same-width: each service stands over its data store, in four straight columns
+note stripe : [side span]: third parties and monitoring stand beside the tiers, level with what they talk to; the log links meet one line ([gather])
+note pg : logos: [database postgresql] keeps the role icon and names the technology
+note otel [margin] : a short note stands beside its subject; longer ones are numbered and listed below
 ```
 
 </details>

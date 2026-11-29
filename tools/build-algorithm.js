@@ -24,6 +24,7 @@ const STEPS = [
   ['spanSides', 'Side zones line up', 'A side zone stretches along the zones it serves; its nodes move level with their links.'],
   ['pullSides', 'Side zones come close', 'A side zone slides back beside the zones level with it, whatever sticks out elsewhere.'],
   ['alignTierColumns', 'Columns through the tiers', 'A box slides to share its centre with the box in the next tier, so the columns carry on.'],
+  ['fitSpans', 'Spans cover what they feed', 'A span box grows over every box it feeds, in one zone or several, and its links drop straight.'],
   ['clearFrames', 'Off the borders', 'A link running along a zone border moves off it.'],
   ['alignJogs', 'Steps at one height', 'Links into one node take their step at the same height.'],
   ['simplifySnakes', 'No snakes', 'A link that zigzags more than it needs takes the shorter route.'],

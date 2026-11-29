@@ -2597,6 +2597,51 @@ function alignTierColumns(rm, model) {
   } }
 }
 
+// A span box feeds the boxes on one side of it (after it along the flow, or before): it grows across the flow to cover
+// all of them, also when they stand in several zones side by side (the span hint alone sizes it to one row), and each
+// link to a box it covers drops straight. It grows only if it then touches no other box and stays in its zone, and has
+// no link on a side that moves.
+function fitSpans(rm, model) {
+  const flowH = model.direction === 'RIGHT';
+  const A = flowH ? 'x' : 'y', AS = flowH ? 'w' : 'h', C = flowH ? 'y' : 'x', CS = flowH ? 'h' : 'w';
+  const zoneOf = n => { const m = model.nodes.get(n.id); for (let p = m && m.parent; p; p = p.parent) if (p.type === 'frame') return p; return null; };
+  const ov = (a, b, m) => a.x < b.x + b.w + m && b.x - m < a.x + a.w && a.y < b.y + b.h + m && b.y - m < a.y + a.h;
+  for (const S of rm.nodes.filter(n => n.x !== undefined && (n.tags || []).includes('span') && !n.cols)) {
+    const links = rm.edges.filter(r => r.pts && r.pts.length > 1 && !r.merged && (r.e.a === S.id || r.e.b === S.id) && r.e.a !== r.e.b);
+    const other = r => rm.nodes.find(m => m.id === (r.e.a === S.id ? r.e.b : r.e.a));
+    const after = links.filter(r => { const T = other(r); return T && T[A] >= S[A] + S[AS] - 1; });
+    const before = links.filter(r => { const T = other(r); return T && T[A] + T[AS] <= S[A] + 1; });
+    const fed = after.length >= before.length ? after : before;
+    if (fed.length < 2) continue;
+    const targets = fed.map(other);
+    const lo = Math.min(S[C], ...targets.map(T => T[C])), hi = Math.max(S[C] + S[CS], ...targets.map(T => T[C] + T[CS]));
+    if (hi - lo > S[CS] + 1) {
+      const grown = { x: S.x, y: S.y, w: S.w, h: S.h, [C]: lo, [CS]: hi - lo };
+      if (rm.nodes.some(o => o !== S && o.x !== undefined && !targets.includes(o) && ov(grown, o, 8))) continue;
+      const fz = rm.frames.find(b => b.f === zoneOf(S));
+      if (fz && (grown[C] < fz[C] + 8 || grown[C] + grown[CS] > fz[C] + fz[CS] - 8)) continue;
+      // no link on the sides that move (across the flow)
+      const onSide = r => { const p = r.e.a === S.id ? r.pts[0] : r.pts[r.pts.length - 1]; return (lo < S[C] - 0.5 && Math.abs(p[C] - S[C]) < 1.5) || (hi > S[C] + S[CS] + 0.5 && Math.abs(p[C] - S[C] - S[CS]) < 1.5); };
+      if (links.some(onSide)) continue;
+      S[C] = lo; S[CS] = hi - lo;
+    }
+    // each link to a box it covers drops straight, when nothing stands in its way
+    for (const r of fed) {
+      const T = other(r), c = T[C] + T[CS] / 2;
+      if (c < S[C] + 6 || c > S[C] + S[CS] - 6) continue;
+      const sEdge = T[A] > S[A] ? S[A] + S[AS] : S[A], tEdge = T[A] > S[A] ? T[A] : T[A] + T[AS];
+      const a = { [A]: sEdge, [C]: c }, b = { [A]: tEdge, [C]: c };
+      const seg = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+      if (rm.nodes.some(o => o !== S && o !== T && o.x !== undefined && ov(seg, o, 4))) continue;
+      // not 20px or closer to another link's end on the same box, nor through a zone's title corner
+      const endsNear = rm.edges.some(o => o !== r && o.pts && o.pts.length > 1 && [[o.e.a, o.pts[0]], [o.e.b, o.pts[o.pts.length - 1]]].some(([id, p]) => (id === T.id || id === S.id) && Math.abs(p[A] - (id === T.id ? tEdge : sEdge)) < 1.5 && Math.abs(p[C] - c) < 20));
+      if (endsNear) continue;
+      if (rm.frames.some(f => f.f.title && seg.y < f.y + 26 && f.y + 4 < seg.y + seg.h && seg.x > f.x + f.w - (f.f.titleW || 80) - 30 && seg.x < f.x + f.w)) continue;
+      r.pts = r.e.a === S.id ? [a, b] : [b, a];
+    }
+  }
+}
+
 function pullSides(rm, model) {
   const flowH = model.direction === 'RIGHT';
   const sides = [...model.frames.values()].filter(f => f.side);
@@ -2941,6 +2986,7 @@ async function layout(model, measure, ELK, opts) {
     ['spanSides', rm => spanSides(rm, model)],
     ['pullSides', rm => pullSides(rm, model)],
     ['alignTierColumns', rm => { if (!off.has('columns')) alignTierColumns(rm, model); }],
+    ['fitSpans', rm => { if (!off.has('columns')) fitSpans(rm, model); }],
     ['clearFrames', rm => clearFrames(rm)],
     ['alignJogs', rm => alignJogs(rm)],
     ['simplifySnakes', rm => simplifySnakes(rm)],
