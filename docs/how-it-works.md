@@ -231,8 +231,35 @@ A side zone slides back beside the zones level with it, whatever sticks out else
 
 <sub>No diagram in `examples/` shows it visibly at the moment.</sub>
 
+<!-- step: alignTierColumns -->
+### 6. Columns through the tiers
+
+A box slides to share its centre with the box in the next tier, so the columns carry on.
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td valign="top"><img src="images/algo/alignTierColumns.sketch-before.png" alt="Columns through the tiers, sketched: before" width="100%"></td>
+<td valign="top"><img src="images/algo/alignTierColumns.sketch-after.png" alt="Columns through the tiers, sketched: after" width="100%"></td>
+</tr>
+</table>
+
+<details><summary>In a real diagram</summary>
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td valign="top"><img src="images/algo/alignTierColumns.before.png" alt="Columns through the tiers: before" width="100%"></td>
+<td valign="top"><img src="images/algo/alignTierColumns.after.png" alt="Columns through the tiers: after" width="100%"></td>
+</tr>
+</table>
+
+<sub>From [Event-driven order processing](#examples-holdout-event-driven-orders-trace), the clearest case among the diagrams in `examples/`.</sub>
+
+</details>
+
 <!-- step: clearFrames -->
-### 6. Off the borders
+### 7. Off the borders
 
 A link running along a zone border moves off it.
 
@@ -259,7 +286,7 @@ A link running along a zone border moves off it.
 </details>
 
 <!-- step: alignJogs -->
-### 7. Steps at one height
+### 8. Steps at one height
 
 Links into one node take their step at the same height.
 
@@ -286,7 +313,7 @@ Links into one node take their step at the same height.
 </details>
 
 <!-- step: simplifySnakes -->
-### 8. No snakes
+### 9. No snakes
 
 A link that zigzags more than it needs takes the shorter route.
 
@@ -313,7 +340,7 @@ A link that zigzags more than it needs takes the shorter route.
 </details>
 
 <!-- step: mergeHubs -->
-### 9. Gathered links
+### 10. Gathered links
 
 Five or more alike links into one node (`gather N` changes the number) become one bus, the label written once.
 
@@ -340,7 +367,7 @@ Five or more alike links into one node (`gather N` changes the number) become on
 </details>
 
 <!-- step: rerouteBlocked -->
-### 10. Around, never through
+### 11. Around, never through
 
 A link through or along a node, or on top of another link, is routed again on a grid.
 
@@ -362,12 +389,12 @@ A link through or along a node, or on top of another link, is routed again on a 
 </tr>
 </table>
 
-<sub>From [Web stack in one VPC across two zones](#examples-cases-aws-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Containers: techtribes.js](#examples-holdout-techtribes-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
 <!-- step: straightenSmallJogs -->
-### 11. Small steps removed
+### 12. Small steps removed
 
 A step of a few pixels is not worth a bend: the end slides and the link is straight.
 
@@ -394,7 +421,7 @@ A step of a few pixels is not worth a bend: the end slides and the link is strai
 </details>
 
 <!-- step: reorderEnds -->
-### 12. Ends that do not cross
+### 13. Ends that do not cross
 
 Links leaving one side of a node take the order that crosses least.
 
@@ -421,7 +448,7 @@ Links leaving one side of a node take the order that crosses least.
 </details>
 
 <!-- step: spreadEnds -->
-### 13. Arrowheads apart
+### 14. Arrowheads apart
 
 Ends on one side of a node are pushed apart, in the order their links go.
 
@@ -448,7 +475,7 @@ Ends on one side of a node are pushed apart, in the order their links go.
 </details>
 
 <!-- step: separateParallels -->
-### 14. Parallel links apart
+### 15. Parallel links apart
 
 Two links running side by side too close are pulled apart.
 
@@ -475,7 +502,7 @@ Two links running side by side too close are pulled apart.
 </details>
 
 <!-- step: uncrossSteps -->
-### 15. Steps swapped
+### 16. Steps swapped
 
 Two links that cross twice swap their steps and cross no more.
 
@@ -502,7 +529,7 @@ Two links that cross twice swap their steps and cross no more.
 </details>
 
 <!-- step: resolveOverlaps -->
-### 16. Nothing on top
+### 17. Nothing on top
 
 Links still lying on top of each other are separated.
 
@@ -529,7 +556,7 @@ Links still lying on top of each other are separated.
 </details>
 
 <!-- step: slideToStraighten -->
-### 17. Nodes slide to their links
+### 18. Nodes slide to their links
 
 A node whose links all arrive with a short step slides so they arrive straight.
 
@@ -556,7 +583,7 @@ A node whose links all arrive with a short step slides so they arrive straight.
 </details>
 
 <!-- step: rerouteSiblings -->
-### 18. A second look
+### 19. A second look
 
 A link crossing a sibling of its own node is routed again, kept only if it crosses less.
 
@@ -583,7 +610,7 @@ A link crossing a sibling of its own node is routed again, kept only if it cross
 </details>
 
 <!-- step: squareUp -->
-### 19. Square
+### 20. Square
 
 Every stretch is made exactly horizontal or vertical.
 
@@ -598,7 +625,7 @@ Every stretch is made exactly horizontal or vertical.
 <sub>No diagram in `examples/` shows it visibly at the moment.</sub>
 
 <!-- step: sameSizeLines -->
-### 20. Lined-up boxes the same size
+### 21. Lined-up boxes the same size
 
 Boxes side by side take the height of the tallest, boxes one above the other the width of the widest.
 
@@ -625,7 +652,7 @@ Boxes side by side take the height of the tallest, boxes one above the other the
 </details>
 
 <!-- step: placeLabels -->
-### 21. Labels placed
+### 22. Labels placed
 
 Each label goes beside its link where it covers nothing.
 
@@ -652,7 +679,7 @@ Each label goes beside its link where it covers nothing.
 </details>
 
 <!-- step: roomForTitles -->
-### 22. Room for titles
+### 23. Room for titles
 
 A link through the title corner slides along its box; failing that, the zone grows a band for its title.
 
@@ -679,7 +706,7 @@ A link through the title corner slides along its box; failing that, the zone gro
 </details>
 
 <!-- step: alignTitleEdges -->
-### 23. Titles in line
+### 24. Titles in line
 
 Zones side by side put their titles on the same edge.
 
@@ -706,7 +733,7 @@ Zones side by side put their titles on the same edge.
 </details>
 
 <!-- step: sameSizeFrames -->
-### 24. Same size
+### 25. Same size
 
 Zones written `same-width` or `same-height` grow to one size.
 
@@ -721,7 +748,7 @@ Zones written `same-width` or `same-height` grow to one size.
 <sub>No diagram in `examples/` shows it visibly at the moment.</sub>
 
 <!-- step: fitCanvas -->
-### 25. Cut to size
+### 26. Cut to size
 
 The drawing is cut to what it holds, with a margin.
 
@@ -743,7 +770,7 @@ The drawing is cut to what it holds, with a margin.
 </tr>
 </table>
 
-<sub>From [Microservices sharing one identity provider](#examples-cases-simple-hub-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Components: API Application](#examples-holdout-bigbank-components-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -970,6 +997,86 @@ slo -> rollback [bad] : no
 
 align registry deploy e2e approve
 align slo rollback
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-bigbank-components-trace"></a>
+**Components: API Application** (`examples/holdout/bigbank-components.trace`)
+
+<!-- source examples/holdout/bigbank-components.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Adapted from C4-PlantUML, samples/C4_Component Diagram Sample - bigbankplc.puml (MIT)
+direction down
+title "Components: API Application"
+
+spa: Single Page Application | JavaScript, Angular
+ma [mobile]: Mobile App | Xamarin
+store db [database]: Database | relational schema
+engine mbs: Mainframe Banking System | core banking information
+
+frame api "API Application" [blue] {
+  sign: Sign In Controller | MVC Rest Controller
+  accounts: Accounts Summary Controller | MVC Rest Controller
+  security [lock]: Security Component | Spring Bean
+  facade: Mainframe Banking System Facade | Spring Bean
+}
+
+sign -> security : uses
+accounts -> facade : uses
+security -> db : read and write, JDBC
+facade -> mbs : uses, XML/HTTPS
+spa -> sign : uses, JSON/HTTPS
+spa -> accounts : uses, JSON/HTTPS
+ma -> sign : uses, JSON/HTTPS
+ma -> accounts : uses, JSON/HTTPS
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-techtribes-trace"></a>
+**Containers: techtribes.js** (`examples/holdout/techtribes.trace`)
+
+<!-- source examples/holdout/techtribes.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Adapted from C4-PlantUML, samples/C4_Container Diagram Sample - techtribesjs.puml (MIT)
+direction down
+title "Containers: techtribes.js"
+
+pill anon [user]: Anonymous User
+pill aggregated [user]: Aggregated User
+pill admin [user]: Administration User
+
+frame c1 "techtribes.js" [blue] {
+  web [server]: Web Application | Java, Spring MVC, Tomcat 7
+  store reldb [database]: Relational Database | MySQL 5.5
+  store fs: File System | search indexes
+  store nosql [database]: NoSQL Data Store | MongoDB 2.2
+  updater [clock]: Updater | Java 7 console app
+}
+
+engine twitter: Twitter
+engine github: GitHub
+engine blogs: Blogs
+
+anon -> web : uses, HTTPS
+aggregated -> web : uses, HTTPS
+admin -> web : uses, HTTPS
+web -> reldb : reads and writes, SQL/JDBC 3306
+web -> fs : reads from
+web -> nosql : reads from, MongoDB 27017
+updater -> reldb : reads and writes, SQL/JDBC 3306
+updater -> fs : writes to
+updater -> nosql : reads and writes, MongoDB 27017
+updater -> twitter : profiles and tweets, HTTPS
+updater -> github : public repositories, HTTPS
+updater -> blogs : RSS and Atom feeds, HTTP
 ```
 
 </details>
@@ -1277,6 +1384,83 @@ basketapi <-> eventbus
 </details>
 <!-- /source -->
 
+<a id="examples-holdout-event-driven-orders-trace"></a>
+**Event-driven order processing** (`examples/holdout/event-driven-orders.trace`)
+
+<!-- source examples/holdout/event-driven-orders.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Written for Trace, modelled on a common event-driven order system (API gateway, identity provider, Kafka topics, transactional outbox, dead-letter queue, warehouse sink); frozen at its first draft
+title "Event-driven order processing"
+
+pill web [globe]: Web shop
+pill mobile [smartphone]: Mobile app
+pill partner [handshake]: Partner API clients
+
+gw [kong]: API gateway | Kong
+idp [keycloak]: Identity provider | Keycloak, OIDC
+
+frame services "Services" [blue] {
+  orders [package]: Order service
+  payments [credit-card]: Payment service
+  inventory [boxes]: Inventory service
+  shipping [truck]: Shipping service
+  notify [bell]: Notification service
+}
+
+frame data "Databases" [orange] {
+  store ordersdb [database postgresql]: Orders DB | with outbox table
+  store paydb [database postgresql]: Payments DB
+  store invdb [database]: Inventory DB
+}
+
+relay [refresh-cw]: Outbox relay | Debezium
+
+frame kafka "Kafka" [purple kafka] {
+  store placed [list]: order.placed
+  store paid [list]: payment.completed
+  store reserved [list]: stock.reserved
+  store shipped [list]: shipment.created
+  store dlq [list]: dead letters
+}
+
+psp [landmark]: Payment provider | Stripe
+carrier [truck]: Carrier API
+email [mail]: Email / SMS provider
+connect [plug]: Kafka Connect
+store dwh [warehouse]: Data warehouse
+
+web -> gw : HTTPS
+mobile -> gw : HTTPS
+partner -> gw : HTTPS, API key
+gw -> idp : validate token
+gw -> orders : REST
+orders -> ordersdb : write order + outbox
+relay -> ordersdb : read outbox
+relay -> placed : publish
+payments -> placed [dashed] : consume
+payments -> psp : charge
+payments -> paydb
+payments -> paid : publish
+inventory -> paid [dashed] : consume
+inventory -> invdb
+inventory -> reserved : publish
+shipping -> reserved [dashed] : consume
+shipping -> carrier : book
+shipping -> shipped : publish
+notify -> shipped [dashed] : consume
+notify -> paid [dashed] : consume
+notify -> email : send
+payments -> dlq [dashed] : failed
+shipping -> dlq [dashed] : failed
+connect -> placed [dashed] : consume all
+connect -> dwh : load
+```
+
+</details>
+<!-- /source -->
+
 <a id="examples-cases-simple-home-trace"></a>
 **Home network** (`examples/cases/simple/home.trace`)
 
@@ -1546,56 +1730,6 @@ service2 -> pod4
 </details>
 <!-- /source -->
 
-<a id="examples-cases-simple-hub-trace"></a>
-**Microservices sharing one identity provider** (`examples/cases/simple/hub.trace`)
-
-<!-- source examples/cases/simple/hub.trace -->
-<details><summary>Trace source</summary>
-
-```
-title "Microservices sharing one identity provider"
-
-web: Web app
-mobile: Mobile app
-gw: API gateway | routing, rate limits
-
-frame services "services" [blue] {
-  orders: Orders
-  catalog: Catalog
-  search: Search
-  billing: Billing
-  shipping: Shipping
-  notify: Notifications
-  reports: Reports
-}
-
-idp: Identity provider | OIDC, tokens, roles
-
-web -> gw
-mobile -> gw
-gw -> orders
-gw -> catalog
-gw -> search
-gw -> billing
-gw -> reports
-web -> idp : login
-mobile -> idp : login
-gw -> idp : validate token
-orders -> idp : validate token
-catalog -> idp : validate token
-search -> idp : validate token
-billing -> idp : validate token
-shipping -> idp : validate token
-notify -> idp : validate token
-reports -> idp : validate token
-orders -> shipping
-orders -> notify
-billing -> orders
-```
-
-</details>
-<!-- /source -->
-
 <a id="examples-playground-network-boundaries-trace"></a>
 **Network boundaries** (`examples/playground/network-boundaries.trace`)
 
@@ -1748,62 +1882,6 @@ key frame [orange] : DMZ
 fw1 -> siem [dashed] : 514/udp
 fw2 -> siem [dashed] : 514/udp
 fw3 -> siem [dashed] : 514/udp
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-cases-aws-trace"></a>
-**Web stack in one VPC across two zones** (`examples/cases/aws.trace`)
-
-<!-- source examples/cases/aws.trace -->
-<details><summary>Trace source</summary>
-
-```
-direction down
-title "Web stack in one VPC across two zones"
-
-pill users [user]: Users
-cdn [cloud]: CDN | static assets, TLS
-alb [loadbalancer]: Application load balancer
-
-frame vpc "VPC 10.0.0.0/16" [grey] {
-  row {
-    frame az1 "zone a" [blue] {
-      web1 [server]: Web a | autoscaling group
-      app1 [container]: App a | ECS tasks
-      store db1 [database]: Postgres primary
-    }
-    column {
-      store cache [cache]: Redis cluster | sessions
-      nat [arrow-right-left]: NAT gateway
-    }
-    frame az2 "zone b" [blue] {
-      web2 [server]: Web b | autoscaling group
-      app2 [container]: App b | ECS tasks
-      store db2 [database]: Postgres standby
-    }
-  }
-}
-store s3 [package]: S3 | uploads, backups
-ext [cloud]: Payment API
-
-users -> cdn : 443/tcp
-cdn -> alb : 443/tcp
-alb -> web1 : 8080/tcp
-alb -> web2 : 8080/tcp
-web1 -> app1
-web2 -> app2
-app1 -> db1 : 5432/tcp
-app2 -> db2 : 5432/tcp
-db1 -> db2 [dashed] : replication
-app1 -> cache : 6379/tcp
-app2 -> cache : 6379/tcp
-app1 -> s3 : 443/tcp
-app2 -> s3 : 443/tcp
-app1 -> nat
-app2 -> nat
-nat -> ext : 443/tcp
 ```
 
 </details>

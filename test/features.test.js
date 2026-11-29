@@ -481,7 +481,8 @@ test('align puts single nodes, and nodes inside zones, level (the zone moves as 
   // the CI/CD case: in its second row the registry and the approval are centred, but the nodes inside the
   // titled staging zone sit lower than the zone's centre
   const src = fs.readFileSync(path.join(root, 'examples/cases/cicd.trace'), 'utf8').replace(/\nalign [^\n]*/g, '');
-  const plain = await compile(src, measure, ELK, {});
+  // (the columns step off: it now lines these up by itself, which is the point of align elsewhere)
+  const plain = await compile(src, measure, ELK, { off: ['columns'] });
   const res = await compile(src + '\nalign registry deploy e2e approve\n', measure, ELK, {});
   assert.deepStrictEqual(res.errors, []);
   const cy = (r, id) => { const n = r.rm.nodes.find(x => x.id === id); return n.y + n.h / 2; };
