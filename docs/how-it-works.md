@@ -759,8 +759,23 @@ Zones side by side put their titles on the same edge.
 
 </details>
 
+<!-- step: sameTitleCorners -->
+### 26. Touching zones, one corner
+
+Zones that touch put their titles in the same corner, or at least on the same side.
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td valign="top"><img src="images/algo/sameTitleCorners.sketch-before.png" alt="Touching zones, one corner, sketched: before" width="100%"></td>
+<td valign="top"><img src="images/algo/sameTitleCorners.sketch-after.png" alt="Touching zones, one corner, sketched: after" width="100%"></td>
+</tr>
+</table>
+
+<sub>No diagram in `examples/` shows it visibly at the moment.</sub>
+
 <!-- step: sameSizeFrames -->
-### 26. Same size
+### 27. Same size
 
 Zones written `same-width` or `same-height` grow to one size.
 
@@ -775,7 +790,7 @@ Zones written `same-width` or `same-height` grow to one size.
 <sub>No diagram in `examples/` shows it visibly at the moment.</sub>
 
 <!-- step: fitCanvas -->
-### 27. Cut to size
+### 28. Cut to size
 
 The drawing is cut to what it holds, with a margin.
 

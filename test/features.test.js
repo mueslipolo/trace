@@ -1211,3 +1211,11 @@ test('notes: a note can choose its own style, [margin] or [numbered], whatever t
   assert.match(res.svg, /class="ntextlist"[^>]*>a long note/, 'the numbered one, listed');
   assert.strictEqual((res.svg.match(/class="nnumlist"/g) || []).length, 1, 'only the numbered note has a number');
 });
+
+test('zones that touch put their titles in one corner, or at least on one side', async () => {
+  const res = await compileFile('test/fixtures/title-corners.trace');
+  assert.deepStrictEqual(res.errors, []);
+  const anchor = t => (res.svg.match(new RegExp(`<text class="ztitle[^"]*"[^>]*text-anchor="(start|end)"[^>]*>${t}<`)) || [])[1] || 'start';
+  const sides = ['top zone', 'middle zone', 'low zone'].map(anchor);
+  assert.strictEqual(new Set(sides).size, 1, `one side for the three touching zones (${sides})`);
+});

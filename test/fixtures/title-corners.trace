@@ -1,0 +1,18 @@
+direction down
+frame top "top zone" [grey] {
+  a: Alpha
+}
+frame mid "middle zone" [orange] {
+  fw [bridge span]: Firewall
+  b: Bravo
+}
+frame low "low zone" [purple] {
+  c: Charlie
+}
+frame side "side" [green side] {
+  s: Sink
+}
+a -> fw
+fw -> b
+b -> c
+fw --> s : logs

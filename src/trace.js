@@ -3006,6 +3006,7 @@ async function layout(model, measure, ELK, opts) {
     ['placeLabels', rm => placeLabels(rm, measure)],
     ['roomForTitles', rm => roomForTitles(rm)],
     ['alignTitleEdges', rm => alignTitleEdges(rm)],
+    ['sameTitleCorners', rm => sameTitleCorners(rm)],
     ['sameSizeFrames', rm => sameSizeFrames(rm, model)],
     ['fitCanvas', rm => fitCanvas(rm)],
   ];
@@ -5666,45 +5667,83 @@ function slideOffTitle(rm, fr, tw) {
   return moved;
 }
 
+// a zone's four title corners, in the order they are tried: top right, top left, bottom right, bottom left
+const TITLE_CORNERS = ['tr', 'tl', 'br', 'bl'];
+const cornerSpots = fr => [
+  { x: fr.x + fr.w - 12, y: fr.y + 20, a: 'end' }, { x: fr.x + 12, y: fr.y + 20, a: 'start' },
+  { x: fr.x + fr.w - 12, y: fr.y + fr.h - 10, a: 'end' }, { x: fr.x + 12, y: fr.y + fr.h - 10, a: 'start' },
+];
+// a title at sp covers no node, label or link
+function titleClear(rm, fr, sp, tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5) {
+  const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 11;
+  const onLabel = rm.edges.some(r => r.lab && r.e.lab && (() => {
+    const b0 = r.lab.anchor === 'middle' ? r.lab.x - r.e.lab.w / 2 : r.lab.anchor === 'end' ? r.lab.x - r.e.lab.w : r.lab.x;
+    return b0 < x0 + tw + 4 && x0 - 4 < b0 + r.e.lab.w && r.lab.y < y0 + 14 && y0 < r.lab.y + r.e.lab.h;
+  })());
+  return !onLabel && !rm.nodes.some(n => n.x < x0 + tw + 4 && x0 - 4 < n.x + n.w && n.y < y0 + 14 && y0 < n.y + n.h) &&
+    !rm.edges.some(r => r.pts && !r.e.lifeline && r.pts.some((q, i) => {
+      if (!i) return false;
+      const a = r.pts[i - 1];
+      return Math.min(a.x, q.x) < x0 + tw + 4 && x0 - 4 < Math.max(a.x, q.x) && Math.min(a.y, q.y) < y0 + 14 && y0 < Math.max(a.y, q.y);
+    }));
+}
+
+// Zones that touch (one's border on another's, neither inside the other) put their titles in the same corner, the
+// first that is free for all of them; when no corner is, at least on the same side (right or left), each in that
+// side's free corner (the owner: the labels of touching zones in one place)
+function sameTitleCorners(rm) {
+  const fs = rm.frames.filter(f => f.f.title);
+  const contains = (g, f) => g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
+  const touch = (f, g) => !contains(f, g) && !contains(g, f) && (
+    ((Math.abs(f.y + f.h - g.y) < 3 || Math.abs(g.y + g.h - f.y) < 3) && Math.min(f.x + f.w, g.x + g.w) - Math.max(f.x, g.x) > 20) ||
+    ((Math.abs(f.x + f.w - g.x) < 3 || Math.abs(g.x + g.w - f.x) < 3) && Math.min(f.y + f.h, g.y + g.h) - Math.max(f.y, g.y) > 20));
+  const group = new Map(fs.map(f => [f, f]));
+  const root = f => { while (group.get(f) !== f) f = group.get(f); return f; };
+  for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) if (touch(fs[i], fs[j])) group.set(root(fs[i]), root(fs[j]));
+  const sets = new Map();
+  for (const f of fs) { const r = root(f); if (!sets.has(r)) sets.set(r, []); sets.get(r).push(f); }
+  for (const list of sets.values()) {
+    if (list.length < 2) continue;
+    const ok = (f, k) => titleClear(rm, f, cornerSpots(f)[k]);
+    const k = [0, 1, 2, 3].find(k => list.every(f => ok(f, k)));
+    if (k !== undefined) { for (const f of list) { f.titleCorner = TITLE_CORNERS[k]; f.titleEdge = k < 2 ? 'top' : 'bottom'; } continue; }
+    // the same side, right or left: any free place for the title in that half of each zone
+    for (const side of ['right', 'left']) {
+      list.forEach(f => { f.titleSide = side; });
+      const fits = list.every(f => { const sp = titleSpot(rm, f); if (!sp) return false; const cx = sp.a === 'end' ? sp.x - (f.titleFit || f.f.titleW || 60) / 2 : sp.x + (f.titleFit || f.f.titleW || 60) / 2; return side === 'right' ? cx >= f.x + f.w / 2 : cx <= f.x + f.w / 2; });
+      if (fits) { list.forEach(f => { delete f.titleEdge; }); break; }
+      list.forEach(f => { delete f.titleSide; });
+    }
+  }
+}
+
 function titleSpot(rm, fr, edge) {
-  // first corner where the title clears every node (edge 'top' or 'bottom' keeps to that edge)
+  // first corner where the title clears every node (edge 'top' or 'bottom' keeps to that edge); then the free place
+  // along the top edge, then the bottom edge, nearest the right; then down the right side, then the left, nearest a
+  // corner. The corner the zones touching this one share comes first (titleCorner); a side they share (titleSide)
+  // keeps to the places in that half
   const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
-  let spots = [
-    { x: fr.x + fr.w - 12, y: fr.y + 20, a: 'end' }, { x: fr.x + 12, y: fr.y + 20, a: 'start' },
-    { x: fr.x + fr.w - 12, y: fr.y + fr.h - 10, a: 'end' }, { x: fr.x + 12, y: fr.y + fr.h - 10, a: 'start' },
-  ];
+  let spots = cornerSpots(fr);
   if (fr.titleBottom) spots.push(...spots.splice(0, 2));
   if (fr.titleLeft) spots.unshift({ x: fr.x + 10, y: fr.y + 17, a: 'start' });
-  if (edge) spots = spots.filter(sp => edge === 'top' ? sp.y < fr.y + fr.h / 2 : sp.y > fr.y + fr.h / 2);
-  const clear = sp => {
-    const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 11;
-    const onLabel = rm.edges.some(r => r.lab && r.e.lab && (() => {
-      const b0 = r.lab.anchor === 'middle' ? r.lab.x - r.e.lab.w / 2 : r.lab.anchor === 'end' ? r.lab.x - r.e.lab.w : r.lab.x;
-      return b0 < x0 + tw + 4 && x0 - 4 < b0 + r.e.lab.w && r.lab.y < y0 + 14 && y0 < r.lab.y + r.e.lab.h;
-    })());
-    return !onLabel && !rm.nodes.some(n => n.x < x0 + tw + 4 && x0 - 4 < n.x + n.w && n.y < y0 + 14 && y0 < n.y + n.h) &&
-      !rm.edges.some(r => r.pts && !r.e.lifeline && r.pts.some((q, i) => {
-        if (!i) return false;
-        const a = r.pts[i - 1];
-        return Math.min(a.x, q.x) < x0 + tw + 4 && x0 - 4 < Math.max(a.x, q.x) && Math.min(a.y, q.y) < y0 + 14 && y0 < Math.max(a.y, q.y);
-      }));
-  };
-  let sp = spots.find(clear);
-  if (!sp) {
-    // every corner is taken: the free place along the top edge, then the bottom edge, nearest the right
-    const out = [];
-    for (const [y, base] of [[fr.y + 20, 0], [fr.y + fr.h - 10, 1]]) if (!edge || (edge === 'top') === !base) for (let x = fr.x + fr.w - 12; x >= fr.x + 12 + tw; x -= 6) out.push({ x, y, a: 'end', base });
-    sp = out.find(clear);
-  }
-  if (!sp && !edge) {
-    // nor any place along those edges (nodes on both borders, a bridge on each): down the right side, then the
-    // left, inside the zone, nearest a corner
-    const side = [];
-    for (let y = fr.y + 26; y <= fr.y + fr.h - 16; y += 6) side.push({ x: fr.x + fr.w - 12, y, a: 'end' }, { x: fr.x + 12, y, a: 'start' });
+  if (fr.titleCorner) { const c = cornerSpots(fr)[TITLE_CORNERS.indexOf(fr.titleCorner)]; spots = [c, ...spots.filter(sp => sp.x !== c.x || sp.y !== c.y)]; }
+  const along = [];
+  for (const [y, base] of [[fr.y + 20, 0], [fr.y + fr.h - 10, 1]]) if (!edge || (edge === 'top') === !base) for (let x = fr.x + fr.w - 12; x >= fr.x + 12 + tw; x -= 6) along.push({ x, y, a: 'end' });
+  const sides = [];
+  if (!edge) {
+    const down = [];
+    for (let y = fr.y + 26; y <= fr.y + fr.h - 16; y += 6) down.push({ x: fr.x + fr.w - 12, y, a: 'end' }, { x: fr.x + 12, y, a: 'start' });
     const toCorner = q => Math.min(q.y - fr.y, fr.y + fr.h - q.y);
-    sp = side.filter(clear).sort((u, v) => toCorner(u) - toCorner(v))[0];
+    sides.push(...down.sort((u, v) => toCorner(u) - toCorner(v)));
   }
-  return sp || null;
+  if (edge) spots = spots.filter(sp => edge === 'top' ? sp.y < fr.y + fr.h / 2 : sp.y > fr.y + fr.h / 2);
+  const half = sp => { if (!fr.titleSide) return true; const cx = sp.a === 'end' ? sp.x - tw / 2 : sp.x + tw / 2; return fr.titleSide === 'right' ? cx >= fr.x + fr.w / 2 : cx <= fr.x + fr.w / 2; };
+  const clear = sp => titleClear(rm, fr, sp, tw);
+  // with a side shared, the places down that side come before the places along the top and bottom edges
+  const order = fr.titleSide ? [spots, sides.filter(q => (q.a === 'end') === (fr.titleSide === 'right')), along] : [spots, along, sides];
+  for (const list of order) { const sp = list.find(q => half(q) && clear(q)); if (sp) return sp; }
+  if (fr.titleSide) for (const list of [spots, along, sides]) { const sp = list.find(clear); if (sp) return sp; }
+  return null;
 }
 
 // a title box over a node hides its words: the last resort for a zone title still keeps off every node

@@ -43,6 +43,7 @@ const STEPS = [
   ['placeLabels', 'Labels placed', 'Each label goes beside its link where it covers nothing.'],
   ['roomForTitles', 'Room for titles', 'A link through the title corner slides along its box; failing that, the zone grows a band for its title.'],
   ['alignTitleEdges', 'Titles in line', 'Zones side by side put their titles on the same edge.'],
+  ['sameTitleCorners', 'Touching zones, one corner', 'Zones that touch put their titles in the same corner, or at least on the same side.'],
   ['sameSizeFrames', 'Same size', 'Zones written `same-width` or `same-height` grow to one size.'],
   ['fitCanvas', 'Cut to size', 'The drawing is cut to what it holds, with a margin.'],
 ];
