@@ -99,6 +99,12 @@ What is left to do, by theme, the most wanted first. What is done is described i
 
 ## Decided against, or tried and not kept (so they are not redone)
 
+- Ordering each zone's boxes by where their neighbours outside it stand (a second layout pass, the zone laid out alone
+  being blind to them): measured alone, held-out 1 better with one crossing more, examples unchanged (November 2026).
+  It only helped a grid of zones through the lane layout's choice, and choosing lane layouts by the drawing's cost
+  slid rows written by the author into a staircase (CI/CD) and made the README diagram taller: rows written in a
+  column keep their grid placement, chosen as before.
+
 - Placement statements (`place app below dmz`, `proxy beside fw`): where a node stands is written with rows,
   columns and zones (owner, November 2026).
 - A snake (rows flowing alternately right and left), as a feature or automatically: write a row right to left, or
