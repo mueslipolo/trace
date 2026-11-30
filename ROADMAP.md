@@ -79,8 +79,10 @@ What is left to do, by theme, the most wanted first. What is done is described i
 
 - Every tidy-up step was measured (November 2026, `TRACE_SKIP`): four that did nothing went (pullSides,
   sameSizeFrames, clearFrames, fitSpans). Left to look at: slideToStraighten earns nothing on the held-out set alone
-  or with the other jog steps, and is kept only by a test written on a held-out diagram (eShop): rewrite that test on
-  a fixture of our own, then decide; alignJogs helps the held-out set (38) and hurts the examples (33), perhaps
+  or with the other jog steps; it is kept by a test on the full eShop (a full version, never measured: fair to test
+  on). It mends what the per-zone layout leaves (a link from deep inside nested zones to a box outside them; a small
+  fixture does not need it, ELK draws such a link straight), so it goes if the compound layout becomes the default;
+  alignJogs helps the held-out set (38) and hurts the examples (33), perhaps
   against their rows and columns.
 
 - Split `src/trace.js` into modules (parse, measure, layout, tidy-up, render), keeping both the CommonJS and the
