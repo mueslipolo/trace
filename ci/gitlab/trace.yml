@@ -1,0 +1,53 @@
+# GitLab CI component: draws the .trace files of the project and commits the images back.
+# Use it from a project or from your component catalog:
+#   include:
+#     - project: <group>/<this-project>
+#       file: ci/gitlab/trace.yml
+#       inputs: {image: <registry>/trace-ci:<tag>, tags: [<your runner tags>]}
+# One-time setup: Settings > CI/CD > Job token permissions > "Allow Git push requests to the repository" (GitLab 17.2+).
+# See docs/ci-integration.md.
+spec:
+  inputs:
+    image:
+      description: Image built from ci/Containerfile, with Trace at /opt/trace
+    tags:
+      type: array
+      description: Runner tags of the runner that runs the job (all of them, as your runner team defines them)
+    root:
+      default: docs
+      description: Folder searched for .trace files
+    format:
+      default: svg
+      options: [svg, png]
+    stage:
+      default: test
+    push_branch:
+      default: $CI_DEFAULT_BRANCH
+      description: The one branch that commits the images (merge requests and other branches only check)
+    push_token_variable:
+      default: CI_JOB_TOKEN
+      description: Name of the variable holding the token that may push; the job token unless a protected branch needs a project access token
+---
+trace-diagrams:
+  stage: $[[ inputs.stage ]]
+  image:
+    name: $[[ inputs.image ]]
+    entrypoint: [""]
+  tags: $[[ inputs.tags ]]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: ["$[[ inputs.root ]]/**/*.trace", "$[[ inputs.root ]]/**/*.svg", "$[[ inputs.root ]]/**/*.png"]
+    - if: $CI_COMMIT_BRANCH
+      changes: ["$[[ inputs.root ]]/**/*.trace"]
+  variables:
+    TRACE_ROOT: $[[ inputs.root ]]
+    TRACE_FORMAT: $[[ inputs.format ]]
+    TRACE_PUSH_BRANCH: $[[ inputs.push_branch ]]
+    TRACE_CURRENT_BRANCH: $CI_COMMIT_BRANCH   # empty in a merge request pipeline: check only
+  script:
+    - |
+      git config --global --add safe.directory "$CI_PROJECT_DIR"
+      token_var=$[[ inputs.push_token_variable ]]
+      user=gitlab-ci-token; [ "$token_var" = CI_JOB_TOKEN ] || user=oauth2
+      export TRACE_PUSH_URL="${CI_PROJECT_URL%%://*}://${user}:${!token_var}@${CI_PROJECT_URL#*://}.git"
+      /opt/trace/ci/publish.sh

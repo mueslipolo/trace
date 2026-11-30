@@ -1,0 +1,46 @@
+# GitHub Actions reusable workflow: draws the .trace files of the repository and commits the images back.
+# A reusable workflow is only callable from .github/workflows/: copy this file to .github/workflows/trace.yml of the
+# repository that has the diagrams, then call it from a workflow of your own (docs/ci-integration.md has the full example):
+#   on:
+#     push: {paths: ['docs/**/*.trace']}
+#     pull_request: {paths: ['docs/**/*.trace', 'docs/**/*.svg', 'docs/**/*.png']}
+#   permissions: {contents: write}
+#   jobs:
+#     trace:
+#       uses: ./.github/workflows/trace.yml
+#       with: {image: <registry>/trace-ci:<tag>}
+# The CALLING workflow carries the change filter (the paths above), since a reusable workflow cannot, and it must grant
+# the token the right to push: permissions: {contents: write}.
+name: Trace diagrams
+on:
+  workflow_call:
+    inputs:
+      image:
+        required: true
+        type: string
+        description: Image built from ci/Containerfile, with Trace at /opt/trace
+      root:
+        type: string
+        default: docs
+      format:
+        type: string
+        default: svg
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    container: ${{ inputs.image }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draw the diagrams and commit them
+        env:
+          TRACE_ROOT: ${{ inputs.root }}
+          TRACE_FORMAT: ${{ inputs.format }}
+          TRACE_PUSH_BRANCH: ${{ github.event.repository.default_branch }}
+          TRACE_CURRENT_BRANCH: ${{ github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name || '' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          export TRACE_PUSH_URL="${GITHUB_SERVER_URL%%://*}://x-access-token:${GITHUB_TOKEN}@${GITHUB_SERVER_URL#*://}/${GITHUB_REPOSITORY}.git"
+          /opt/trace/ci/publish.sh

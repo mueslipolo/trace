@@ -75,3 +75,5 @@ element.innerHTML = res.svg;
 
 `res.warnings` lists what could be drawn but not as asked (an icon that could not load, a hint whose place was
 taken).
+
+To have a pipeline draw the diagrams of a repository for you, see [Diagrams in your markdown, from CI](ci-integration.md).

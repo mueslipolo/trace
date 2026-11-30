@@ -7,11 +7,13 @@
   "main": "src/trace.js",
   "scripts": {
     "render": "node tools/render.js",
+    "render:docs": "node tools/render-all.js",
     "snapshots": "node tools/snapshots.js",
     "build:playground": "node tools/build-playground.js",
     "build:showcase": "node tools/build-showcase.js",
     "build:features": "node tools/build-features.js",
     "build:compare": "node tools/build-compare.js",
+    "build:pages": "node tools/build-pages.js",
     "build": "npm run build:playground && npm run build:showcase && npm run build:features && npm run build:compare",
     "test": "node --test",
     "build:icons": "node tools/build-icons.js && node tools/build-metrics.js",

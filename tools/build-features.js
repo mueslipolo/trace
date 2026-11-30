@@ -5,6 +5,9 @@
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
+const args = process.argv.slice(2);
+const outAt = args.indexOf('--out');
+const out = outAt >= 0 && args[outAt + 1] ? path.resolve(args[outAt + 1]) : path.join(root, 'dist/features.html');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 const meta = JSON.parse(fs.readFileSync(path.join(root, 'examples/features/features.json'), 'utf8'));
@@ -54,6 +57,6 @@ page = page
   .replace('@@CARDS@@', () => cards)
   .replace('/*CORE*/', () => ['lucide-core', 'lucide-names', 'logo-core', 'logo-names', 'inter-metrics', 'trace'].map(n => fs.readFileSync(path.join(root, 'src', n + '.js'), 'utf8')).join('\n'))
   .replace('/*FEATURES*/', () => 'const FEATURES = ' + JSON.stringify(features).replace(/</g, '\\u003c') + ';');
-fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-fs.writeFileSync(path.join(root, 'dist/features.html'), page);
-console.log('dist/features.html', page.length, 'bytes');
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, args.includes('--vendor') ? require('./vendor.js').localise(page) : page);
+console.log(path.relative(root, out), page.length, 'bytes');

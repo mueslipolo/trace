@@ -184,6 +184,7 @@ npm run build:docs   # the pictures in this README and the docs
 - [Coming from Mermaid](docs/coming-from-mermaid.md): the same things side by side, and a converter.
 - [How it works](docs/how-it-works.md): the layout, step by step, in pictures.
 - [How tuning works](docs/how-tuning-works.md): `npm run tune` and the Tune button, a real run in pictures.
+- [Diagrams in your markdown, from CI](docs/ci-integration.md): a pipeline draws the .trace files and commits the images; GitLab, GitHub or any CI.
 - [Roadmap](ROADMAP.md): what is next.
 
 Icons are Lucide's (ISC) and technology logos Simple Icons' (CC0; the logos are trademarks of their owners),

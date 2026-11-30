@@ -1,0 +1,17 @@
+# The image a pipeline job runs: Node, git and Trace with its fonts. Trace is not on npm, so build this from the
+# repository root and push it to your own registry:
+#   docker build -f ci/Containerfile -t <registry>/trace-ci:<tag> .
+# BASE_IMAGE is yours to replace (an internal mirror, a hardened Node image); it needs node 20+, git AND bash (the scripts are
+# bash), either present or installable by apt, and the CA of your network. Never turn certificate checks off inside the image: add the CA instead.
+ARG BASE_IMAGE=docker.io/library/node:22-slim
+FROM ${BASE_IMAGE}
+USER root
+RUN command -v git >/dev/null || (apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+  && rm -rf /var/lib/apt/lists/*)
+WORKDIR /opt/trace
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . /opt/trace
+RUN chmod +x /opt/trace/ci/publish.sh
+# jobs run in the project's checkout, not here; the scripts are called by path
+WORKDIR /

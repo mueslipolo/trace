@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // Builds dist/playground.html: the template with src/trace.js and the playground examples inlined.
-// The page loads elkjs 0.9.3 from jsDelivr and Inter from Google Fonts.
+// The page loads elkjs 0.9.3 from jsDelivr and Inter from Google Fonts (--vendor: elkjs from vendor/, no fonts).
+// --out <file> writes elsewhere (tools/build-pages.js).
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
+const args = process.argv.slice(2);
+const outAt = args.indexOf('--out');
+const out = outAt >= 0 && args[outAt + 1] ? path.resolve(args[outAt + 1]) : path.join(root, 'dist/playground.html');
 const core = ['lucide-core', 'lucide-names', 'logo-core', 'logo-names', 'inter-metrics', 'trace'].map(n => fs.readFileSync(path.join(root, 'src', n + '.js'), 'utf8')).join('\n');
 const order = ['components-and-data-flow', 'job-states', 'routing-and-fallback', 'engines-behind-one-contract',
   'network-boundaries', 'the-vocabulary', 'who-may-delete-audit-rows', 'job-sequence', 'idempotency', 'data-model'];
@@ -19,6 +23,6 @@ const js = 'const EXAMPLES = ' + JSON.stringify(examples).replace(/</g, '\\u003c
 let page = fs.readFileSync(path.join(root, 'playground/template.html'), 'utf8');
 // replacements are functions: a string with $ in it ($', $&) would be read as a pattern by String.replace
 page = page.replace('/*CORE*/', () => core).replace('/*EXAMPLES*/', () => js);
-fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-fs.writeFileSync(path.join(root, 'dist/playground.html'), page);
-console.log('dist/playground.html', page.length, 'bytes');
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, args.includes('--vendor') ? require('./vendor.js').localise(page) : page);
+console.log(path.relative(root, out), page.length, 'bytes');

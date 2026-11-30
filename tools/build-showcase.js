@@ -4,6 +4,9 @@
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
+const args = process.argv.slice(2);
+const outAt = args.indexOf('--out');
+const out = outAt >= 0 && args[outAt + 1] ? path.resolve(args[outAt + 1]) : path.join(root, 'dist/showcase.html');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const meta = JSON.parse(fs.readFileSync(path.join(root, 'examples/cases/cases.json'), 'utf8'));
 const { simplify } = require('./simplify.js');
@@ -25,6 +28,6 @@ page = page
   .replace('@@OPTIONS@@', () => options)
   .replace('/*CORE*/', () => ['lucide-core', 'lucide-names', 'logo-core', 'logo-names', 'inter-metrics', 'trace'].map(n => fs.readFileSync(path.join(root, 'src', n + '.js'), 'utf8')).join('\n'))
   .replace('/*CASES*/', () => 'const CASES = ' + JSON.stringify(cases).replace(/</g, '\\u003c') + ';');
-fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-fs.writeFileSync(path.join(root, 'dist/showcase.html'), page);
-console.log('dist/showcase.html', page.length, 'bytes');
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, args.includes('--vendor') ? require('./vendor.js').localise(page) : page);
+console.log(path.relative(root, out), page.length, 'bytes');

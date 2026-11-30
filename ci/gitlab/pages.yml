@@ -1,0 +1,31 @@
+# GitLab CI component: publishes the playground, the showcase and the features page as GitLab Pages.
+# The pages load elkjs and the fonts from the site; only an icon outside the bundled set is still fetched on demand
+# from jsDelivr (docs/ci-integration.md).
+#   include:
+#     - project: <group>/<this-project>
+#       file: ci/gitlab/pages.yml
+#       inputs: {image: <registry>/trace-ci:<tag>, tags: [<your runner tags>]}
+# See docs/ci-integration.md.
+spec:
+  inputs:
+    image:
+      description: Image built from ci/Containerfile, with Trace at /opt/trace
+    tags:
+      type: array
+      description: Runner tags of the runner that runs the job (all of them, as your runner team defines them)
+    stage:
+      default: deploy
+---
+pages:
+  stage: $[[ inputs.stage ]]
+  image:
+    name: $[[ inputs.image ]]
+    entrypoint: [""]
+  tags: $[[ inputs.tags ]]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - cd /opt/trace && node tools/build-pages.js --out "$CI_PROJECT_DIR/public"
+  artifacts:
+    paths:
+      - public
