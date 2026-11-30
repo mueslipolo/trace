@@ -1,0 +1,25 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/tasks/debug/debug-cluster/resource-metrics-pipeline.md (CC BY 4.0); original in k8s-metrics-pipeline.mmd
+title "Resource metrics pipeline"
+
+K: kubectl | top
+frame cluster "Cluster" {
+  A: Metrics- | Server
+  L: API | server
+  W: HPA
+  frame B "Nodes" {
+    D: cAdvisor
+    C: kubelet
+    E: Container | runtime
+    E1: Container | runtime
+    P: pod data
+  }
+}
+
+D -> C
+E -> D
+E1 -> D
+P -- C
+C -> A : node level resource metrics
+A -> L : metrics API
+L -> W
+L -> K

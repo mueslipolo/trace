@@ -1,0 +1,16 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/tasks/extend-kubernetes/socks5-proxy-access-api.md (CC BY 4.0); original in k8s-socks5-proxy.mmd
+title "SOCKS5 proxy to the Kubernetes API"
+
+frame local "Local client machine" {
+  pill client: client
+  local_ssh: SSH | SOCKS5 proxy
+}
+frame remote "Remote server" {
+  sshd: SSH | server
+  service1: Kubernetes API
+}
+
+client --> local_ssh : local traffic
+local_ssh -> sshd : SSH Tunnel
+sshd -> service1 : local traffic
+client --> service1 : proxied HTTPs traffic going through the proxy

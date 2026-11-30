@@ -10,9 +10,11 @@
 // edges). Styling (classDef, class, style, linkStyle, init blocks, comments) is dropped.
 const fs = require('fs');
 
-const clean = t => String(t || '').replace(/^["']|["']$/g, '').replace(/<br\s*\/?>/gi, ' ').replace(/\s+/g, ' ').trim();
+// a line break, written <br>, <br/> or (a common slip) </br>; HTML bold and italics become Trace's own
+const BR = /<\/?br\s*\/?>/gi;
+const clean = t => String(t || '').replace(/^["']|["']$/g, '').replace(BR, ' ').replace(/<\/?(b|strong)>/gi, '**').replace(/<\/?(i|em)>/gi, '*').replace(/\s+/g, ' ').trim();
 // a node label: the first line break separates the name from the note under it
-const nodeLabel = t => { const [name, ...note] = String(t || '').replace(/^["']|["']$/g, '').split(/<br\s*\/?>/i); return clean(name) + (note.length ? ' | ' + clean(note.join(' ')) : ''); };
+const nodeLabel = t => { const [name, ...note] = String(t || '').replace(/^["']|["']$/g, '').split(BR); return clean(name) + (note.length ? ' | ' + clean(note.join(' ')) : ''); };
 const idOf = raw => raw.replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^[^A-Za-z0-9_]/, 'n');
 
 function flowchart(lines, title) {

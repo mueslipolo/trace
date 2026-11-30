@@ -1,0 +1,17 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/concepts/cluster-administration/observability.md, fourth diagram (CC BY 4.0); original in k8s-trace-pipeline.mmd
+title "Trace pipeline"
+
+X: OTLP exporter
+COL: OpenTelemetry Collector
+store TS: Tracing backend
+V: Visualization and analysis
+frame g0 "Sources" {
+  A: Control plane spans
+  B: Application spans
+}
+
+A -> X
+B -> X
+X -> COL
+COL -> TS
+TS -> V

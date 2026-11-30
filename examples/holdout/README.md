@@ -19,6 +19,10 @@ is written as an engineer would first sketch it, checked only for errors, and co
 once; from then on it is never changed to suit the engine (git history shows the first draft). Their Mermaid
 version is generated from the same model with `tools/trace-to-mermaid.js`.
 
+Added in November 2026, when the set had steered many decisions (CLAUDE.md: the held-out set grows when it starts to
+steer them): five diagrams from the Kubernetes documentation and four from its enhancement proposals, converted and
+committed before being drawn.
+
 When adding one: take a real diagram from a public source with a permissive licence, keep its nodes, links and
 labels, note the source and licence on the first line, and do not change it afterwards to suit the engine.
 
@@ -34,6 +38,8 @@ labels, note the source and licence on the first line, and do not change it afte
 | eshop-containers | eShopOnContainers (github.com/dotnet-architecture/eShopOnContainers, README, `img/eShopOnContainers-architecture.png`); two arrows into Identity that come from nowhere left out | MIT |
 | unifi-home-vlans | romvek/home-network-diagram (github.com/romvek/home-network-diagram, `diagrams/network.mmd`); converted, false nodes from links to subgraphs removed, emoji as icons | MIT (stated in its README; the repository has no LICENSE file) |
 | proxmox-homelab-vlans | idrisschen/homelab (github.com/idrisschen/homelab, README, first Mermaid diagram); converted, same hand edits | MIT |
+| k8s-socks5-proxy, k8s-metrics-pipeline, k8s-hpa, k8s-log-pipeline, k8s-trace-pipeline | Kubernetes documentation (github.com/kubernetes/website): tasks/extend-kubernetes/socks5-proxy-access-api.md, tasks/debug/debug-cluster/resource-metrics-pipeline.md (the empty box Mermaid uses as a spacer left out), concepts/workloads/autoscaling/horizontal-pod-autoscale.md, concepts/cluster-administration/observability.md (third and fourth diagrams) | CC BY 4.0 |
+| kep-composite-podgroup, kep-gang-scheduling, kep-dra-admin-access, kep-constrained-impersonation | Kubernetes enhancement proposals (github.com/kubernetes/enhancements, keps/): sig-scheduling/6012, sig-scheduling/4671, sig-auth/5018, sig-auth/5284 | Apache 2.0 |
 | k8s-platform, office-network, event-driven-orders, security-operations, file-backup, multi-region-saas | Written for Trace, modelled on common production setups (see each file's first line); frozen at the first draft | this repository's licence |
 
 Left out: the full GitLab component diagram from the same page (about 80 links). It draws, but takes over four

@@ -1,0 +1,17 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/concepts/cluster-administration/observability.md, third diagram (CC BY 4.0); original in k8s-log-pipeline.mmd
+title "Log pipeline"
+
+N: Node log agent
+L: Central log store
+Q: Dashboards, alerting, SIEM
+frame g0 "Sources" {
+  A: Application stdout / stderr
+  B: Control plane logs
+  C: Audit records
+}
+
+A -> N
+B -> N
+C -> N
+N -> L
+L -> Q

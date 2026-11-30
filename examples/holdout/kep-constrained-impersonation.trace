@@ -1,0 +1,33 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/enhancements, keps/sig-auth/5284-constrained-impersonation/README.md (Apache 2.0); original in kep-constrained-impersonation.mmd
+title "Constrained impersonation"
+direction down
+
+A: receive request
+ask B: Identify the target user via impersonation header
+ask C: The requester is on the same node
+ask D: Requester is authorized to impersonate the target action with impersonate-on:associated-node:< verb >
+ask E: Requester is authorized to impersonate the target action with impersonate-on:arbitrary-node:< verb >
+ask F: Requester is authorized to impersonate the target user/uid/groups/extra with impersonate:< mode >
+ask H: Requester has the legacy impersonate permission
+G: Allow
+ask I: Requester is authorized to impersonate the target action with impersonate-on:serviceaccount:< verb >
+ask J: Requester is authorized to impersonate the target action with impersonate-on:user-info:< verb >
+
+A -> B : feature enabled
+B -> C : Impersonate-User has the prefix of system:node:
+C -> D : yes
+C -> E : no
+D -> F : yes
+D -> E : no
+E -> F : yes
+E -> H : no
+F -> G : yes
+A -> H : feature disable
+H -> G : yes
+F -> H : no
+B -> I : Impersonate-User has the prefix of system:serviceaccount:
+I -> F : yes
+I -> H : no
+B -> J : Impersonate-User does not have the prefix of system:serviceaccount: or system:node:
+J -> F : yes
+J -> H : no

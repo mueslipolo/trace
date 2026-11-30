@@ -1,0 +1,39 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/enhancements, keps/sig-auth/5018-dra-adminaccess/README.md (Apache 2.0); original in kep-dra-admin-access.mmd
+title "DRA admin access"
+direction down
+
+AA: Pod needs ResourceClaim for ResourceClaimTemplate
+ask AB: adminAccess: true?
+A: Request to API server to Create/Update ResourceClaim or ResourceClaimTemplate
+ask AC: feature enabled?
+AY: refuse to create ResourceClaim, Pod remains pending
+ask B: adminAccess: true and feature enabled?
+E: Request Allowed
+D: Check Namespace Label
+F: Request Rejected
+G: Resource Created/Updated
+H: Kubernetes Scheduler evaluates ResourceClaim
+I: Skip allocation checks; Device is not allocated
+J: Proceed with standard allocation checks
+K: kubelet asks DRA driver to prepare the ResourceClaim
+L: DRA driver reads full ResourceClaim
+M: DRA driver may grant additional permissions for devices with admin access
+
+AA -> AB
+AB -> A : No
+AB -> AC : Yes
+AC -> AY : No
+AC -> A : Yes
+A -> B
+B -> E : No
+B -> D : Yes
+D -> E : Label Present
+D -> F : No Label
+E -> G
+G -> H
+H -> I : Admin Access Devices
+H -> J : Standard Claims
+J -> K
+I -> K
+K -> L
+L -> M

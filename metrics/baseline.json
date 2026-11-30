@@ -21,23 +21,23 @@
       }
     },
     "holdout": {
-      "n": 27,
+      "n": 36,
       "total": {
         "crash": 0,
         "through": 0,
         "near": 1,
         "overlap": 0,
-        "crossings": 67,
-        "bends": 576,
-        "border": 2,
+        "crossings": 81,
+        "bends": 660,
+        "border": 3,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 0,
-        "wide": 1,
+        "wide": 2,
         "hug": 1,
-        "cost": 3914,
-        "lines": 507,
-        "spread": 1363
+        "cost": 4523,
+        "lines": 601,
+        "spread": 1614
       }
     }
   }

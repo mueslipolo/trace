@@ -1,0 +1,16 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/enhancements, keps/sig-scheduling/4671-gang-scheduling/README.md (Apache 2.0); original in kep-gang-scheduling.mmd
+title "Gang scheduling objects"
+direction down
+
+TW: Job / JobSet / LWS
+PG: PodGroup
+P: Pods
+frame g0 "Objects" {
+  W: Workload API
+}
+
+P --> PG : ref
+TW -> W : 1. creates and owns
+TW -> PG : 2. creates and owns
+TW -> P : 3. creates and owns
+PG --> W : ref

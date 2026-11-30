@@ -1,0 +1,10 @@
+flowchart LR
+    subgraph Sources
+        A[Control plane spans]
+        B[Application spans]
+    end
+    A --> X[OTLP exporter]
+    B --> X
+    X --> COL[OpenTelemetry Collector]
+    COL --> TS[(Tracing backend)]
+    TS --> V[Visualization and analysis]

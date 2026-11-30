@@ -1,0 +1,40 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/enhancements, keps/sig-scheduling/6012-composite-podgroup-api/README.md (Apache 2.0); original in kep-composite-podgroup.mmd
+title "Composite pod groups and their templates"
+direction down
+
+frame Instances "**Runtime groups**" {
+  RootCPG: CompositePodGroup: | job-root
+  frame Branch1 "" {
+    ChildCPG1: CompositePodGroup: replica-0
+    PG1: PodGroup: workers-0
+    PG2: PodGroup: driver-0
+  }
+  frame Branch2 "" {
+    ChildCPG2: CompositePodGroup: replica-1
+    PG3: PodGroup: workers-1
+    PG4: PodGroup: driver-1
+  }
+}
+frame Templates "**Workload templates**" {
+  RootCPGT: CompositePodGroupTemplate: Root
+  ChildCPGT: CompositePodGroupTemplate: Replica
+  PGT1: PodGroupTemplate: | Workers
+  PGT2: PodGroupTemplate: | Driver
+}
+
+ChildCPG1 <-> PG1
+ChildCPG1 <-> PG2
+ChildCPG2 <-> PG3
+ChildCPG2 <-> PG4
+RootCPG <-> ChildCPG1
+RootCPG <-> ChildCPG2
+RootCPGT -> ChildCPGT
+ChildCPGT -> PGT1
+ChildCPGT -> PGT2
+RootCPG --> RootCPGT : WorkloadRef
+ChildCPG1 --> ChildCPGT : WorkloadRef
+ChildCPG2 --> ChildCPGT : WorkloadRef
+PG1 --> PGT1 : WorkloadRef
+PG2 --> PGT2 : WorkloadRef
+PG3 --> PGT1 : WorkloadRef
+PG4 --> PGT2 : WorkloadRef

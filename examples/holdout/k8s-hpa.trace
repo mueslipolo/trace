@@ -1,0 +1,16 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale.md (CC BY 4.0); original in k8s-hpa.mmd
+title "HorizontalPodAutoscaler"
+direction down
+
+hpa: HorizontalPodAutoscaler
+pod1: Pod 1
+pod2: Pod 2
+pod3: Pod N
+frame rc "Deployment" {
+  scale: Scale
+}
+
+hpa -> scale
+scale --> pod1
+scale --> pod2
+scale --> pod3
