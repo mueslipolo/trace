@@ -15,14 +15,14 @@ const D = { dashed: true }, DO = { dashed: true, orange: true };
 // [id, title, price, explanation, [costly sketch, its caption], [clear sketch, its caption]]
 const TERMS = [
   ['Links', null],
-  ['ink', 'How much line is drawn', '1 for every 100px', 'Less line reads calmer. A crossing (3) is worth a detour of 300px. The links of one bus share their bus line and trunk, drawn once and counted once.',
+  ['ink', 'How much line is drawn', '1 for every 100px', 'Less line reads calmer. A crossing (5) is worth a detour of 500px. The links of one bus share their bus line and trunk, drawn once and counted once.',
     [{ nodes: [['A', 40, 30], ['B', 40, 75], ['C', 40, 120], ['Log', 225, 75]], links: [[[[62, 30], [160, 30], [160, 72], [203, 72]], DO], [[[62, 75], [150, 75], [150, 75], [203, 75]], DO], [[[62, 120], [170, 120], [170, 78], [203, 78]], DO]] }, 'three lines all the way, about 500px: costs 5'],
     [{ nodes: [['A', 40, 30], ['B', 40, 75], ['C', 40, 120], ['Log', 225, 75]], links: [[[[62, 30], [110, 30], [110, 120], [62, 120]], { ...D, noArrow: true }], [[[62, 75], [110, 75]], { ...D, noArrow: true }], [[[110, 75], [203, 75]], D]], dots: [[110, 75]] }, 'one bus, about 330px: costs 3']],
   ['bend', 'A bend', '1 for each bend', 'Every turn is one more thing for the eye to follow.',
     [{ nodes: [['A', 50, 40], ['B', 210, 110]], links: [[[[72, 40], [130, 40], [130, 110], [188, 110]], O]] }, '2 bends: costs 2'],
     [{ nodes: [['A', 50, 75], ['B', 210, 75]], links: [[[[72, 75], [188, 75]]]] }, 'straight: costs 0']],
-  ['crossing', 'Two links crossing', '3 for each crossing', 'The fault people notice first. Links that share a box are not counted: they meet there anyway.',
-    [{ nodes: [['A', 50, 40], ['B', 50, 110], ['C', 210, 40], ['D', 210, 110]], links: [[[[72, 40], [130, 40], [130, 110], [188, 110]], O], [[[72, 110], [110, 110], [110, 75], [150, 75], [150, 40], [188, 40]], O]] }, '1 crossing: costs 3 (and 6 for the bends)'],
+  ['crossing', 'Two links crossing', '5 for each crossing', 'The fault people notice first, and the one that most often makes a drawing worse than its numbers say. Links that share a box are not counted: they meet there anyway.',
+    [{ nodes: [['A', 50, 40], ['B', 50, 110], ['C', 210, 40], ['D', 210, 110]], links: [[[[72, 40], [130, 40], [130, 110], [188, 110]], O], [[[72, 110], [110, 110], [110, 75], [150, 75], [150, 40], [188, 40]], O]] }, '1 crossing: costs 5 (and 6 for the bends)'],
     [{ nodes: [['A', 50, 40], ['B', 50, 110], ['C', 210, 40], ['D', 210, 110]], links: [[[[72, 40], [188, 40]]], [[[72, 110], [188, 110]]]] }, 'no crossing: costs 0']],
   ['through', 'A link through a box', '10', 'The box hides where the link goes, and the link seems to start or end at that box.',
     [{ nodes: [['A', 40, 75], ['B', 130, 75, 44, 22, O], ['C', 220, 75]], links: [[[[62, 75], [198, 75]], O]] }, 'A to C through B: costs 10'],
@@ -39,7 +39,7 @@ const TERMS = [
   ['long', 'A link longer than half the drawing', '3', 'Longer than half the drawing\'s width plus height, a link sent round the whole drawing is hard to follow.',
     [{ nodes: [['A', 50, 40], ['B', 130, 40], ['C', 210, 40], ['D', 50, 110]], links: [[[[72, 40], [108, 40]]], [[[152, 40], [188, 40]]], [[[232, 40], [248, 40], [248, 135], [50, 135], [50, 121]], O]] }, 'C back to D round everything: costs 3'],
     [{ nodes: [['A', 50, 40], ['B', 130, 40], ['C', 210, 40], ['D', 210, 110]], links: [[[[72, 40], [108, 40]]], [[[152, 40], [188, 40]]], [[[210, 51], [210, 99]]]] }, 'D next to C: costs 0']],
-  ['label', 'A label crossed by a link', '3', 'A label with a line through it can no longer be read cleanly.',
+  ['label', 'A label crossed by a link', '3', 'A label with a line through it can no longer be read cleanly, its own link included (a label lying across its own line). When the engine chooses between drawings, the one with the fewest crossed labels comes first, whatever the rest costs.',
     [{ nodes: [['A', 40, 50], ['B', 220, 50], ['C', 130, 125]], links: [[[[62, 50], [198, 50]], { label: { text: '443/tcp', at: [130, 46] } }], [[[130, 20], [130, 114]], O]] }, 'the label under the line: costs 3'],
     [{ nodes: [['A', 40, 50], ['B', 220, 50], ['C', 130, 125]], links: [[[[62, 50], [198, 50]], { label: { text: '443/tcp', at: [170, 46] } }], [[[130, 20], [130, 114]]]] }, 'the label beside it: costs 0']],
   ['backward', 'A link against the written order', '10', 'You write the boxes in an order, and a reader expects the drawing to read the same way. A link from a box written earlier to one written later that the drawing runs backwards (up, going down; left, going right) stops the reader as much as a link through a box. A strip folded into rows reads row by row, like lines of text.',
@@ -53,9 +53,12 @@ const TERMS = [
     [{ nodes: [['A', 35, 75, 40], ['B', 82, 75, 40], ['C', 225, 75, 40]], links: [[[[55, 92], [62, 92]], { ...guide, label: { text: '7', at: [58, 106] } }], [[[102, 92], [205, 92]], { ...guide, label: { text: '103', at: [153, 106] } }]] }, 'gaps of 7, 7 and 103: costs about 5'],
     [{ nodes: [['A', 50, 75, 40], ['B', 130, 75, 40], ['C', 210, 75, 40]], links: [[[[70, 92], [110, 92]], { ...guide, label: { text: '40', at: [90, 106] } }], [[[150, 92], [190, 92]], { ...guide, label: { text: '40', at: [170, 106] } }]] }, 'gaps of 40, 40 and 40: costs 0']],
   ['Zone titles', null],
-  ['title', 'A zone title with no place with room', '3', 'A title stands in a corner, or turned up the zone\'s side, never in between: a title along an edge with a link between it and the border reads as that link\'s label. Its place keeps 8px from boxes and links, 6px from labels and 14px from a box standing on the border. Zones at one depth of nesting take the same orientation and, where they can, the same place. A title with no such place is squeezed, or drawn over the links.',
+  ['title', 'A zone title with no place with room', '3', 'A title stands in a corner, or turned up the zone\'s side, never in between: a title along an edge with a link between it and the border reads as that link\'s label. Its place keeps 8px from boxes and links, 6px from labels and 14px from a box standing on the border. Zones at one depth of nesting take the same orientation and, where they can, the same place. A title with no such place is squeezed (3), or, with no place at all, drawn over the links on its own ground (5, as a crossing).',
     [{ frames: [[20, 20, 220, 110, '']], nodes: [['A', 90, 80], ['B', 190, 80]], links: [[[[170, 0], [170, 69]]]], texts: [['zone', 150, 36, 'end', true]] }, 'beside the link, as if its label: costs 3'],
     [{ frames: [[20, 20, 220, 110, '']], nodes: [['A', 90, 80], ['B', 190, 80]], links: [[[[170, 0], [170, 69]]]], texts: [['zone', 34, 56, 'middle', false, true]] }, 'turned up the side: costs 0']],
+  ['size', 'A drawing bigger than its boxes need', '8 each time the area doubles', 'Compare the drawing\'s area with the area its boxes take. A drawing that spreads its boxes far apart, or leaves large empty corners, reads as scattered: each time its area doubles against its boxes, it costs 8 more (priced like the shape below).',
+    [{ nodes: [['A', 30, 25, 40], ['B', 100, 60, 40], ['C', 170, 95, 40], ['D', 235, 130, 40]], links: [[[[50, 25], [100, 25], [100, 49]]], [[[120, 60], [170, 60], [170, 84]]], [[[190, 95], [235, 95], [235, 119]]]] }, 'a staircase, its corners empty: costs more'],
+    [{ nodes: [['A', 70, 50, 40], ['B', 130, 50, 40], ['C', 190, 50, 40], ['D', 130, 105, 40]], links: [[[[90, 50], [110, 50]]], [[[150, 50], [170, 50]]], [[[190, 61], [190, 105], [150, 105]]]] }, 'the same boxes close together: costs less']],
   ['Shape', null],
   ['shape', 'A drawing too wide or too tall', '8 × log2(width ÷ height ÷ 3) when wider than 3:1; 8 × log2(0.8 ÷ (width ÷ height)) when taller than 1:1.25', 'A long strip fits neither a page nor a screen.',
     [{ nodes: [['A', 22, 75, 30], ['B', 70, 75, 30], ['C', 118, 75, 30], ['D', 166, 75, 30], ['E', 214, 75, 30]], links: [[[[37, 75], [55, 75]]], [[[85, 75], [103, 75]]], [[[133, 75], [151, 75]]], [[[181, 75], [199, 75]]]] }, 'about 6:1: costs 8'],
@@ -66,7 +69,7 @@ function build() {
   fs.mkdirSync(imgDir, { recursive: true });
   const md = ['# How Trace scores a drawing', '',
     'Trace often draws a diagram several ways (going down or going right, zones side by side or stacked, and the tuner\'s many tries) and keeps the clearest one. "Clearest" is one number, the drawing\'s **cost** (`drawingCost` in `src/trace.js`): every fault adds to it, and the lowest cost wins. The same number judges a change to the engine: on the held-out diagrams (`npm run metrics`), a change may not raise the total.', '',
-    'A rail, and the boxes in it, stand outside the layout: they take no part in the cost. The cost is the sum of the faults below. A crossing, 3, is the unit most faults are priced against. Links are scored as they are drawn: the links of one bus share stretches (the bus line, the trunk, a zone\'s line), drawn once, so a shared bend, length or crossing is counted once. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.', ''];
+    'A rail, and the boxes in it, stand outside the layout: they take no part in the cost. The cost is the sum of the faults below. A crossing, 5, is the fault priced highest of the common ones; most others are priced against it. Links are scored as they are drawn: the links of one bus share stretches (the bus line, the trunk, a zone\'s line), drawn once, so a shared bend, length or crossing is counted once. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.', ''];
   for (const t of TERMS) {
     if (t[1] === null) { md.push(`## ${t[0]}`, ''); continue; }
     const [id, title, price, why, [bad, badCap], [good, goodCap]] = t;

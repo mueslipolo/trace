@@ -1331,7 +1331,8 @@ function placeLabels(rm, measure) {
       if (!o.pts || o.e.lifeline && false) continue;
       // crossing a link is worse than standing a little away from its own (below): a label crossed reads as the
       // other link's
-      for (let i = 1; i < o.pts.length; i++) if (hitSeg(b, o.pts[i - 1], o.pts[i])) n += o === r ? 1 : 2;
+      // (its own link as well: a label lying across its own line is as unreadable)
+      for (let i = 1; i < o.pts.length; i++) if (hitSeg(b, o.pts[i - 1], o.pts[i])) n += 2;
     }
     for (const nd of rm.nodes) if (nd.x !== undefined && b.x < nd.x + nd.w && nd.x < b.x + b.w && b.y < nd.y + nd.h && nd.y < b.y + b.h) n += 2;
     for (const q of placed) if (b.x < q.x + q.w + 2 && q.x < b.x + b.w + 2 && b.y < q.y + q.h + 1 && q.y < b.y + b.h + 1) n += 2;
@@ -3496,8 +3497,9 @@ function labelHits(rm) {
     if (!r.lab || !r.e.lab) continue;
     const w = r.e.lab.w, h = r.e.lab.h;
     const x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
+    // (its own link counts too: a label lying across its own line is as unreadable; the tests and the metrics count it)
     for (const o of rm.edges) {
-      if (o === r || !o.pts) continue;
+      if (!o.pts) continue;
       for (let i = 1; i < o.pts.length; i++) {
         const a = o.pts[i - 1], b = o.pts[i];
         if (Math.min(a.x, b.x) < x0 + w && x0 < Math.max(a.x, b.x) && Math.min(a.y, b.y) < r.lab.y + h && r.lab.y < Math.max(a.y, b.y)) { n++; break; }
@@ -6540,13 +6542,15 @@ function drawingCost(rm) {
     const A = E[i], B = E[j];
     if (A.e.a === B.e.a || A.e.a === B.e.b || A.e.b === B.e.a || A.e.b === B.e.b) continue;
     const SA = segsOf(A), SB = segsOf(B);
-    for (const [a0, a1] of SA) for (const [b0, b1] of SB) if (X(a0, a1, b0, b1)) cost += 3;
+    // a crossing: 5 (the owner: a drawing with one more crossing read worse than the score said at 3)
+    for (const [a0, a1] of SA) for (const [b0, b1] of SB) if (X(a0, a1, b0, b1)) cost += 5;
   }
   for (const r of E) {
     if (!r.lab || !r.e.lab) continue;
     const w = r.e.lab.w, h = r.e.lab.h, x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
     const box = { x: x0 + 1, y: r.lab.y + 1, w: w - 2, h: h - 2 };
-    if (E.some(o => o !== r && segsOf(o).some(([a, b]) => hit(a, b, box, 0)))) cost += 3;
+    // (its own link counts too: a label across its own line reads as crossed)
+    if (E.some(o => segsOf(o).some(([a, b]) => hit(a, b, box, 0)))) cost += 3;
   }
   // order, what the owner's full diagrams have and plain ones lack: boxes lined up on few left and top edges (each
   // edge line costs as much as a crossing), and boxes evenly spread, each about as far from its nearest neighbour as
@@ -6562,7 +6566,8 @@ function drawingCost(rm) {
     if (mu > 0) cost += 1.5 * ns.length * Math.sqrt(gap.reduce((t, v) => t + (v - mu) ** 2, 0) / gap.length) / mu;
   }
   // a zone title with no place with room round it (in a corner, or turned up the side)
-  for (const fr of rm.frames) if (fr.f && fr.f.title && !titleSpot(rm, fr, null, false)) cost += 3;
+  // (with no place at all it is drawn over the links on its own ground: as dear as a crossing)
+  for (const fr of rm.frames) if (fr.f && fr.f.title && !titleSpot(rm, fr, null, false)) cost += titleSpot(rm, fr) ? 3 : 5;
   // a link written forward (its source declared first) that the drawing runs backward reads against the story as
   // written (the owner, part 2 rule 8): as dear as a link through a box, as both stop the reader
   if (rm.model && rm.model.nodes) {
@@ -6578,6 +6583,10 @@ function drawingCost(rm) {
   }
   let W = rm.width, Hh = rm.height;
   for (const rl of rm.rails || []) { if (rl.side === 'bottom' || rl.side === 'top') Hh -= rl.h; else W -= rl.w; }
+  // the size: a drawing much bigger than its boxes need is spread out, its parts far apart (the owner): 8 each time
+  // its area doubles against the area of its boxes (priced as the shape below)
+  const boxArea = ns.reduce((t, n) => t + n.w * n.h, 0);
+  if (boxArea > 0) cost += 8 * Math.log2(Math.max(1, W * Hh) / boxArea);
   const ratio = Math.max(1, W) / Math.max(1, Hh);
   return cost + 8 * Math.max(0, Math.log2(ratio / 3)) + 8 * Math.max(0, Math.log2(0.8 / ratio));
 }

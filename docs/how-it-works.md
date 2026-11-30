@@ -158,7 +158,7 @@ Five or more alike links from one zone meet one line inside it; each runs straig
 </tr>
 </table>
 
-<sub>From [Home network](#examples-cases-home-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Home network](#examples-cases-simple-home-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -185,7 +185,7 @@ A question's yes and no leave from different sides.
 </tr>
 </table>
 
-<sub>From [CI/CD with canary releases](#examples-cases-simple-cicd-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [DRA admin access](#examples-holdout-kep-dra-admin-access-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -239,7 +239,7 @@ A box slides to share its centre with the box in the next tier, so the columns c
 </tr>
 </table>
 
-<sub>From [Home network](#examples-cases-home-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Resource metrics pipeline](#examples-holdout-k8s-metrics-pipeline-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -266,7 +266,7 @@ Links into one node take their step at the same height.
 </tr>
 </table>
 
-<sub>From [System landscape: Widgets Limited](#examples-holdout-enterprise-context-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Zero trust and security operations](#examples-holdout-security-operations-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -347,7 +347,7 @@ A link through or along a node, or on top of another link, is routed again on a 
 </tr>
 </table>
 
-<sub>From [Order processing on Kafka](#examples-cases-simple-kafka-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Resource metrics pipeline](#examples-holdout-k8s-metrics-pipeline-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -455,7 +455,7 @@ Two links running side by side too close are pulled apart.
 </tr>
 </table>
 
-<sub>From [Containers: Internet Banking System](#examples-holdout-bigbank-container-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Components: API Application](#examples-holdout-bigbank-components-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -536,7 +536,7 @@ A node whose links all arrive with a short step slides so they arrive straight.
 </tr>
 </table>
 
-<sub>From [Order processing on Kafka](#examples-cases-simple-kafka-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Resource metrics pipeline](#examples-holdout-k8s-metrics-pipeline-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -632,7 +632,7 @@ Each label goes beside its link where it covers nothing.
 </tr>
 </table>
 
-<sub>From [Microservices sharing one identity provider](#examples-cases-simple-hub-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [SOCKS5 proxy to the Kubernetes API](#examples-holdout-k8s-socks5-proxy-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -659,7 +659,7 @@ A link through the title corner slides along its box; failing that, the zone gro
 </tr>
 </table>
 
-<sub>From [Zero-trust access to internal apps](#examples-cases-simple-zerotrust-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [HorizontalPodAutoscaler](#examples-holdout-k8s-hpa-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -970,92 +970,37 @@ logger -> utils
 </details>
 <!-- /source -->
 
-<a id="examples-cases-simple-cicd-trace"></a>
-**CI/CD with canary releases** (`examples/cases/simple/cicd.trace`)
+<a id="examples-holdout-bigbank-components-trace"></a>
+**Components: API Application** (`examples/holdout/bigbank-components.trace`)
 
-<!-- source examples/cases/simple/cicd.trace -->
+<!-- source examples/holdout/bigbank-components.trace -->
 <details><summary>Trace source</summary>
 
 ```
-title "CI/CD with canary releases"
-
-dev: Developer push
-frame ci "CI, every commit" [blue] {
-  build: Build | cached Docker layers
-  unit: Unit tests
-  lint: Lint + typecheck
-  sast: SAST + dependency scan
-  ask gate: all green?
-}
-store registry: Image registry | signed with cosign
-frame staging "staging" [green] {
-  deploy: Deploy | Helm
-  e2e: E2E + smoke tests
-}
-ask approve: release approved?
-frame prod "production" [orange] {
-  canary: Canary 5%
-  ask slo: SLOs held 30 min?
-  full [ok]: Roll out 100%
-}
-rollback [bad]: Automatic rollback
-
-dev -> build
-build -> unit
-build -> lint
-build -> sast
-unit -> gate
-lint -> gate
-sast -> gate
-gate -> dev [bad] : no, PR blocked
-gate -> registry [ok] : yes, push
-registry -> deploy -> e2e -> approve
-approve -> canary [ok] : yes
-canary -> slo
-slo -> full [ok] : yes
-slo -> rollback [bad] : no
-
-align registry deploy e2e approve
-align slo rollback
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-bigbank-container-trace"></a>
-**Containers: Internet Banking System** (`examples/holdout/bigbank-container.trace`)
-
-<!-- source examples/holdout/bigbank-container.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Adapted from C4-PlantUML, samples/C4_Container Diagram Sample - bigbankplc.puml (MIT)
+# Adapted from C4-PlantUML, samples/C4_Component Diagram Sample - bigbankplc.puml (MIT)
 direction down
-title "Containers: Internet Banking System"
+title "Components: API Application"
 
-pill customer [user]: Customer | personal bank accounts
+spa: Single Page Application | JavaScript, Angular
+ma [mobile]: Mobile App | Xamarin
+store db [database]: Database | relational schema
+engine mbs: Mainframe Banking System | core banking information
 
-frame c1 "Internet Banking" [blue] {
-  web [browser]: Web Application | Java, Spring MVC
-  spa: Single-Page App | JavaScript, Angular
-  mobile [mobile]: Mobile App | C#, Xamarin
-  store database [database]: Database | SQL Database
-  api [api]: API Application | Java, Docker Container
+frame api "API Application" [blue] {
+  sign: Sign In Controller | MVC Rest Controller
+  accounts: Accounts Summary Controller | MVC Rest Controller
+  security [lock]: Security Component | Spring Bean
+  facade: Mainframe Banking System Facade | Spring Bean
 }
 
-engine email [mail]: E-Mail System | Microsoft Exchange
-engine banking: Mainframe Banking System | core banking information
-
-customer -> web : uses, HTTPS
-customer -> spa : uses, HTTPS
-customer -> mobile : uses
-web -> spa : delivers
-spa -> api : async, JSON/HTTPS
-mobile -> api : async, JSON/HTTPS
-api -> database : reads and writes, JDBC
-email -> customer : sends e-mails to
-api -> email : sends e-mails, SMTP
-api -> banking : sync/async, XML/HTTPS
+sign -> security : uses
+accounts -> facade : uses
+security -> db : read and write, JDBC
+facade -> mbs : uses, XML/HTTPS
+spa -> sign : uses, JSON/HTTPS
+spa -> accounts : uses, JSON/HTTPS
+ma -> sign : uses, JSON/HTTPS
+ma -> accounts : uses, JSON/HTTPS
 ```
 
 </details>
@@ -1100,6 +1045,57 @@ bus -> mail
 bus -> search
 bus -> bill
 events -> agg [dashed] : rebuild state
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-kep-dra-admin-access-trace"></a>
+**DRA admin access** (`examples/holdout/kep-dra-admin-access.trace`)
+
+<!-- source examples/holdout/kep-dra-admin-access.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Converted with tools/mermaid-to-trace.js from kubernetes/enhancements, keps/sig-auth/5018-dra-adminaccess/README.md (Apache 2.0); original in kep-dra-admin-access.mmd
+title "DRA admin access"
+direction down
+
+AA: Pod needs ResourceClaim for ResourceClaimTemplate
+ask AB: adminAccess: true?
+A: Request to API server to Create/Update ResourceClaim or ResourceClaimTemplate
+ask AC: feature enabled?
+AY: refuse to create ResourceClaim, Pod remains pending
+ask B: adminAccess: true and feature enabled?
+E: Request Allowed
+D: Check Namespace Label
+F: Request Rejected
+G: Resource Created/Updated
+H: Kubernetes Scheduler evaluates ResourceClaim
+I: Skip allocation checks; Device is not allocated
+J: Proceed with standard allocation checks
+K: kubelet asks DRA driver to prepare the ResourceClaim
+L: DRA driver reads full ResourceClaim
+M: DRA driver may grant additional permissions for devices with admin access
+
+AA -> AB
+AB -> A : No
+AB -> AC : Yes
+AC -> AY : No
+AC -> A : Yes
+A -> B
+B -> E : No
+B -> D : Yes
+D -> E : Label Present
+D -> F : No Label
+E -> G
+G -> H
+H -> I : Admin Access Devices
+H -> J : Standard Claims
+J -> K
+I -> K
+K -> L
+L -> M
 ```
 
 </details>
@@ -1159,34 +1155,32 @@ data -> bi
 </details>
 <!-- /source -->
 
-<a id="examples-cases-home-trace"></a>
-**Home network** (`examples/cases/home.trace`)
+<a id="examples-cases-simple-home-trace"></a>
+**Home network** (`examples/cases/simple/home.trace`)
 
-<!-- source examples/cases/home.trace -->
+<!-- source examples/cases/simple/home.trace -->
 <details><summary>Trace source</summary>
 
 ```
 direction down
 title "Home network"
 
-pill isp [internet]: Fiber ISP | 1 Gb
-router [router]: Router | firewall, DHCP, DNS
-switch [network]: Switch | 8 ports
-ap [wifi]: Access point
+pill isp: Fiber ISP | 1 Gb
+router: Router | firewall, DHCP, DNS
+switch: Switch | 8 ports
+ap: Access point
 frame wired "wired" [grey] {
-  row {
-    printer [printer]: Printer
-    tv [tv]: Living room TV
-    console [gamepad-2]: Game console
-    pc [monitor]: Desktop PC
-    nas [hard-drive]: NAS
-  }
+  printer: Printer
+  tv: Living room TV
+  console: Game console
+  pc: Desktop PC
+  nas: NAS
 }
-laptop [laptop]: Laptop
-phone [smartphone]: Phones
-cam [camera]: Cameras
-lamp [lightbulb]: Smart lights
-pihole [shield]: Pi-hole | ad blocking
+laptop: Laptop
+phone: Phones
+cam: Cameras
+lamp: Smart lights
+pihole: Pi-hole | ad blocking
 
 isp -> router
 router -> switch
@@ -1203,6 +1197,34 @@ ap -> cam
 ap -> lamp
 pc -> nas [dashed] : backup
 laptop -> nas [dashed] : backup
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-k8s-hpa-trace"></a>
+**HorizontalPodAutoscaler** (`examples/holdout/k8s-hpa.trace`)
+
+<!-- source examples/holdout/k8s-hpa.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale.md (CC BY 4.0); original in k8s-hpa.mmd
+title "HorizontalPodAutoscaler"
+direction down
+
+hpa: HorizontalPodAutoscaler
+pod1: Pod 1
+pod2: Pod 2
+pod3: Pod N
+frame rc "Deployment" {
+  scale: Scale
+}
+
+hpa -> scale
+scale --> pod1
+scale --> pod2
+scale --> pod3
 ```
 
 </details>
@@ -1230,56 +1252,6 @@ client --> ingress : Ingress-managed load balancer
 ingress -> service : routing rule
 service -> pod1
 service -> pod2
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-cases-simple-hub-trace"></a>
-**Microservices sharing one identity provider** (`examples/cases/simple/hub.trace`)
-
-<!-- source examples/cases/simple/hub.trace -->
-<details><summary>Trace source</summary>
-
-```
-title "Microservices sharing one identity provider"
-
-web: Web app
-mobile: Mobile app
-gw: API gateway | routing, rate limits
-
-frame services "services" [blue] {
-  orders: Orders
-  catalog: Catalog
-  search: Search
-  billing: Billing
-  shipping: Shipping
-  notify: Notifications
-  reports: Reports
-}
-
-idp: Identity provider | OIDC, tokens, roles
-
-web -> gw
-mobile -> gw
-gw -> orders
-gw -> catalog
-gw -> search
-gw -> billing
-gw -> reports
-web -> idp : login
-mobile -> idp : login
-gw -> idp : validate token
-orders -> idp : validate token
-catalog -> idp : validate token
-search -> idp : validate token
-billing -> idp : validate token
-shipping -> idp : validate token
-notify -> idp : validate token
-reports -> idp : validate token
-orders -> shipping
-orders -> notify
-billing -> orders
 ```
 
 </details>
@@ -1419,51 +1391,6 @@ gr-http -> gr-b : localhost:3000/dashboard
 </details>
 <!-- /source -->
 
-<a id="examples-cases-simple-kafka-trace"></a>
-**Order processing on Kafka** (`examples/cases/simple/kafka.trace`)
-
-<!-- source examples/cases/simple/kafka.trace -->
-<details><summary>Trace source</summary>
-
-```
-title "Order processing on Kafka"
-
-checkout: Checkout API
-frame orders "order service" [blue] {
-  store odb: orders DB | with outbox table
-  relay: Outbox relay | Debezium
-}
-
-frame kafka "Kafka" [grey] {
-  store tOrders: orders.created
-  store tPay: payments.settled
-  store tShip: shipments.updated
-}
-
-inventory: Inventory service
-payment: Payment service
-notify: Notification service
-shipping: Shipping service
-engine psp: Payment provider
-store dlq [bad]: Dead-letter topic
-
-checkout -> odb : one transaction
-odb -> relay : change stream
-relay -> tOrders
-tOrders -> payment
-tOrders -> inventory
-tOrders -> notify
-payment -> tPay [dashed] : publishes
-tPay -> shipping : ship when paid
-shipping -> tShip [dashed] : publishes
-tShip -> notify
-payment -> psp
-payment -> dlq [bad] : after 5 retries
-```
-
-</details>
-<!-- /source -->
-
 <a id="examples-cases-simple-payment-trace"></a>
 **Payment lifecycle** (`examples/cases/simple/payment.trace`)
 
@@ -1505,6 +1432,71 @@ key -> [bad] : money at risk
 </details>
 <!-- /source -->
 
+<a id="examples-holdout-k8s-metrics-pipeline-trace"></a>
+**Resource metrics pipeline** (`examples/holdout/k8s-metrics-pipeline.trace`)
+
+<!-- source examples/holdout/k8s-metrics-pipeline.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/tasks/debug/debug-cluster/resource-metrics-pipeline.md (CC BY 4.0); original in k8s-metrics-pipeline.mmd
+title "Resource metrics pipeline"
+
+K: kubectl | top
+frame cluster "Cluster" {
+  A: Metrics- | Server
+  L: API | server
+  W: HPA
+  frame B "Nodes" {
+    D: cAdvisor
+    C: kubelet
+    E: Container | runtime
+    E1: Container | runtime
+    P: pod data
+  }
+}
+
+D -> C
+E -> D
+E1 -> D
+P -- C
+C -> A : node level resource metrics
+A -> L : metrics API
+L -> W
+L -> K
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-k8s-socks5-proxy-trace"></a>
+**SOCKS5 proxy to the Kubernetes API** (`examples/holdout/k8s-socks5-proxy.trace`)
+
+<!-- source examples/holdout/k8s-socks5-proxy.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/tasks/extend-kubernetes/socks5-proxy-access-api.md (CC BY 4.0); original in k8s-socks5-proxy.mmd
+title "SOCKS5 proxy to the Kubernetes API"
+
+frame local "Local client machine" {
+  pill client: client
+  local_ssh: SSH | SOCKS5 proxy
+}
+frame remote "Remote server" {
+  sshd: SSH | server
+  service1: Kubernetes API
+}
+
+client --> local_ssh : local traffic
+local_ssh -> sshd : SSH Tunnel
+sshd -> service1 : local traffic
+client --> service1 : proxied HTTPs traffic going through the proxy
+```
+
+</details>
+<!-- /source -->
+
 <a id="examples-holdout-mermaid-groups-trace"></a>
 **Sources, storage and output** (`examples/holdout/mermaid-groups.trace`)
 
@@ -1538,41 +1530,6 @@ srcc -> dbthree
 dbtwo -> brief
 brief -> analyst
 analyst -> delivery
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-enterprise-context-trace"></a>
-**System landscape: Widgets Limited** (`examples/holdout/enterprise-context.trace`)
-
-<!-- source examples/holdout/enterprise-context.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Adapted from C4-PlantUML, samples/C4_Context Diagram Sample - enterprise.puml (MIT)
-direction down
-title "System landscape: Widgets Limited"
-
-pill customer [user]: Customer | of Widgets Limited
-
-frame c0 "Widgets Limited" [grey] {
-  pill csa [user]: Customer Service Agent | deals with enquiries
-  ecommerce: E-commerce System | widgets.com
-  fulfillment [package]: Fulfillment System | processing and shipping
-}
-
-engine taxamo: Taxamo | local tax, front-end for Braintree
-engine braintree [credit-card]: Braintree Payments | credit card payments
-engine post: Jersey Post | shipping costs
-
-customer -> csa : asks questions, telephone
-customer -> ecommerce : places orders using
-csa -> ecommerce : looks up order information
-ecommerce -> fulfillment : sends order information
-fulfillment -> post : gets shipping charges
-ecommerce -> taxamo : delegates card processing
-taxamo -> braintree : credit card processing
 ```
 
 </details>
@@ -1640,6 +1597,87 @@ key frame [orange] : DMZ
 fw1 -> siem [dashed] : 514/udp
 fw2 -> siem [dashed] : 514/udp
 fw3 -> siem [dashed] : 514/udp
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-security-operations-trace"></a>
+**Zero trust and security operations** (`examples/holdout/security-operations.trace`)
+
+<!-- source examples/holdout/security-operations.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Written for Trace, modelled on a common zero-trust and security-operations setup (MDM and EDR on devices, SSO with MFA, access proxy, log pipeline, SIEM, SOAR, privileged access); frozen at its first draft
+title "Zero trust and security operations"
+direction down
+
+frame endpoints "Endpoints" [blue] {
+  laptops [laptop]: Staff laptops | MDM enrolled
+  phones [smartphone]: Mobile phones
+  edr [shield]: EDR agent | on every device
+}
+
+frame identity "Identity" [purple] {
+  idp [key]: SSO / IdP | SAML, OIDC
+  mfa [fingerprint]: MFA | push, FIDO2
+  mdm [tablet-smartphone]: MDM | device posture
+}
+
+ztna [lock]: Zero-trust access proxy
+waf [shield]: WAF | public apps
+
+frame apps "Applications" [green] {
+  hr [users]: HR system
+  crm [contact]: CRM
+  git [git-branch]: Git hosting
+  wiki [book-open]: Wiki
+}
+
+frame admin "Privileged access" [orange] {
+  pam [vault]: PAM vault | session recording
+  bastion [terminal]: Jump host
+  prod [server]: Production servers
+}
+
+frame soc "Security operations" [grey] {
+  collector [funnel]: Log collector
+  siem [monitor]: SIEM | correlation, detections
+  soar [workflow]: SOAR | playbooks
+  ti [radar]: Threat intelligence feed
+  vuln [scan]: Vulnerability scanner
+  tickets [ticket]: Ticketing
+}
+
+analysts [user]: SOC analysts
+
+laptops -> ztna : every request
+phones -> ztna : every request
+ztna -> idp : who is it?
+idp -> mfa : second factor
+ztna -> mdm : device healthy?
+ztna -> hr
+ztna -> crm
+ztna -> git
+ztna -> wiki
+waf -> crm
+pam -> bastion : brokered session
+bastion -> prod : SSH
+idp -> pam : SSO
+edr -> collector [dashed] : telemetry
+idp -> collector [dashed] : sign-in logs
+ztna -> collector [dashed] : access logs
+waf -> collector [dashed] : WAF logs
+pam -> collector [dashed] : session logs
+collector -> siem
+ti -> siem : indicators
+vuln -> prod : weekly scan
+vuln -> siem : findings
+siem -> soar : alerts
+soar -> tickets : cases
+soar -> edr : isolate device
+analysts -> tickets : triage
 ```
 
 </details>

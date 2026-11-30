@@ -94,7 +94,8 @@ function measureOne(res) {
     if (!r.lab || !r.e.lab) continue;
     const w = r.e.lab.w, h = r.e.lab.h, x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
     const box = { x: x0 + 1, y: r.lab.y + 1, w: w - 2, h: h - 2 };
-    if (E.some(o => o !== r && o.pts.some((p, i) => i && hitBox(o.pts[i - 1], p, box, 0)))) m.labels++;
+    // (a label across its own link counts: it reads as crossed, and the tests count it so)
+    if (E.some(o => o.pts.some((p, i) => i && hitBox(o.pts[i - 1], p, box, 0)))) m.labels++;
   }
   for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) if (hitBox({ x: nodes[i].x + 1, y: nodes[i].y + 1 }, { x: nodes[i].x + nodes[i].w - 1, y: nodes[i].y + nodes[i].h - 1 }, nodes[j], 0)) m.nodeOverlap++;
   const owns = (f, n) => { for (let p = n.parent; p; p = p.parent) if (p === f) return true; return false; };

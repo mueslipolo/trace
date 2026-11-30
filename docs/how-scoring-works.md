@@ -2,13 +2,13 @@
 
 Trace often draws a diagram several ways (going down or going right, zones side by side or stacked, and the tuner's many tries) and keeps the clearest one. "Clearest" is one number, the drawing's **cost** (`drawingCost` in `src/trace.js`): every fault adds to it, and the lowest cost wins. The same number judges a change to the engine: on the held-out diagrams (`npm run metrics`), a change may not raise the total.
 
-A rail, and the boxes in it, stand outside the layout: they take no part in the cost. The cost is the sum of the faults below. A crossing, 3, is the unit most faults are priced against. Links are scored as they are drawn: the links of one bus share stretches (the bus line, the trunk, a zone's line), drawn once, so a shared bend, length or crossing is counted once. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.
+A rail, and the boxes in it, stand outside the layout: they take no part in the cost. The cost is the sum of the faults below. A crossing, 5, is the fault priced highest of the common ones; most others are priced against it. Links are scored as they are drawn: the links of one bus share stretches (the bus line, the trunk, a zone's line), drawn once, so a shared bend, length or crossing is counted once. In each picture, the fault is in orange; the dashed orange lines are only there to show what is counted.
 
 ## Links
 
 ### How much line is drawn: 1 for every 100px
 
-Less line reads calmer. A crossing (3) is worth a detour of 300px. The links of one bus share their bus line and trunk, drawn once and counted once.
+Less line reads calmer. A crossing (5) is worth a detour of 500px. The links of one bus share their bus line and trunk, drawn once and counted once.
 
 <table><tr>
 <td valign="top" width="50%"><img src="images/score/ink.costly.png" alt="How much line is drawn: the fault" width="100%"><br><sub>three lines all the way, about 500px: costs 5</sub></td>
@@ -24,12 +24,12 @@ Every turn is one more thing for the eye to follow.
 <td valign="top" width="50%"><img src="images/score/bend.clear.png" alt="A bend: without it" width="100%"><br><sub>straight: costs 0</sub></td>
 </tr></table>
 
-### Two links crossing: 3 for each crossing
+### Two links crossing: 5 for each crossing
 
-The fault people notice first. Links that share a box are not counted: they meet there anyway.
+The fault people notice first, and the one that most often makes a drawing worse than its numbers say. Links that share a box are not counted: they meet there anyway.
 
 <table><tr>
-<td valign="top" width="50%"><img src="images/score/crossing.costly.png" alt="Two links crossing: the fault" width="100%"><br><sub>1 crossing: costs 3 (and 6 for the bends)</sub></td>
+<td valign="top" width="50%"><img src="images/score/crossing.costly.png" alt="Two links crossing: the fault" width="100%"><br><sub>1 crossing: costs 5 (and 6 for the bends)</sub></td>
 <td valign="top" width="50%"><img src="images/score/crossing.clear.png" alt="Two links crossing: without it" width="100%"><br><sub>no crossing: costs 0</sub></td>
 </tr></table>
 
@@ -80,7 +80,7 @@ Longer than half the drawing's width plus height, a link sent round the whole dr
 
 ### A label crossed by a link: 3
 
-A label with a line through it can no longer be read cleanly.
+A label with a line through it can no longer be read cleanly, its own link included (a label lying across its own line). When the engine chooses between drawings, the one with the fewest crossed labels comes first, whatever the rest costs.
 
 <table><tr>
 <td valign="top" width="50%"><img src="images/score/label.costly.png" alt="A label crossed by a link: the fault" width="100%"><br><sub>the label under the line: costs 3</sub></td>
@@ -120,11 +120,20 @@ For each box, measure the gap to its nearest neighbour. When every box has about
 
 ### A zone title with no place with room: 3
 
-A title stands in a corner, or turned up the zone's side, never in between: a title along an edge with a link between it and the border reads as that link's label. Its place keeps 8px from boxes and links, 6px from labels and 14px from a box standing on the border. Zones at one depth of nesting take the same orientation and, where they can, the same place. A title with no such place is squeezed, or drawn over the links.
+A title stands in a corner, or turned up the zone's side, never in between: a title along an edge with a link between it and the border reads as that link's label. Its place keeps 8px from boxes and links, 6px from labels and 14px from a box standing on the border. Zones at one depth of nesting take the same orientation and, where they can, the same place. A title with no such place is squeezed (3), or, with no place at all, drawn over the links on its own ground (5, as a crossing).
 
 <table><tr>
 <td valign="top" width="50%"><img src="images/score/title.costly.png" alt="A zone title with no place with room: the fault" width="100%"><br><sub>beside the link, as if its label: costs 3</sub></td>
 <td valign="top" width="50%"><img src="images/score/title.clear.png" alt="A zone title with no place with room: without it" width="100%"><br><sub>turned up the side: costs 0</sub></td>
+</tr></table>
+
+### A drawing bigger than its boxes need: 8 each time the area doubles
+
+Compare the drawing's area with the area its boxes take. A drawing that spreads its boxes far apart, or leaves large empty corners, reads as scattered: each time its area doubles against its boxes, it costs 8 more (priced like the shape below).
+
+<table><tr>
+<td valign="top" width="50%"><img src="images/score/size.costly.png" alt="A drawing bigger than its boxes need: the fault" width="100%"><br><sub>a staircase, its corners empty: costs more</sub></td>
+<td valign="top" width="50%"><img src="images/score/size.clear.png" alt="A drawing bigger than its boxes need: without it" width="100%"><br><sub>the same boxes close together: costs less</sub></td>
 </tr></table>
 
 ## Shape
