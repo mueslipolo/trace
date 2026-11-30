@@ -41,6 +41,12 @@ layout) and add what makes the drawing look good. Two rules follow, and every ch
   stand in for another. One router only: a link that needs a new route gets it from the router in `rerouteBlocked`,
   never from a new one. The held-out set grows (public C4 and Mermaid sources) whenever it starts to steer
   decisions: the more it is used, the less it tells (the owner, November 2026).
+- **A late step never breaks what ELK guaranteed.** The rules every drawing keeps are defined once, in
+  `drawingFaults` (no boxes on top of each other, no zone over a box not its own, no two zones on top of each other,
+  no slanted link, no link through a box): after every tidy-up step the engine checks them, and a step that breaks one
+  that held before it is undone (`rm.undone` says which and why). A link left through a box counts only after the
+  router, whose job it is to reroute it. A test asks that no step is ever undone, in any example, held-out diagram or
+  fixture: a step that needs the safety net is mended at its source (the owner, November 2026).
 
 The rendered cases in `examples/cases/` are the quality bar: when in doubt about how something should look, follow the style rules below and look at those.
 

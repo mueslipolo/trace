@@ -166,3 +166,17 @@ test('no two zones that are not nested overlap, in any example or held-out diagr
   const res = await compileFile('examples/holdout/unifi-home-vlans.trace');
   assert.match(res.svg, /VLAN_SERVERS[^<]*…<title>VLAN_SERVERS — Secure Server Net · YOUR_SERVER_SUBNET<\/title>/);
 });
+
+test('no tidy-up step breaks a rule of the drawing: none is ever undone by the safety net, in any example, held-out diagram or fixture', async () => {
+  // the engine undoes a step that leaves boxes on top of each other, a zone over a box not its own, two zones on top
+  // of each other, a slanted link, or (after the router) a link through a box (drawingFaults); a step that needs it
+  // is mended at its source, so this list stays empty
+  const holdout = fs.readdirSync(path.join(root, 'examples/holdout')).filter(f => f.endsWith('.trace')).map(f => 'examples/holdout/' + f);
+  const fixtures = fs.readdirSync(path.join(root, 'test/fixtures')).filter(f => f.endsWith('.trace')).map(f => 'test/fixtures/' + f);
+  const undone = [];
+  for (const file of [...files, ...holdout, ...fixtures]) {
+    const res = await compileFile(file);
+    for (const u of res.rm.undone || []) undone.push(`${file}: ${u}`);
+  }
+  assert.deepStrictEqual(undone, []);
+});

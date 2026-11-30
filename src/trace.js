@@ -2994,15 +2994,29 @@ async function layout(model, measure, ELK, opts) {
   const skipped = new Set(((typeof process !== 'undefined' && process.env && process.env.TRACE_SKIP) || '').split(',').filter(Boolean));
   const finish = rm => {
     if (onStage) onStage('layout', rm);
-    for (const [name, step] of steps) { if (!skipped.has(name)) step(rm); if (onStage) onStage(name, rm); }
+    for (const [name, step] of steps) { if (!skipped.has(name)) guarded(name, step, rm); if (onStage) onStage(name, rm); }
     return rm;
   };
   // the ways of placing the zones are judged as they will be drawn: each tidied up, then costed
   // (the drawing's boxes are the model's, and a step may resize one, or put a label on two lines: the try leaves
   // the model as it was, or the next layouts would be given other sizes)
+  // the safety net: a step that breaks a rule of the drawing that held before it (drawingFaults) is undone, and noted
+  // in rm.undone (the tests ask that none ever is: the step is then mended at its source). A link left through a box
+  // by a box that moved counts only after the router: until then, rerouting it is the router's job
+  const routed = steps.findIndex(([n]) => n === 'rerouteBlocked');
+  const guarded = (name, step, rm) => {
+    const before = drawingFaults(rm), snap = snapshotDrawing(rm, model);
+    step(rm);
+    const after = drawingFaults(rm);
+    const late = steps.findIndex(([n]) => n === name) > routed;
+    const broke = Object.keys(after).filter(k => after[k] > before[k] && (k !== 'through' || late));
+    if (!broke.length) return;
+    restoreDrawing(snap);
+    (rm.undone = rm.undone || []).push(`${name}: ${broke.map(k => `${k} ${before[k]} to ${after[k]}`).join(', ')}`);
+  };
   const tidied = rm => {
     const labs = model.edges.map(e => [e, e.lab]), sizes = [...model.nodes.values()].map(n => [n, n.w, n.h]);
-    for (const [name, step] of steps) if (!skipped.has(name)) step(rm);
+    for (const [name, step] of steps) if (!skipped.has(name)) guarded(name, step, rm);
     for (const [e, lab] of labs) e.lab = lab;
     for (const [n, w, h] of sizes) { n.w = w; n.h = h; }
     return rm;
@@ -6413,6 +6427,58 @@ function labelBlocked(rm, r) {
 // through a box, labels crossed by a link, links across half the page, two links on one point of a box, zone titles
 // with no clean place, disorder (boxes on many edge lines, uneven gaps between them), and a page
 // shape far from a screen or a sheet (wider than 3:1 or taller than 1:1.25). The engine compares its own candidates with it (the direction today).
+// The rules a drawing keeps, whatever moved it: no two boxes on top of each other, no zone over a box not its own, no
+// two zones that are not nested on top of each other, no link through a box that is not one of its ends, every
+// stretch of a link horizontal or vertical. A count of each (the same tests as test/layout.test.js).
+function drawingFaults(rm) {
+  const out = { boxes: 0, zoneOverBox: 0, zones: 0, through: 0, slanted: 0 };
+  const ov = (a, b, m) => a.x < b.x + b.w - m && b.x < a.x + a.w - m && a.y < b.y + b.h - m && b.y < a.y + a.h - m;
+  const owns = (f, n) => { for (let p = n.parent; p; p = p.parent) if (p === f) return true; return false; };
+  const within = (a, b) => { for (let p = a; p; p = p.parent) if (p === b) return true; return false; };
+  const ns = rm.nodes.filter(n => n.x !== undefined);
+  for (let i = 0; i < ns.length; i++) for (let j = i + 1; j < ns.length; j++) if (ov(ns[i], ns[j], 1)) out.boxes++;
+  if (!rm.model || rm.model.mode !== 'sequence') {
+    for (const f of rm.frames) for (const n of ns) if (!owns(f.f, n) && !(n.tags || []).includes('bridge') && ov(f, n, 1)) out.zoneOverBox++;
+    for (let i = 0; i < rm.frames.length; i++) for (let j = i + 1; j < rm.frames.length; j++) {
+      const a = rm.frames[i], b = rm.frames[j];
+      if (!within(a.f, b.f) && !within(b.f, a.f) && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 2 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 2) out.zones++;
+    }
+  }
+  for (const r of rm.edges) {
+    if (!r.pts || r.e.rail || r.e.lifeline || r.e.divider) continue;
+    for (let i = 1; i < r.pts.length; i++) {
+      const a = r.pts[i - 1], b = r.pts[i];
+      if (!(Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5)) out.slanted++;
+      for (const n of ns) if (n.id !== r.e.a && n.id !== r.e.b && Math.min(a.x, b.x) < n.x + n.w - 1 && n.x + 1 < Math.max(a.x, b.x) && Math.min(a.y, b.y) < n.y + n.h - 1 && n.y + 1 < Math.max(a.y, b.y)) out.through++;
+    }
+  }
+  return out;
+}
+// What a tidy-up step may change, kept to put back: boxes (the model's), zones, links and their labels, buses, the
+// drawing's size, the rails
+const FRAME_KEYS = ['x', 'y', 'w', 'h', 'titleCorner', 'titleSide', 'titleTurn', 'titleLevel', 'titleEdge', 'titleFit', 'titleBottom', 'titleLeft'];
+function snapshotDrawing(rm, model) {
+  return {
+    rm, width: rm.width, height: rm.height, joins: rm.joins && rm.joins.map(p => ({ ...p })),
+    nodes: rm.nodes.map(n => [n, n.x, n.y, n.w, n.h]),
+    groups: ((model && model.groups) || []).map(g => [g, g.x, g.y, g.w, g.h]),
+    frames: rm.frames.map(f => [f, FRAME_KEYS.map(k => f[k])]),
+    edges: rm.edges.map(r => [r, r.pts && r.pts.map(p => ({ ...p })), r.lab && { ...r.lab }, r.merged, r.mergeHub, r.mergeRep, r.endLabs, r.e.lab]),
+    edgeList: rm.edges.slice(),
+    rails: (rm.rails || []).map(rl => [rl, rl.x, rl.y, rl.w, rl.h, rl.bus && rl.bus.map(p => ({ ...p })), rl.dots && rl.dots.map(p => ({ ...p }))]),
+  };
+}
+function restoreDrawing(s) {
+  const rm = s.rm;
+  rm.width = s.width; rm.height = s.height; rm.joins = s.joins;
+  for (const [n, x, y, w, h] of s.nodes) Object.assign(n, { x, y, w, h });
+  for (const [g, x, y, w, h] of s.groups) Object.assign(g, { x, y, w, h });
+  for (const [f, vals] of s.frames) FRAME_KEYS.forEach((k, i) => { if (vals[i] === undefined) delete f[k]; else f[k] = vals[i]; });
+  rm.edges = s.edgeList;
+  for (const [r, pts, lab, merged, hub, rep, endLabs, elab] of s.edges) Object.assign(r, { pts, lab, merged, mergeHub: hub, mergeRep: rep, endLabs }), r.e.lab = elab;
+  for (const [rl, x, y, w, h, bus, dots] of s.rails) Object.assign(rl, { x, y, w, h, bus, dots });
+}
+
 // The drawing's cost: every fault adds to it, the lowest wins. Explained term by term in docs/how-scoring-works.md:
 // a change here changes that page too
 function drawingCost(rm) {
