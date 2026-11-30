@@ -49,9 +49,12 @@ What is left to do, by theme, the most wanted first. What is done is described i
 - Two links leaving one box that cross once (their ends already swapped on the box) could swap their steps and their
   places on the box: tried (hybrid, the load balancer to the app servers), it made one held-out diagram 4 worse.
 - The way of placing the zones is chosen by the drawing's cost once tidied up (it counted bends): held-out 162
-  better, 23 fewer crossings. Left: the compound layout, where ELK sees the links between zones and straightens them
-  itself, made good enough to be tried for every diagram, lanes included (today a row or column holding a zone
-  forces the per-zone layout); and the time this costs (the metrics run went from 46s to 57s, the largest diagrams
+  better, 23 fewer crossings. The compound layout as the default was measured and dropped (November 2026, 36
+  held-out diagrams): compound alone costs 8% more than the choice by cost (4885 against 4523), the per-zone layout
+  alone 9% more (4931); compound wins on 16 diagrams (k8s-platform, office-network, security operations) and loses
+  most where many zones stand side by side (eshop-containers, bigbank-deployment, techtribes), with no fault either
+  way. The choice takes the best of both; the per-zone layout and the steps that mend it stay. Left: lanes (a row or
+  column holding a zone) still force the per-zone layout, since compound cannot draw them; and the time this costs (the metrics run went from 46s to 57s, the largest diagrams
   about twice as slow: the candidates' trial tidy-ups, mostly the router).
 - Boxes linked across a gap between zones lined up, so the links drop straight and the gap closes (the owner liked the
   mock-up of the hybrid case: 114px shorter); and AWS's 63px above its VPC, more than its title needs.
