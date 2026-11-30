@@ -34,7 +34,6 @@ What is left to do, by theme, the most wanted first. What is done is described i
 
 ## Layout quality: open problems
 
-- Links between zones in different rows of a grid loop round it when the zones are far apart (DMZ to app).
 - A bridge between rows (a firewall on a horizontal border while the diagram flows right).
 - The per-zone layout gives up when even the margin route is blocked; a short jogged stub would let more through.
 - Links along a zone border: Kafka in the flat layout, the margin stub in zero trust, a `[join]` link in the full
