@@ -1,0 +1,38 @@
+# Publishes Trace's own playground, showcase and features page as GitHub Pages, on every push to the default branch.
+# The pages load elkjs from the site and use the system fonts; only an icon outside the bundled set is still fetched on demand
+# from jsDelivr. Once per repository: Settings > Pages > Source: GitHub Actions. See docs/ci-integration.md.
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tools/build-pages.js --out public
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

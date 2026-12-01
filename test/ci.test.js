@@ -224,6 +224,16 @@ test('the Pages component has a job named pages that publishes public/, with no 
   noOwnHosts([y]);
 });
 
+test('the GitHub Pages workflow builds the site with build-pages.js and deploys public/', () => {
+  const y = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8');
+  assert.match(y, /build-pages\.js --out public/);
+  assert.match(y, /upload-pages-artifact@v\d+\n\s+with:\n\s+path: public/);
+  assert.match(y, /deploy-pages@v\d+/);
+  assert.match(y, /pages: write/);
+  assert.match(y, /id-token: write/);
+  noOwnHosts([y]);
+});
+
 test('publish commits exactly the rendered images, even when a path looks like a glob and other files are staged', () => {
   const { remote, work } = repo();
   fs.writeFileSync(path.join(work, 'docs/a1.svg'), 'old\n');
