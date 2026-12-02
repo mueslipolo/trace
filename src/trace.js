@@ -3433,6 +3433,9 @@ function placeOnConcentrators(rm) {
     const dir = fanIn ? -1 : 1;                    // from the wide side toward the members
     const other = r => rm.nodes.find(n => n.id === (r.e.a === j.id ? r.e.b : r.e.a));
     const items = many.map(r => ({ r, n: other(r) })).filter(x => x.n && x.n.x !== undefined);
+    // a route that passes through no box but the two it joins (and the concentrator)
+    const blocksAny = (q, r) => q.some((b, i) => i && rm.nodes.some(m => m.x !== undefined && m !== j && m.id !== r.e.a && m.id !== r.e.b &&
+      Math.min(q[i - 1].x, b.x) < m.x + m.w + 4 && m.x - 4 < Math.max(q[i - 1].x, b.x) && Math.min(q[i - 1].y, b.y) < m.y + m.h + 4 && m.y - 4 < Math.max(q[i - 1].y, b.y)));
     items.sort((a, b) => (a.n[A] + a.n[S] / 2) - (b.n[A] + b.n[S] / 2));
     // each link arrives level with its member, so it runs straight; two members at nearly the same level
     // share out the room 14px apart. The bar then reaches from the first link to the last (and its own link).
@@ -3500,6 +3503,16 @@ function placeOnConcentrators(rm) {
       }
       const q = one.pts.map(p => ({ ...p })), L = q.length;
       const step = narrow - dir * 12;            // just outside the narrow side, away from the members
+      // the trunk meets the line straight from its hub when the hub stands over the line: where it leaves the hub,
+      // if that is within the line's reach, level with a branch (it runs straight on into it) or clear of them all
+      // by 14px, and nothing stands in the way (two bends fewer, and the line is seen to come from the hub)
+      const h0 = fanIn ? q[L - 1] : q[0], h1 = fanIn ? q[L - 2] : q[1];
+      const ts = h0[A], spot = P(ts, narrow);
+      if (L > 2 && Math.abs(h1[A] - h0[A]) < 0.5 && lv.length && ts >= lv[0] - 0.5 && ts <= lv[lv.length - 1] + 0.5 &&
+        lv.every(v => Math.abs(v - ts) < 0.5 || Math.abs(v - ts) >= 14) && !blocksAny(fanIn ? [spot, h0] : [h0, spot], one)) {
+        one.pts = fanIn ? [spot, { ...h0 }] : [{ ...h0 }, spot];
+        continue;
+      }
       if (fanIn) {
         if (Math.abs(t - q[0][A]) < 0.5 && L > 1 && Math.abs(q[1][A] - q[0][A]) < 0.5) { q[0] = P(t, narrow); }
         else if (L > 1 && Math.abs(q[1][A] - c) < 0.5) { q.splice(0, 1, P(t, narrow), P(t, step), P(q[1][A], step)); }
@@ -5941,7 +5954,7 @@ const r1 = v => Math.round(v * 10) / 10;
 // hops: for each stretch of the original points, the x positions where it hops over another link (in the order
 // it meets them); only horizontal stretches have any. sharp: points where a corner stays square (where links of a
 // bus split, so the line through the junction stays straight)
-function roundPath(pts, r = 7, hops = null, sharp = null) {
+function roundPath(pts, r = 7, hops = null, sharp = null, wide = null) {
   const p = [], seg = [];
   pts.forEach((q, k) => {
     const l = p[p.length - 1];
@@ -5960,7 +5973,8 @@ function roundPath(pts, r = 7, hops = null, sharp = null) {
   for (let i = 1; i < p.length - 1; i++) {
     const a = p[i - 1], b = p[i], c = p[i + 1];
     const l1 = Math.hypot(b.x - a.x, b.y - a.y), l2 = Math.hypot(c.x - b.x, c.y - b.y);
-    const rr = sharp && sharp.some(q => Math.abs(q.x - b.x) < 0.6 && Math.abs(q.y - b.y) < 0.6) ? 0 : Math.min(r, l1 / 2, l2 / 2);
+    const w = wide && wide.find(q => Math.abs(q.x - b.x) < 0.6 && Math.abs(q.y - b.y) < 0.6);
+    const rr = sharp && sharp.some(q => Math.abs(q.x - b.x) < 0.6 && Math.abs(q.y - b.y) < 0.6) ? 0 : w ? Math.min(w.r, l1, l2) : Math.min(r, l1 / 2, l2 / 2);
     if (!rr) { d += run(i - 1, b.x, b.y); continue; }
     const p1 = { x: b.x - (b.x - a.x) / l1 * rr, y: b.y - (b.y - a.y) / l1 * rr };
     const p2 = { x: b.x + (c.x - b.x) / l2 * rr, y: b.y + (c.y - b.y) / l2 * rr };
@@ -6031,8 +6045,8 @@ function nodeSVG(n) {
   if (n.kind === 'junction') {
     // drawn as a bus line with its dots (see render), not as a solid bar
     if (n.barLine) {
-      const [a, b] = n.barLine;
-      out.push(`<path class="arrow" d="M${r1(a.x)} ${r1(a.y)} L${r1(b.x)} ${r1(b.y)}"/>`);
+      for (const [a, b] of n.barPieces || [n.barLine]) out.push(`<path class="arrow" d="M${r1(a.x)} ${r1(a.y)} L${r1(b.x)} ${r1(b.y)}"/>`);
+      for (const [a, b, z] of n.barCurves || []) out.push(`<path class="arrow" d="M${r1(a.x)} ${r1(a.y)} Q${r1(b.x)} ${r1(b.y)} ${r1(z.x)} ${r1(z.y)}"/>`);
       for (const d of n.barDots) out.push(`<circle class="dot" cx="${r1(d.x)}" cy="${r1(d.y)}" r="2.6"/>`);
     }
     return out.join('');
@@ -6623,6 +6637,58 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     if (!spot) spot = { x: mid, y: g.y + 13 };
     body.push(`<text class="note muted" x="${r1(spot.x)}" y="${r1(spot.y)}" text-anchor="middle">${esc(g.title)}</text>`);
   }
+  // A bus's branches leave it as tracks leave a railway line at a switch (the owner, December 2026): no T and no
+  // dot, but a curve of 16px turning the way the link travels, so a reader following a line sees where it goes.
+  // Going out, each branch peels off the line away from the trunk; coming in, it joins the line toward the trunk;
+  // the trunk itself parts into the line, or gathers from it, in a curve to each side that has branches. A branch
+  // level with the trunk runs straight on. A branch whose first stretch is not square to the line keeps its dot.
+  // (drawn only: the route, its length and its bends are the layout's)
+  const switched = new Map();
+  const switches = (j, v, c) => {
+    const fanIn = j.junction === 'last', R = 16;
+    const P = (a, b) => v ? { x: b, y: a } : { x: a, y: b };      // a: along the line, b: across it
+    const along = p => v ? p.y : p.x, across = p => v ? p.x : p.y;
+    const mine = rm.edges.filter(r => r.pts && r.pts.length > 1 && (r.e.a === j.id || r.e.b === j.id));
+    const trunk = mine.find(r => r.e.trunk);
+    if (!trunk) return;
+    const end = r => fanIn === !r.e.trunk ? r.pts.length - 1 : 0, next = r => end(r) ? r.pts.length - 2 : 1;
+    const tp = trunk.pts[end(trunk)], tq = trunk.pts[next(trunk)];
+    if (Math.abs(across(tp) - c) > 0.6 || Math.abs(along(tq) - along(tp)) > 0.5) return;
+    const t = along(tp), k = Math.sign(c - across(tq));          // the trunk comes to the line from side -k... k toward it
+    const near = { '-1': Infinity, '1': Infinity }, starts = [], kept = [];
+    let straight = false;
+    for (const r of mine) {
+      if (r === trunk) continue;
+      const p = r.pts[end(r)], q = r.pts[next(r)], m = along(p);
+      if (Math.abs(across(p) - c) > 0.6) continue;
+      if (Math.abs(along(q) - m) > 0.5) { kept.push(m); continue; }
+      const d = m - t;
+      if (Math.abs(d) < 0.5) { straight = true; continue; }
+      const sg = Math.sign(d), rr = Math.min(R, Math.abs(d), Math.abs(across(q) - c) / 2);
+      const lead = P(m - sg * rr, c);
+      switched.set(r, { pts: fanIn ? [...r.pts, lead] : [lead, ...r.pts], wide: [{ x: p.x, y: p.y, r: rr }], pre: !fanIn });
+      starts.push(m - sg * rr);
+      near[sg] = Math.min(near[sg], Math.abs(d));
+    }
+    if (!starts.length) return;
+    const room = Math.abs(across(tq) - c);
+    const rt = Math.min(R, room, ...Object.values(near));
+    const sides = [-1, 1].filter(sg => near[sg] < Infinity);
+    // the trunk stops short of the line, and parts into it (or gathers from it) in a curve to each side
+    const tStop = P(t, c - k * rt);
+    if (!straight) {
+      const pts = trunk.pts.map(p => ({ ...p }));
+      pts[end(trunk)] = tStop;
+      switched.set(trunk, { pts, wide: [], pre: false });
+    }
+    j.barCurves = sides.map(sg => { const z = P(t + sg * rt, c); return fanIn ? [z, P(t, c), tStop] : [tStop, P(t, c), z]; });
+    // the line: from the trunk's curves out to the farthest branch on each side
+    j.barPieces = sides.map(sg => {
+      const far = [...starts, ...kept].filter(m => Math.sign(m - t) === sg).reduce((u, m) => sg > 0 ? Math.max(u, m) : Math.min(u, m), t + sg * rt);
+      return [P(t + sg * rt, c), P(far, c)];
+    }).filter(([a, b]) => Math.abs(along(a) - along(b)) > 0.5);
+    j.barDots = kept.filter(m => Math.abs(m - t) > 0.5).map(m => P(m, c));
+  };
   // a concentrator (the bar inside a zone) is drawn like a bus: a thin line where its links meet, with a dot at
   // every junction but the two ends. The links run on to the line's middle instead of stopping at the bar's side.
   for (const j of rm.nodes) {
@@ -6642,6 +6708,8 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     const lo = Math.min(...meets), hi = Math.max(...meets);
     j.barLine = v ? [{ x: c, y: lo }, { x: c, y: hi }] : [{ x: lo, y: c }, { x: hi, y: c }];
     j.barDots = [...new Set(meets.map(m => Math.round(m * 10) / 10))].filter(m => m > lo + 0.5 && m < hi - 0.5).map(m => v ? { x: c, y: m } : { x: m, y: c });
+    j.barPieces = null; j.barCurves = null;
+    switches(j, v, c);
   }
   // notes: margin notes get their column right of the drawing; their hairlines go in before the links and nodes, so
   // they pass behind the boxes
@@ -6779,7 +6847,9 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   };
   const busDrawn = new Map();
   for (const r of rm.edges) {
-    const { e, pts, lab } = r;
+    const { e, lab } = r;
+    const sw = switched.get(r), pts = sw ? sw.pts : r.pts, wide = sw ? sw.wide : null;
+    const hopsOf = r => { const h = hopsFor(r); return h && sw && sw.pre ? [[], ...h] : h; };
     const cls = ['arrow'];
     for (const t of ['ok', 'bad', 'muted', 'main']) if (e.tags.includes(t)) cls.push(t);
     if (e.dashed) cls.push('dashed');
@@ -6819,7 +6889,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
           const lastP = piece[piece.length - 1], zl = hp[hp.length - 1];
           const last = Math.abs(lastP.x - zl.x) < 0.5 && Math.abs(lastP.y - zl.y) < 0.5;
           const pm = (last && (e.end || xEnd) ? ` marker-end="url(#${endId(e, pfx)})"` : '') + (first && e.start ? ` marker-start="url(#${headId(e, pfx)}s)"` : '');
-          body.push(`<path class="${cls.join(' ')}" d="${roundPath(piece, 7, null, rm.joins)}"${pm}/>`);
+          body.push(`<path class="${cls.join(' ')}" d="${roundPath(piece, 7, null, rm.joins, wide)}"${pm}/>`);
         }
         covered.push(...segs);
         drawn = true;
@@ -6829,11 +6899,11 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     const z = hp[hp.length - 1];
     if (drawn) { /* its own stretches are drawn above */ }
     else if (hub && z.x >= hub.x - 3 && z.x <= hub.x + hub.w + 3 && z.y >= hub.y - 3 && z.y <= hub.y + hub.h + 3) {
-      const hops = hopsFor(r);
+      const hops = hopsOf(r);
       const rmk = (e.start ? ` marker-end="url(#${headId(e, pfx)})"` : '') + (e.end || xEnd ? ` marker-start="url(#${endId(e, pfx)}${xEnd ? '' : 's'})"` : '');
-      body.push(`<path class="${cls.join(' ')}" d="${roundPath([...hp].reverse(), 7, hops && hops.map(h => [...h].reverse()).reverse(), rm.joins)}"${rmk}/>`);
+      body.push(`<path class="${cls.join(' ')}" d="${roundPath([...hp].reverse(), 7, hops && hops.map(h => [...h].reverse()).reverse(), rm.joins, wide)}"${rmk}/>`);
     } else
-    body.push(`<path class="${cls.join(' ')}" d="${roundPath(hp, 7, hopsFor(r), r.merged ? rm.joins : null)}"${mk}/>`);
+    body.push(`<path class="${cls.join(' ')}" d="${roundPath(hp, 7, hopsOf(r), r.merged ? rm.joins : null, wide)}"${mk}/>`);
     // (a curve's marks stand square to the table's side, along the row: the links into one key, each arriving at its
     // own angle, then share one mark there)
     const square = (p, id) => { const n = rm.nodes.find(m => m.id === id); return n && Math.abs(p.x - n.x) < 1.5 ? { x: p.x - 12, y: p.y } : { x: p.x + 12, y: p.y }; };

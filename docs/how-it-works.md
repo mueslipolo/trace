@@ -138,7 +138,7 @@ With `tree`, each parent moves over the middle of its children.
 <!-- step: placeOnConcentrators -->
 ### 2. Junctions inside zones
 
-Five or more alike links from one zone meet one line inside it; each runs straight across to it.
+Five or more alike links from one zone meet one line inside it; each runs straight across to it and parts from it in a curve, as at a railway switch.
 
 <table>
 <tr><th>Before</th><th>After</th></tr>

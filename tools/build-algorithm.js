@@ -19,7 +19,7 @@ const OUT = path.join(root, 'docs/how-it-works.md');
 // [step, title, one line]
 const STEPS = [
   ['centreParents', 'Parents over their children', 'With `tree`, each parent moves over the middle of its children.'],
-  ['placeOnConcentrators', 'Junctions inside zones', 'Five or more alike links from one zone meet one line inside it; each runs straight across to it.'],
+  ['placeOnConcentrators', 'Junctions inside zones', 'Five or more alike links from one zone meet one line inside it; each runs straight across to it and parts from it in a curve, as at a railway switch.'],
   ['splitDecisions', 'Decisions part at the box', "A question's yes and no leave from different sides."],
   ['spanSides', 'Side zones line up', 'A side zone stretches along the zones it serves; its nodes move level with their links.'],
   ['alignTierColumns', 'Columns through the tiers', 'A box slides to share its centre with the box in the next tier, so the columns carry on.'],
