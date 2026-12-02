@@ -182,7 +182,7 @@ const ELK_PHASES = [
   ['Order in each layer', 'Nodes in one column are reordered until links cross least.',
     elkPanel([['A', 50, 50], ['E', 50, 125], ['B', 150, 50, { orange: true }], ['D', 150, 125, { orange: true }], ['C', 250, 85]],
       [[[[70, 50], [130, 50]]], [[[70, 125], [130, 125]]], [[[170, 55], [230, 80]]], [[[170, 120], [230, 92]]]])],
-  ['Positions', 'Nodes are placed so as many links as possible run straight.',
+  ['Positions', 'Nodes are placed so as many links as possible run straight; the drawing is also made with short rows centred over long ones, and the clearer kept.',
     elkPanel([['A', 50, 60], ['B', 150, 60], ['C', 250, 60], ['D', 150, 125]],
       [[[[70, 60], [130, 60]], { orange: true }], [[[170, 60], [230, 60]], { orange: true }], [[[70, 70], [90, 70], [90, 125], [130, 125]]]])],
   ['Routes', 'Links are drawn with right angles between the nodes.',

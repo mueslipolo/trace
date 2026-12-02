@@ -39,7 +39,9 @@ you like, in the order you write them.
 Write nodes and links and nothing else: the engine places everything, folds a long chain into rows, and draws
 zones around their members. With no `direction` line and no placement written (rows, columns, `align`, a side zone,
 `span`, `bridge`, a reversed link), it draws the diagram both ways and keeps the clearer one: fewer crossings and
-bends, and a shape that fits a page. It goes right unless going down is clearly better. What you write always wins.
+bends, and a shape that fits a page. It goes right unless going down is clearly better. It also places the boxes
+both ways: with as many links straight as possible, and balanced, short rows centred over long ones so the empty
+room is shared on both sides; it keeps the clearer. What you write always wins.
 
 #### Tuning: `npm run tune`
 

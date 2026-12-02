@@ -97,7 +97,7 @@ ELK (the Eclipse Layout Kernel, layered algorithm) does the first placement, in 
 <td valign="top"><sub>A link that closes a loop is turned round for the layout (its arrow is kept).</sub></td>
 <td valign="top"><sub>Every node gets a column, in the order of the flow.</sub></td>
 <td valign="top"><sub>Nodes in one column are reordered until links cross least.</sub></td>
-<td valign="top"><sub>Nodes are placed so as many links as possible run straight.</sub></td>
+<td valign="top"><sub>Nodes are placed so as many links as possible run straight; the drawing is also made with short rows centred over long ones, and the clearer kept.</sub></td>
 <td valign="top"><sub>Links are drawn with right angles between the nodes.</sub></td>
 </tr>
 </table>
@@ -158,7 +158,7 @@ Five or more alike links from one zone meet one line inside it; each runs straig
 </tr>
 </table>
 
-<sub>From [Home network](#examples-cases-home-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Home network](#examples-cases-simple-home-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -293,7 +293,7 @@ A link that zigzags more than it needs takes the shorter route.
 </tr>
 </table>
 
-<sub>From [eShop reference application](#examples-holdout-eshop-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Machine learning pipeline](#examples-cases-mlops-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -374,7 +374,7 @@ A step of a few pixels is not worth a bend: the end slides and the link is strai
 </tr>
 </table>
 
-<sub>From [CQRS with event sourcing](#examples-cases-simple-cqrs-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [The vocabulary](#examples-playground-the-vocabulary-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -605,7 +605,7 @@ Boxes side by side take the height of the tallest, boxes one above the other the
 </tr>
 </table>
 
-<sub>From [Sources, storage and output](#examples-holdout-mermaid-groups-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Composite pod groups and their templates](#examples-holdout-kep-composite-podgroup-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -659,7 +659,7 @@ Each label goes beside its link where it covers nothing; with no room there, on 
 </tr>
 </table>
 
-<sub>From [SOCKS5 proxy to the Kubernetes API](#examples-holdout-k8s-socks5-proxy-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Who may delete audit rows](#examples-playground-who-may-delete-audit-rows-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -740,7 +740,7 @@ The zones at one depth of nesting take the same orientation and place: one corne
 </tr>
 </table>
 
-<sub>From [OpenTelemetry demo: telemetry data flow](#examples-holdout-otel-telemetry-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [eShop reference application](#examples-holdout-eshop-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -889,45 +889,53 @@ mark types "depends on types"
 </details>
 <!-- /source -->
 
-<a id="examples-cases-simple-cqrs-trace"></a>
-**CQRS with event sourcing** (`examples/cases/simple/cqrs.trace`)
+<a id="examples-holdout-kep-composite-podgroup-trace"></a>
+**Composite pod groups and their templates** (`examples/holdout/kep-composite-podgroup.trace`)
 
-<!-- source examples/cases/simple/cqrs.trace -->
+<!-- source examples/holdout/kep-composite-podgroup.trace -->
 <details><summary>Trace source</summary>
 
 ```
-title "CQRS with event sourcing"
+# Converted with tools/mermaid-to-trace.js from kubernetes/enhancements, keps/sig-scheduling/6012-composite-podgroup-api/README.md (Apache 2.0); original in kep-composite-podgroup.mmd
+title "Composite pod groups and their templates"
+direction down
 
-client: Client
-frame write "write side" [blue] {
-  cmd: Command API
-  agg: Order aggregate | validates rules
-  store events: Event store | append only
+frame Instances "**Runtime groups**" {
+  RootCPG: CompositePodGroup: | job-root
+  frame Branch1 "" {
+    ChildCPG1: CompositePodGroup: replica-0
+    PG1: PodGroup: workers-0
+    PG2: PodGroup: driver-0
+  }
+  frame Branch2 "" {
+    ChildCPG2: CompositePodGroup: replica-1
+    PG3: PodGroup: workers-1
+    PG4: PodGroup: driver-1
+  }
 }
-bus: Event bus
-frame read "read side" [green] {
-  proj: Projector
-  store view: Read model | denormalised
-  query: Query API
-}
-frame side "side effects" [purple] {
-  mail: Email sender
-  search: Search indexer
-  bill: Invoicing
+frame Templates "**Workload templates**" {
+  RootCPGT: CompositePodGroupTemplate: Root
+  ChildCPGT: CompositePodGroupTemplate: Replica
+  PGT1: PodGroupTemplate: | Workers
+  PGT2: PodGroupTemplate: | Driver
 }
 
-client -> cmd : place order
-cmd -> agg
-agg -> events : append OrderPlaced
-events -> bus : publish
-bus -> proj
-proj -> view : update
-query -> client : orders
-query -> view : read
-bus -> mail
-bus -> search
-bus -> bill
-events -> agg [dashed] : rebuild state
+ChildCPG1 <-> PG1
+ChildCPG1 <-> PG2
+ChildCPG2 <-> PG3
+ChildCPG2 <-> PG4
+RootCPG <-> ChildCPG1
+RootCPG <-> ChildCPG2
+RootCPGT -> ChildCPGT
+ChildCPGT -> PGT1
+ChildCPGT -> PGT2
+RootCPG --> RootCPGT : WorkloadRef
+ChildCPG1 --> ChildCPGT : WorkloadRef
+ChildCPG2 --> ChildCPGT : WorkloadRef
+PG1 --> PGT1 : WorkloadRef
+PG2 --> PGT2 : WorkloadRef
+PG3 --> PGT1 : WorkloadRef
+PG4 --> PGT2 : WorkloadRef
 ```
 
 </details>
@@ -1210,34 +1218,32 @@ Gitaly -> GitLabWorkhorse
 </details>
 <!-- /source -->
 
-<a id="examples-cases-home-trace"></a>
-**Home network** (`examples/cases/home.trace`)
+<a id="examples-cases-simple-home-trace"></a>
+**Home network** (`examples/cases/simple/home.trace`)
 
-<!-- source examples/cases/home.trace -->
+<!-- source examples/cases/simple/home.trace -->
 <details><summary>Trace source</summary>
 
 ```
 direction down
 title "Home network"
 
-pill isp [internet]: Fiber ISP | 1 Gb
-router [router]: Router | firewall, DHCP, DNS
-switch [network]: Switch | 8 ports
-ap [wifi]: Access point
+pill isp: Fiber ISP | 1 Gb
+router: Router | firewall, DHCP, DNS
+switch: Switch | 8 ports
+ap: Access point
 frame wired "wired" [grey] {
-  row {
-    printer [printer]: Printer
-    tv [tv]: Living room TV
-    console [gamepad-2]: Game console
-    pc [monitor]: Desktop PC
-    nas [hard-drive]: NAS
-  }
+  printer: Printer
+  tv: Living room TV
+  console: Game console
+  pc: Desktop PC
+  nas: NAS
 }
-laptop [laptop]: Laptop
-phone [smartphone]: Phones
-cam [camera]: Cameras
-lamp [lightbulb]: Smart lights
-pihole [shield]: Pi-hole | ad blocking
+laptop: Laptop
+phone: Phones
+cam: Cameras
+lamp: Smart lights
+pihole: Pi-hole | ad blocking
 
 isp -> router
 router -> switch
@@ -1346,6 +1352,62 @@ key final : terminal state
 </details>
 <!-- /source -->
 
+<a id="examples-cases-mlops-trace"></a>
+**Machine learning pipeline** (`examples/cases/mlops.trace`)
+
+<!-- source examples/cases/mlops.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Machine learning pipeline"
+
+column {
+  row {
+    store raw [database]: Raw events | warehouse
+    clean [wand-sparkles]: Clean and join
+    features [layers]: Feature pipeline
+    store fstore [database]: Feature store
+    split [split]: Train / validation split
+  }
+  row {
+    train [cpu]: Train model | GPU job
+    eval [flask-conical]: Evaluate
+    ask good: beats production?
+    register [package]: Model registry
+  }
+  row {
+    tune [settings]: Tune hyperparameters
+    discard [bad trash-2]: Discard run
+  }
+  row {
+    deploy [rocket]: Canary deploy
+    serve [server]: Online serving
+    monitor [activity]: Monitor drift
+  }
+}
+
+raw -> clean
+clean -> features
+features -> fstore
+fstore -> split
+split -> train
+train -> eval
+eval -> good
+good -> register [ok] : yes
+good -> tune [bad] : no
+tune -> train : retry
+register -> deploy
+deploy -> serve
+serve -> monitor
+monitor -> raw [dashed] : new data
+monitor -> train [dashed] : drift detected
+good -> discard [dashed] : after 3 tries
+fstore -> serve : online features
+```
+
+</details>
+<!-- /source -->
+
 <a id="examples-playground-network-boundaries-trace"></a>
 **Network boundaries** (`examples/playground/network-boundaries.trace`)
 
@@ -1390,91 +1452,6 @@ s3 <- workers
 s3 -> gateway : also on store
 gateway -> store
 workers -> gotenberg : only worker-gotenberg is on converter
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-otel-telemetry-trace"></a>
-**OpenTelemetry demo: telemetry data flow** (`examples/holdout/otel-telemetry.trace`)
-
-<!-- source examples/holdout/otel-telemetry.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Converted with tools/mermaid-to-trace.js from opentelemetry.io, content/en/docs/demo/architecture.md (CC BY 4.0); original in otel-telemetry.mmd
-title "OpenTelemetry demo: telemetry data flow"
-direction down
-
-frame tdf "Telemetry Data Flow" {
-  engine op-b: Browser | OpAMP UI
-  engine pr-b: Browser | Prometheus UI
-  engine ja-b: Browser | Jaeger UI
-  engine gr-b: Browser | Grafana UI
-  frame od "OpenTelemetry Demo" {
-    ms: Microservice
-  }
-  frame oc "OTel Collector" {
-    oc-grpc: OTLP Receiver | listening on grpc://localhost:4317
-    oc-http: OTLP Receiver | listening on localhost:4318
-    oc-proc: Processors
-    oc-spanmetrics: Span Metrics Connector
-    oc-prom: OTLP HTTP Exporter
-    oc-otlp: OTLP Exporter
-    oc-opensearch: OpenSearch Exporter
-    oc-opamp: OpAMP Extension
-  }
-  frame op "OpAMP Server" {
-    op-srv: OpAMP Server
-    op-http: OpAMP HTTP | listening on localhost:8080/opamp/
-  }
-  frame pr "Prometheus" {
-    pr-sc: Prometheus OTLP Write Receiver
-    store pr-tsdb: Prometheus TSDB
-    pr-http: Prometheus HTTP | listening on localhost:9090
-  }
-  frame ja "Jaeger" {
-    ja-col: Jaeger Collector | listening on grpc://jaeger:4317
-    store ja-db: Jaeger DB
-    ja-http: Jaeger HTTP | listening on localhost:16686
-  }
-  frame os "OpenSearch" {
-    os-http: OpenSearch | listening on localhost:9200
-    store os-db: OpenSearch Index
-  }
-  frame gr "Grafana" {
-    gr-srv: Grafana Server
-    gr-http: Grafana HTTP | listening on localhost:3000
-  }
-}
-
-ms --> oc-grpc : OTLP gRPC
-ms --> oc-http : OTLP HTTP POST
-oc-grpc -> oc-proc
-oc-http -> oc-proc
-oc-proc -> oc-prom
-oc-proc -> oc-otlp
-oc-proc -> oc-opensearch
-oc-proc -> oc-spanmetrics
-oc-spanmetrics -> oc-prom
-oc-prom -> pr-sc : localhost:9090/api/v1/otlp
-oc-otlp -> ja-col : gRPC
-oc-opensearch -> os-http : HTTP
-op-srv -> op-http
-oc-opamp -> op-srv : reports status over WebSocket
-op-http -> op-b : localhost:8080/opamp/
-pr-sc -> pr-tsdb
-pr-tsdb -> pr-http
-pr-http -> pr-b : localhost:9090/graph
-ja-col -> ja-db
-ja-db -> ja-http
-os-http -> os-db
-gr-srv -> gr-http
-pr-http -> gr-srv : localhost:9090/api
-ja-http -> gr-srv : localhost:16686/api
-os-http -> gr-srv : localhost:9200/api
-ja-http -> ja-b : localhost:16686/search
-gr-http -> gr-b : localhost:3000/dashboard
 ```
 
 </details>
@@ -1614,67 +1591,69 @@ L -> K
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-k8s-socks5-proxy-trace"></a>
-**SOCKS5 proxy to the Kubernetes API** (`examples/holdout/k8s-socks5-proxy.trace`)
+<a id="examples-playground-the-vocabulary-trace"></a>
+**The vocabulary** (`examples/playground/the-vocabulary.trace`)
 
-<!-- source examples/holdout/k8s-socks5-proxy.trace -->
+<!-- source examples/playground/the-vocabulary.trace -->
 <details><summary>Trace source</summary>
 
 ```
-# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/tasks/extend-kubernetes/socks5-proxy-access-api.md (CC BY 4.0); original in k8s-socks5-proxy.mmd
-title "SOCKS5 proxy to the Kubernetes API"
+title "The vocabulary"
 
-frame local "Local client machine" {
-  pill client: client
-  local_ssh: SSH | SOCKS5 proxy
-}
-frame remote "Remote server" {
-  sshd: SSH | server
-  service1: Kubernetes API
-}
+client: Client
+job: Job
+file: File
+other: Earlier job
+attempt: Attempt
+worker: Worker
+backend: Backend
+adapter: Adapter
+engine engine: Engine
+capability: Capabilities
 
-client --> local_ssh : local traffic
-local_ssh -> sshd : SSH Tunnel
-sshd -> service1 : local traffic
-client --> service1 : proxied HTTPs traffic going through the proxy
+client -> job : creates
+client -> file : uploads
+job -> file : reads inputs from
+job -> other : can read outputs of
+job -> attempt : runs as
+attempt -> worker : is claimed by
+worker -> backend : serves one
+worker -> adapter : calls
+backend -> adapter : uses
+adapter -> engine : drives
+adapter -> capability : declares
+job <- capability [muted] : decide which backends are candidates for
 ```
 
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-mermaid-groups-trace"></a>
-**Sources, storage and output** (`examples/holdout/mermaid-groups.trace`)
+<a id="examples-playground-who-may-delete-audit-rows-trace"></a>
+**Who may delete audit rows** (`examples/playground/who-may-delete-audit-rows.trace`)
 
-<!-- source examples/holdout/mermaid-groups.trace -->
+<!-- source examples/playground/who-may-delete-audit-rows.trace -->
 <details><summary>Trace source</summary>
 
 ```
-# Adapted from the Mermaid documentation, syntax/architecture.md, the sources, storage and output example (MIT)
+title "Who may delete audit rows"
 direction down
-title "Sources, storage and output"
 
-frame sources "Sources" [blue] {
-  srca [server]: Source A
-  srcb [server]: Source B
-  srcc [server]: Source C
-}
-frame storage "Storage" [purple] {
-  store dbone [database]: DB One
-  store dbtwo [database]: DB Two
-  store dbthree [database]: DB Three
-}
-frame output "Output" [green] {
-  brief: Brief
-  analyst [server]: Analyst
-  delivery [cloud]: Delivery
-}
+stmt: statement on audit_event
+ask who: connected as?
+app: SELECT and INSERT only | UPDATE, DELETE, TRUNCATE, DDL refused by privilege
+purge: SELECT, INSERT and DELETE
+ask trig: row trigger? | DELETE and habeas.audit_purge = on in this transaction
+deleted [ok]: row deleted | any row
+refuse [bad]: RAISE | audit_event is append-only
+owner [dashed]: outside the guarantee | can drop or disable the triggers, skip them with session_replication_role
 
-srca -> dbone
-srcb -> dbtwo
-srcc -> dbthree
-dbtwo -> brief
-brief -> analyst
-analyst -> delivery
+stmt -> who
+who -> app : habeas_app: api, worker, console
+who -> purge : habeas_purge: habeas purge
+who -> owner [dashed] : owner or superuser
+purge -> trig
+trig -> deleted [ok] : yes
+trig -> refuse [bad] : no
 ```
 
 </details>

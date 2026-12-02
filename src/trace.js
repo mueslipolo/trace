@@ -4292,7 +4292,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
       'elk.spacing.edgeLabel': '4',
       'elk.layered.edgeLabels.sideSelection': 'ALWAYS_UP',
       // a tree (an org chart, a hierarchy) puts each parent centred on its children
-      ...(isTree(model) ? { 'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF', 'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED' } : { 'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX' }),
+      ...(isTree(model) || model.balanced ? { 'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF', 'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED' } : { 'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX' }),
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       ...(CYC ? { 'elk.layered.cycleBreaking.strategy': CYC } : {}),
       'elk.layered.thoroughness': '30',
@@ -4457,7 +4457,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
       'elk.spacing.edgeNode': sp2(18), 'elk.spacing.edgeEdge': sp2(14),
       'elk.layered.spacing.edgeNodeBetweenLayers': sp2(14), 'elk.layered.spacing.edgeEdgeBetweenLayers': sp2(12),
       'elk.spacing.edgeLabel': '4', 'elk.layered.edgeLabels.sideSelection': 'ALWAYS_UP',
-      'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
+      ...(model.balanced ? { 'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF', 'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED' } : { 'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX' }),
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       ...(CYC ? { 'elk.layered.cycleBreaking.strategy': CYC } : {}),
       'elk.layered.thoroughness': '30', 'elk.layered.unnecessaryBendpoints': 'true',
@@ -7277,12 +7277,29 @@ async function compile(src, measure, ELK, opts) {
   // No direction and no placement written: the diagram is also drawn going down, and the clearer of the two is
   // kept (going right unless going down is clearly better). A direction line fixes it.
   const off = (opts && opts.off) || [];
-  if (!off.includes('direction') && !placementHinted(model)) {
+  const env = (typeof process !== 'undefined' && process.env) || {};
+  // the clearer of two directions, for one placement (the second drawing is made from the source again)
+  const both = async (model, rm, bal) => {
+    if (off.includes('direction') || placementHinted(model)) return { model, rm };
     const down = parse(src);
     down.direction = 'DOWN';
+    down.balanced = bal;
     await prepare(down);
     const rmDown = await layout(down, measure, ELK, opts);
-    if (drawingCost(rmDown) < drawingCost(rm) - 3) { model = down; rm = rmDown; rm.autoDirection = 'down'; }
+    return drawingCost(rmDown) < drawingCost(rm) - 3 ? (rmDown.autoDirection = 'down', { model: down, rm: rmDown }) : { model, rm };
+  };
+  ({ model, rm } = await both(model, rm, false));
+  // No placement written: the diagram is also placed the balanced way (ELK's Brandes-Köpf, aligned to the middle of
+  // its four ways) and the clearer of the two is kept. Short rows then stand centred over long ones, so the empty
+  // room is shared on both sides instead of left on one, and straight links count for less (the owner, December
+  // 2026). The whole drawing is made both ways, as the tidy-up after ELK often decides which reads better. A tree is
+  // always placed so; a flowchart (decisions) keeps its straight main path; a tuned placement is the author's.
+  if (!off.includes('balance') && !env.TRACE_NOBALANCE && model.mode !== 'sequence' && !isTree(model) && !(model.tuned && model.tuned.place) && ![...model.nodes.values()].some(n => n.kind === 'ask')) {
+    const alt = parse(src);
+    alt.balanced = true;
+    await prepare(alt);
+    const b = await both(alt, await layout(alt, measure, ELK, opts), true);
+    if (drawingCost(b.rm) < drawingCost(rm) - 0.01) ({ model, rm } = b);
   }
   rm.head = measureHead(model, rm, measure);
   rm.annot = layoutNotes(model, rm, measure);

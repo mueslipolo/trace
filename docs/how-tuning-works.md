@@ -65,7 +65,7 @@ One setting changed at a time. The search tries them together.
 <table>
 <tr><th><code>direction right</code>: 126</th><th><code>direction down</code>: 131</th></tr>
 <tr><td valign="top"><img src="images/tune/knob-direction-right.png" alt="direction right" width="100%"></td><td valign="top"><img src="images/tune/knob-direction-down.png" alt="direction down" width="100%"></td></tr>
-<tr><th><code>spacing 0.8</code>: 140</th><th><code>spacing 1.35</code>: 133</th></tr>
+<tr><th><code>spacing 0.8</code>: 132</th><th><code>spacing 1.35</code>: 133</th></tr>
 <tr><td valign="top"><img src="images/tune/knob-spacing-0-8.png" alt="spacing 0.8" width="100%"></td><td valign="top"><img src="images/tune/knob-spacing-1-35.png" alt="spacing 1.35" width="100%"></td></tr>
 <tr><th><code>rows ad+recommendation+… (7 boxes)</code>: 148</th><th><code>rows ad+recommendation+… (7 boxes), span frontend</code>: 89</th></tr>
 <tr><td valign="top"><img src="images/tune/knob-rows-ad-recommendation-catalog-cart-shipping-currency-checkout.png" alt="rows ad+recommendation+catalog+cart+shipping+currency+checkout" width="100%"></td><td valign="top"><img src="images/tune/knob-rows-ad-recommendation-catalog-cart-shipping-currency-checkout-span-frontend.png" alt="rows ad+recommendation+catalog+cart+shipping+currency+checkout, span frontend" width="100%"></td></tr>
