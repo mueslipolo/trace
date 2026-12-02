@@ -191,7 +191,10 @@ at the target: traffic that is dropped), and `gather` (the tagged links into one
 
 A long label wraps onto two lines (or more) of about one length, so it takes little room beside its link.
 
-Where the label goes: the engine puts it beside the link where it crosses nothing. A tag can ask for a place:
+Where the label goes: the engine puts it beside the link where it crosses nothing. When there is no such place, as
+when many links run side by side, the label goes on its own link, on a ground that breaks the line: along a straight
+stretch long enough for it (turned to read upwards on an upright one), else as a small number on the link, its text
+listed under the drawing with the numbered notes. A tag can ask for a place:
 `[label-start]` (just past the source, on the first stretch), `[label-end]` (just before the target, on the last),
 and `[label-above]`, `[label-below]` (on a horizontal stretch) or `[label-left]`, `[label-right]` (on a vertical
 one); `[label-end below]` combines them. A hint is a preference: when its place is taken, the label goes where

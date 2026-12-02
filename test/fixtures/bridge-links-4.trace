@@ -1,0 +1,31 @@
+# Bridge links, edge case 4: links from two bridges side by side (none may leave or reach a bridge on the border through it)
+direction down
+client: Client
+frame front "front network" [blue] {
+  api: api | console
+}
+frame back "back network" [green] {
+  row {
+    store pg [bridge]: postgres
+    store s3 [bridge]: s3 | forwarder, 8333/tcp
+  }
+  workers: workers
+}
+frame store "store network" [purple] {
+  column {
+    gateway: s3-gateway
+    blob: s3-store
+  }
+}
+frame conv "converter" [orange] {
+  engine pdf: renderer
+}
+client -> api
+api -> pg
+api -> s3
+pg <- workers
+s3 <- workers
+workers -> pdf
+s3 -> gateway
+pg -> gateway : replica
+pg -> blob : backups

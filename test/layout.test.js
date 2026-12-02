@@ -2,7 +2,8 @@
 // nodes, no frame covering a node from elsewhere, no link through a node, no two links on top of each other, no slanted link.
 const test = require('node:test');
 const assert = require('node:assert');
-const { fs, path, ELK, compile, parse, FONT_NOTE, measure, root, files, overlap, owns, readFx, frameBox, within, noOverlap, compileFile } = require('./helpers.js');
+const { fs, path, ELK, compile, parse, FONT_NOTE, measure, root, files, overlap, owns, readFx, frameBox, within, noOverlap, compileFile, endsOnBorder } = require('./helpers.js');
+const { labelBox, onOwnLink } = require('../src/trace.js');
 
 for (const file of files) {
   test(file, async () => {
@@ -18,6 +19,8 @@ for (const file of files) {
         assert.ok(!overlap(fr, n, 1), `frame ${fr.f.id} covers foreign node ${n.id}`);
       }
     }
+    // a zone border that crosses a box (a bridge) is no place for a link to leave or reach it: it would run along it
+    assert.deepStrictEqual(endsOnBorder(res), []);
     assert.match(res.standalone(), /^<svg /);
   });
 }
@@ -66,11 +69,9 @@ test('no link label is crossed by a link in any example', async () => {
     if (res.model.mode === 'sequence') continue;
     for (const r of res.rm.edges) {
       if (!r.lab || !r.e.lab || r.e.lifeline || r.e.divider) continue;
-      const w = r.e.lab.w, h = r.e.lab.h;
-      const x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
-      const b = { x: x0, y: r.lab.y, w, h };
+      const b = labelBox(r);
       for (const o of res.rm.edges) {
-        if (!o.pts) continue;
+        if (!o.pts || (o === r && onOwnLink(r))) continue;
         for (let i = 1; i < o.pts.length; i++) {
           const a = o.pts[i - 1], p = o.pts[i];
           assert.ok(!(Math.min(a.x, p.x) < b.x + b.w && b.x < Math.max(a.x, p.x) && Math.min(a.y, p.y) < b.y + b.h && b.y < Math.max(a.y, p.y)),

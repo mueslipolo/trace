@@ -80,7 +80,7 @@ Longer than half the drawing's width plus height, a link sent round the whole dr
 
 ### A label crossed by a link: 3
 
-A label with a line through it can no longer be read cleanly, its own link included (a label lying across its own line). When the engine chooses between drawings, the one with the fewest crossed labels comes first, whatever the rest costs.
+A label with a line through it can no longer be read cleanly, its own link included (a label lying across its own line). When the engine chooses between drawings, the one with the fewest crossed labels comes first, whatever the rest costs. A label with no room beside its link goes on it instead, its ground breaking the line: that is not a crossing, but it reads less easily than a label beside its link, so it has a price of its own: turned along an upright stretch, 1; a number on the link, its text listed under the drawing, 2.
 
 <table><tr>
 <td valign="top" width="50%"><img src="images/score/label.costly.png" alt="A label crossed by a link: the fault" width="100%"><br><sub>the label under the line: costs 3</sub></td>

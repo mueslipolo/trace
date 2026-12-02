@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const ELK = require('elkjs/lib/elk.bundled.js');
-const { compile, render } = require('../src/trace.js');
+const { compile, render, labelBox } = require('../src/trace.js');
 const { measure } = require('./measure.js');
 const { toPng, available } = require('./png.js');
 const { sketch, SKETCHES } = require('./algorithm-sketches.js');
@@ -26,7 +26,7 @@ const STEPS = [
   ['alignJogs', 'Steps at one height', 'Links into one node take their step at the same height.'],
   ['simplifySnakes', 'No snakes', 'A link that zigzags more than it needs takes the shorter route.'],
   ['mergeHubs', 'Gathered links', 'Five or more alike links into one node (`gather N` changes the number) become one bus, the label written once.'],
-  ['rerouteBlocked', 'Around, never through', 'A link through or along a node, or on top of another link, is routed again on a grid.'],
+  ['rerouteBlocked', 'Around, never through', 'A link through or along a node, or on top of another link, is routed again on a grid; a link held off its way by others gets it back, and they go round it.'],
   ['straightenSmallJogs', 'Small steps removed', 'A step of a few pixels is not worth a bend: the end slides and the link is straight.'],
   ['reorderEnds', 'Ends that do not cross', 'Links leaving one side of a node take the order that crosses least.'],
   ['spreadEnds', 'Arrowheads apart', 'Ends on one side of a node are pushed apart, in the order their links go.'],
@@ -37,7 +37,7 @@ const STEPS = [
   ['rerouteSiblings', 'A second look', 'A link crossing a sibling of its own node is routed again, kept only if it crosses less.'],
   ['squareUp', 'Square', 'Every stretch is made exactly horizontal or vertical.'],
   ['sameSizeLines', 'Lined-up boxes the same size', 'Boxes side by side take the height of the tallest, boxes one above the other the width of the widest.'],
-  ['placeLabels', 'Labels placed', 'Each label goes beside its link where it covers nothing.'],
+  ['placeLabels', 'Labels placed', 'Each label goes beside its link where it covers nothing; with no room there, on its link, turned along it, or as a number listed under the drawing.'],
   ['roomForTitles', 'Room for titles', 'A link through the title corner slides along its box; failing that, the zone grows a band for its title; when nothing makes room, the title turns up the zone\'s side.'],
   ['alignTitleEdges', 'Titles in line', 'Zones side by side put their titles on the same edge.'],
   ['sameTitleCorners', 'Titles alike at each depth', 'The zones at one depth of nesting take the same orientation and place: one corner for all, else all turned up the side.'],
@@ -99,8 +99,7 @@ function changes(a, b) {
       for (const id of [r.e.a, r.e.b]) { const n = b.nodes.find(m => m.id === id); if (n && n.x !== undefined) boxes.push(nb(n)); }
     }
     if (r.lab && r.e.lab && (!o.lab || !near(o.lab.x, r.lab.x) || !near(o.lab.y, r.lab.y))) {
-      const w = r.e.lab.w, x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
-      const lb = { x: x0, y: r.lab.y, w, h: r.e.lab.h };
+      const lb = labelBox(r);
       boxes.push(lb); hi.labs.push(lb); move = Math.max(move, o.lab ? Math.hypot(o.lab.x - r.lab.x, o.lab.y - r.lab.y) : 20);
     }
   });

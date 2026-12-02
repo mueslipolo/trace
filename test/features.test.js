@@ -1,7 +1,8 @@
 // One test per feature or engine rule, on small scenarios (test/fixtures/) or on the cases.
 const test = require('node:test');
 const assert = require('node:assert');
-const { fs, path, ELK, compile, parse, FONT_NOTE, measure, root, files, overlap, owns, readFx, frameBox, within, noOverlap, compileFile } = require('./helpers.js');
+const { fs, path, ELK, compile, parse, FONT_NOTE, measure, root, files, overlap, owns, readFx, frameBox, within, noOverlap, compileFile, endsOnBorder } = require('./helpers.js');
+const { labelBox } = require('../src/trace.js');
 
 test('errors carry line numbers', async () => {
   const res = await compile('a -> b\nfoo bar baz', measure, ELK, {});
@@ -879,9 +880,9 @@ test('arrowheads at the start of a link use their own marker with orient="auto" 
 test('no link label straddles a zone border where it has another place (techtribes, full)', async () => {
   const res = await compileFile('examples/holdout/full/techtribes.trace');
   for (const r of res.rm.edges.filter(r => r.lab && r.e.lab)) {
-    const w = r.e.lab.w, x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
+    const { x: x0, y: y0, w, h } = labelBox(r);
     for (const f of res.rm.frames) {
-      const inY = r.lab.y < f.y + f.h && f.y < r.lab.y + r.e.lab.h;
+      const inY = y0 < f.y + f.h && f.y < y0 + h;
       assert.ok(!(inY && [f.x, f.x + f.w].some(v => x0 + 2 < v && v < x0 + w - 2)), `"${r.e.label}" crosses the border of ${f.f.id}`);
     }
   }
@@ -1288,4 +1289,13 @@ test('the score counts a bus\'s shared stretches once, and how much line is draw
   // the same links drawn apart (every one whole, not a bus) cost more: each shared stretch counted again
   for (const r of res.rm.edges) r.merged = false;
   assert.ok(drawingCost(res.rm) > c0, 'the shared stretches counted once');
+});
+
+test('no link leaves or reaches a bridge on the border through it, however many links the bridge has, in or out', async () => {
+  for (const f of fs.readdirSync(path.join(root, 'test/fixtures')).filter(f => f.startsWith('bridge-links-'))) {
+    const res = await compile(readFx(f), measure, ELK, {});
+    assert.deepStrictEqual(res.errors, [], f);
+    assert.deepStrictEqual(endsOnBorder(res), [], f);
+    assert.deepStrictEqual(res.rm.undone || [], [], f + ': no step undone');
+  }
 });

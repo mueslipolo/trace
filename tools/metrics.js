@@ -18,7 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const ELK = require('elkjs/lib/elk.bundled.js');
-const { compile } = require('../src/trace.js');
+const { compile, labelBox, onOwnLink } = require('../src/trace.js');
 // the drawings are scored with this engine's drawingCost, or another engine file's (TRACE_SCORER=path): when the score
 // itself changes, the baseline's drawings are scored with the new one so the totals compare
 const { drawingCost } = process.env.TRACE_SCORER ? require(path.resolve(process.env.TRACE_SCORER)) : require('../src/trace.js');
@@ -92,10 +92,9 @@ function measureOne(res) {
   }
   for (const r of E) {
     if (!r.lab || !r.e.lab) continue;
-    const w = r.e.lab.w, h = r.e.lab.h, x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
-    const box = { x: x0 + 1, y: r.lab.y + 1, w: w - 2, h: h - 2 };
-    // (a label across its own link counts: it reads as crossed, and the tests count it so)
-    if (E.some(o => o.pts.some((p, i) => i && hitBox(o.pts[i - 1], p, box, 0)))) m.labels++;
+    const lb = labelBox(r), box = { x: lb.x + 1, y: lb.y + 1, w: lb.w - 2, h: lb.h - 2 };
+    // (a label across its own link counts: it reads as crossed, and the tests count it so; one drawn on it does not)
+    if (E.some(o => !(o === r && onOwnLink(r)) && o.pts.some((p, i) => i && hitBox(o.pts[i - 1], p, box, 0)))) m.labels++;
   }
   for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) if (hitBox({ x: nodes[i].x + 1, y: nodes[i].y + 1 }, { x: nodes[i].x + nodes[i].w - 1, y: nodes[i].y + nodes[i].h - 1 }, nodes[j], 0)) m.nodeOverlap++;
   const owns = (f, n) => { for (let p = n.parent; p; p = p.parent) if (p === f) return true; return false; };

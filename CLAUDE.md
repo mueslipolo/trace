@@ -43,7 +43,7 @@ layout) and add what makes the drawing look good. Two rules follow, and every ch
   decisions: the more it is used, the less it tells (the owner, November 2026).
 - **A late step never breaks what ELK guaranteed.** The rules every drawing keeps are defined once, in
   `drawingFaults` (no boxes on top of each other, no zone over a box not its own, no two zones on top of each other,
-  no slanted link, no link through a box): after every tidy-up step the engine checks them, and a step that breaks one
+  no slanted link, no link through a box, no link turning within 10px of its box): after every tidy-up step the engine checks them, and a step that breaks one
   that held before it is undone (`rm.undone` says which and why). A link left through a box counts only after the
   router, whose job it is to reroute it. A test asks that no step is ever undone, in any example, held-out diagram or
   fixture: a step that needs the safety net is mended at its source (the owner, November 2026).
@@ -110,7 +110,8 @@ the code they concern ("ELK lesson").
   `simplify.js` (the simple forms), `metrics.js` (layout quality), `tune.js` (`npm run tune`: a genetic search over the
   layout parameters, written into the diagram as a `tuned` line), `mermaid-to-trace.js` (Mermaid to Trace, plainly),
   `measure.js` and `png.js` (text widths and PNGs in Node), `render-all.js` (every .trace file under a folder, next to
-  itself, with a check mode).
+  itself, with a check mode), `build-stress.js` (`npm run build:stress`: the stress gallery, `dist/stress.html`, each layout
+  rule drawn at growing crowding and in mixed diagrams, with its hard faults counted, to see that it degrades gracefully).
 - `ci/`: what a pipeline needs to draw a repository's diagrams and commit them (publish.sh, the image, the GitLab
   component, the GitHub workflow); `docs/ci-integration.md` is the user page.
 - `test/`: `layout.test.js` (every example lays out with no errors, no overlapping nodes, no frame covering a node

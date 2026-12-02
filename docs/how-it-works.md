@@ -158,7 +158,7 @@ Five or more alike links from one zone meet one line inside it; each runs straig
 </tr>
 </table>
 
-<sub>From [Home network](#examples-cases-simple-home-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Home network](#examples-cases-home-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -266,7 +266,7 @@ Links into one node take their step at the same height.
 </tr>
 </table>
 
-<sub>From [Zero trust and security operations](#examples-holdout-security-operations-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Job states](#examples-playground-job-states-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -293,7 +293,7 @@ A link that zigzags more than it needs takes the shorter route.
 </tr>
 </table>
 
-<sub>From [Payment lifecycle](#examples-cases-simple-payment-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [eShop reference application](#examples-holdout-eshop-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -327,7 +327,7 @@ Five or more alike links into one node (`gather N` changes the number) become on
 <!-- step: rerouteBlocked -->
 ### 9. Around, never through
 
-A link through or along a node, or on top of another link, is routed again on a grid.
+A link through or along a node, or on top of another link, is routed again on a grid; a link held off its way by others gets it back, and they go round it.
 
 <table>
 <tr><th>Before</th><th>After</th></tr>
@@ -401,7 +401,7 @@ Links leaving one side of a node take the order that crosses least.
 </tr>
 </table>
 
-<sub>From [Payment lifecycle](#examples-cases-simple-payment-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [GitLab, simplified components](#examples-holdout-gitlab-simple-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -428,7 +428,7 @@ Ends on one side of a node are pushed apart, in the order their links go.
 </tr>
 </table>
 
-<sub>From [Branch office LAN with dual ISPs](#examples-cases-simple-office-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Network boundaries](#examples-playground-network-boundaries-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -455,7 +455,7 @@ Two links running side by side too close are pulled apart.
 </tr>
 </table>
 
-<sub>From [Components: API Application](#examples-holdout-bigbank-components-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Payment lifecycle](#examples-cases-payment-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -482,7 +482,7 @@ Two links that cross twice swap their steps and cross no more.
 </tr>
 </table>
 
-<sub>From [Three-tier network behind a DMZ](#examples-cases-simple-dmz-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Payment lifecycle](#examples-cases-payment-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -563,7 +563,7 @@ A link crossing a sibling of its own node is routed again, kept only if it cross
 </tr>
 </table>
 
-<sub>From [Build graph of a monorepo](#examples-cases-simple-monorepo-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [CQRS with event sourcing](#examples-cases-cqrs-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -612,7 +612,7 @@ Boxes side by side take the height of the tallest, boxes one above the other the
 <!-- step: placeLabels -->
 ### 20. Labels placed
 
-Each label goes beside its link where it covers nothing.
+Each label goes beside its link where it covers nothing; with no room there, on its link, turned along it, or as a number listed under the drawing.
 
 <table>
 <tr><th>Before</th><th>After</th></tr>
@@ -805,61 +805,6 @@ airflow --> gold [muted]
 </details>
 <!-- /source -->
 
-<a id="examples-cases-simple-office-trace"></a>
-**Branch office LAN with dual ISPs** (`examples/cases/simple/office.trace`)
-
-<!-- source examples/cases/simple/office.trace -->
-<details><summary>Trace source</summary>
-
-```
-title "Branch office LAN with dual ISPs"
-direction down
-
-pill isp1: ISP A | fiber 1 Gb
-pill isp2: ISP B | LTE backup
-
-frame edge "edge" [orange] {
-  r1: Edge router A
-  r2: Edge router B
-  fw: Firewall HA pair | active / passive
-}
-
-frame core "core" [blue] {
-  coresw: Core switch stack | L3, inter-VLAN routing
-}
-
-frame access "access layer" [green] {
-  staff: VLAN 10 | staff
-  voip: VLAN 20 | VoIP phones
-  iot: VLAN 40 | printers, cameras
-  guest [dashed]: VLAN 30 | guest, internet only
-}
-
-frame sec "security services" [purple] {
-  proxy: Web proxy | TLS inspection, category filter
-  nac: NAC | 802.1X, RADIUS
-}
-
-isp1 -> r1 : BGP 179/tcp, 1 Gb
-isp2 --> r2 : LTE, IPsec 4500/udp
-r1 -> fw : VLAN 100
-r2 --> fw : VLAN 101
-fw -> coresw : 802.1Q trunk
-coresw -> staff : VLAN 10
-coresw -> voip : VLAN 20, SIP 5060/udp
-coresw -> guest : VLAN 30
-coresw -> iot : VLAN 40
-staff -> proxy : 3128/tcp web traffic
-proxy -> fw : 443/tcp inspected egress
-guest -> fw [dashed] : 80/tcp, 443/tcp straight out, isolated
-nac -> staff [muted] : RADIUS 1812/udp, assigns VLAN
-
-key box [dashed] : isolated VLAN
-```
-
-</details>
-<!-- /source -->
-
 <a id="examples-cases-monorepo-trace"></a>
 **Build graph of a monorepo** (`examples/cases/monorepo.trace`)
 
@@ -917,95 +862,6 @@ mark types "depends on types"
 </details>
 <!-- /source -->
 
-<a id="examples-cases-simple-monorepo-trace"></a>
-**Build graph of a monorepo** (`examples/cases/simple/monorepo.trace`)
-
-<!-- source examples/cases/simple/monorepo.trace -->
-<details><summary>Trace source</summary>
-
-```
-title "Build graph of a monorepo"
-
-app-web: app-web
-app-mobile: app-mobile
-app-admin: app-admin
-ui: ui-kit
-forms: forms
-charts: charts
-auth: auth-client
-api: api-client
-http: http
-logger: logger
-config: config
-types: types
-utils: utils
-
-app-web -> ui
-app-web -> forms
-app-web -> charts
-app-web -> auth
-app-mobile -> ui
-app-mobile -> auth
-app-mobile -> api
-app-admin -> ui
-app-admin -> forms
-app-admin -> charts
-app-admin -> api
-ui -> utils
-ui -> types
-forms -> ui
-forms -> utils
-charts -> utils
-charts -> types
-auth -> api
-auth -> logger
-api -> http
-api -> types
-http -> logger
-http -> config
-logger -> config
-logger -> utils
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-bigbank-components-trace"></a>
-**Components: API Application** (`examples/holdout/bigbank-components.trace`)
-
-<!-- source examples/holdout/bigbank-components.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Adapted from C4-PlantUML, samples/C4_Component Diagram Sample - bigbankplc.puml (MIT)
-direction down
-title "Components: API Application"
-
-spa: Single Page Application | JavaScript, Angular
-ma [mobile]: Mobile App | Xamarin
-store db [database]: Database | relational schema
-engine mbs: Mainframe Banking System | core banking information
-
-frame api "API Application" [blue] {
-  sign: Sign In Controller | MVC Rest Controller
-  accounts: Accounts Summary Controller | MVC Rest Controller
-  security [lock]: Security Component | Spring Bean
-  facade: Mainframe Banking System Facade | Spring Bean
-}
-
-sign -> security : uses
-accounts -> facade : uses
-security -> db : read and write, JDBC
-facade -> mbs : uses, XML/HTTPS
-spa -> sign : uses, JSON/HTTPS
-spa -> accounts : uses, JSON/HTTPS
-ma -> sign : uses, JSON/HTTPS
-ma -> accounts : uses, JSON/HTTPS
-```
-
-</details>
-<!-- /source -->
-
 <a id="examples-cases-simple-cqrs-trace"></a>
 **CQRS with event sourcing** (`examples/cases/simple/cqrs.trace`)
 
@@ -1045,6 +901,50 @@ bus -> mail
 bus -> search
 bus -> bill
 events -> agg [dashed] : rebuild state
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-cqrs-trace"></a>
+**CQRS with event sourcing** (`examples/cases/cqrs.trace`)
+
+<!-- source examples/cases/cqrs.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "CQRS with event sourcing"
+
+client [user]: Client
+frame write "write side" [blue] {
+  cmd [terminal]: Command API
+  agg [box]: Order aggregate | validates rules
+  store events [database]: Event store | append only
+}
+bus [arrow-right-left]: Event bus
+frame read "read side" [green] {
+  proj [wand-sparkles]: Projector
+  store view [database]: Read model | denormalised
+  query [search]: Query API
+}
+frame side "side effects" [purple] {
+  mail [mail]: Email sender
+  search [search]: Search indexer
+  bill [credit-card]: Invoicing
+}
+
+client -> cmd : place order
+cmd -> agg
+agg -> events : append OrderPlaced
+events -> bus : publish
+bus -> proj
+proj -> view : update
+client <- query : orders
+query -> view : read
+bus -> mail
+bus -> search
+bus -> bill
+agg <- events [dashed] : rebuild state
 ```
 
 </details>
@@ -1155,32 +1055,162 @@ data -> bi
 </details>
 <!-- /source -->
 
-<a id="examples-cases-simple-home-trace"></a>
-**Home network** (`examples/cases/simple/home.trace`)
+<a id="examples-holdout-eshop-trace"></a>
+**eShop reference application** (`examples/holdout/eshop.trace`)
 
-<!-- source examples/cases/simple/home.trace -->
+<!-- source examples/holdout/eshop.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Adapted from the architecture diagram of dotnet/eShop (eShop reference application), README, img/eshop_architecture.png (MIT)
+title "eShop reference application"
+
+frame clients "Client Apps" [blue] {
+  mobileapp [mobile]: Mobile App
+  browser [browser]: Browser
+}
+
+frame cloud "Cloud Services: Aspire orchestration" [purple] {
+  frame bff "Mobile BFF" [grey] {
+    mobileapi: Mobile API
+  }
+  frame web "Web App" [grey] {
+    blazor: Blazor App
+  }
+  frame identity "Identity Service" {
+    identityapi: Identity API
+    store identitydb [database]: PostgreSQL
+  }
+  frame catalog "Catalog Service" {
+    catalogapi: Catalog API
+    store catalogdb [database]: PostgreSQL
+  }
+  frame order "Order Service" {
+    orderingapi: Ordering API
+    orderprocessor: Order Processor
+    store orderingdb [database]: PostgreSQL
+  }
+  frame basket "Basket Service" {
+    basketapi: Basket API | gRPC
+    store redis [cache]: Redis
+  }
+  frame payment "Payment Service" {
+    paymentprocessor: Payment Processor
+  }
+  store eventbus [queue]: Event Bus | RabbitMQ
+  frame admin "Admin Services" [grey] {
+    webhookclient: Webhook Client
+    frame webhooks "Webhooks Service" {
+      webhooksapi: Webhooks API
+      store webhooksdb [database]: PostgreSQL
+    }
+    observability: Observability
+  }
+}
+
+engine openai: OpenAI
+
+mobileapp -> mobileapi
+browser -> blazor
+mobileapi -> identityapi
+mobileapi -> catalogapi
+mobileapi -> orderingapi
+mobileapi -> basketapi
+blazor -> identityapi
+blazor -> catalogapi
+blazor -> orderingapi
+blazor -> basketapi
+identityapi -> identitydb
+catalogapi -> catalogdb
+orderingapi -> orderingdb
+orderprocessor -> orderingdb
+basketapi -> redis
+basketapi <-> eventbus [dashed]
+catalogapi <-> eventbus [dashed]
+orderingapi <-> eventbus [dashed]
+paymentprocessor <-> eventbus [dashed]
+eventbus --> blazor
+eventbus --> webhooksapi
+catalogapi --> openai
+blazor --> openai
+webhookclient -> webhooksapi
+webhooksapi -> webhooksdb
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-holdout-gitlab-simple-trace"></a>
+**GitLab, simplified components** (`examples/holdout/gitlab-simple.trace`)
+
+<!-- source examples/holdout/gitlab-simple.trace -->
+<details><summary>Trace source</summary>
+
+```
+# Converted with tools/mermaid-to-trace.js from GitLab documentation, doc/development/architecture.md (CC BY-SA 4.0); original in gitlab-simple.mmd
+title "GitLab, simplified components"
+direction down
+
+pill HTTP: HTTP/HTTPS
+pill SSH: SSH
+GitLabPages: GitLab Pages
+GitLabWorkhorse: GitLab Workhorse
+GitLabShell: GitLab Shell
+Gitaly: Gitaly
+Puma: Puma (Gitlab Rails)
+Sidekiq: Sidekiq (GitLab Rails)
+PostgreSQL: PostgreSQL
+Redis: Redis
+NGINX: NGINX
+
+HTTP -> NGINX : TCP 80,443
+SSH -> GitLabShell : TCP 22
+NGINX -> GitLabPages : TCP 8090
+NGINX -> GitLabWorkhorse
+GitLabShell -> Gitaly
+GitLabShell -> GitLabWorkhorse
+GitLabWorkhorse -> Gitaly
+GitLabWorkhorse -> Puma
+GitLabWorkhorse -> Redis
+Sidekiq -> PostgreSQL
+Sidekiq -> Redis
+Puma -> PostgreSQL
+Puma -> Redis
+Puma -> Gitaly
+Gitaly -> GitLabWorkhorse
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-home-trace"></a>
+**Home network** (`examples/cases/home.trace`)
+
+<!-- source examples/cases/home.trace -->
 <details><summary>Trace source</summary>
 
 ```
 direction down
 title "Home network"
 
-pill isp: Fiber ISP | 1 Gb
-router: Router | firewall, DHCP, DNS
-switch: Switch | 8 ports
-ap: Access point
+pill isp [internet]: Fiber ISP | 1 Gb
+router [router]: Router | firewall, DHCP, DNS
+switch [network]: Switch | 8 ports
+ap [wifi]: Access point
 frame wired "wired" [grey] {
-  printer: Printer
-  tv: Living room TV
-  console: Game console
-  pc: Desktop PC
-  nas: NAS
+  row {
+    printer [printer]: Printer
+    tv [tv]: Living room TV
+    console [gamepad-2]: Game console
+    pc [monitor]: Desktop PC
+    nas [hard-drive]: NAS
+  }
 }
-laptop: Laptop
-phone: Phones
-cam: Cameras
-lamp: Smart lights
-pihole: Pi-hole | ad blocking
+laptop [laptop]: Laptop
+phone [smartphone]: Phones
+cam [camera]: Cameras
+lamp [lightbulb]: Smart lights
+pihole [shield]: Pi-hole | ad blocking
 
 isp -> router
 router -> switch
@@ -1252,6 +1282,38 @@ client --> ingress : Ingress-managed load balancer
 ingress -> service : routing rule
 service -> pod1
 service -> pod2
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-playground-job-states-trace"></a>
+**Job states** (`examples/playground/job-states.trace`)
+
+<!-- source examples/playground/job-states.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Job states"
+direction down
+
+start begin
+state queued: queued
+state running: running
+final cancelled: cancelled
+final succeeded [ok]: succeeded
+final failed [bad]: failed
+
+begin -> queued : created with attempt 1
+queued -> running : first attempt claimed
+queued -> cancelled : cancel
+queued -> failed : backend unavailable, no alternative after the grace
+running -> running : attempt failed, next attempt queued
+running -> succeeded [ok] : attempt succeeded
+running -> failed [bad] : last attempt failed, no next backend
+running -> cancelled : cancel
+
+key final : terminal state
 ```
 
 </details>
@@ -1391,10 +1453,10 @@ gr-http -> gr-b : localhost:3000/dashboard
 </details>
 <!-- /source -->
 
-<a id="examples-cases-simple-payment-trace"></a>
-**Payment lifecycle** (`examples/cases/simple/payment.trace`)
+<a id="examples-cases-payment-trace"></a>
+**Payment lifecycle** (`examples/cases/payment.trace`)
 
-<!-- source examples/cases/simple/payment.trace -->
+<!-- source examples/cases/payment.trace -->
 <details><summary>Trace source</summary>
 
 ```
@@ -1422,7 +1484,7 @@ partial -> partial : another partial refund
 partial -> refunded : rest refunded
 captured -> refunded : full refund
 captured -> disputed [bad] : customer disputes
-disputed -> captured [ok] : dispute won
+captured <- disputed [ok] : dispute won
 disputed -> lost [bad] : dispute lost
 
 key final : terminal state
@@ -1530,154 +1592,6 @@ srcc -> dbthree
 dbtwo -> brief
 brief -> analyst
 analyst -> delivery
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-cases-simple-dmz-trace"></a>
-**Three-tier network behind a DMZ** (`examples/cases/simple/dmz.trace`)
-
-<!-- source examples/cases/simple/dmz.trace -->
-<details><summary>Trace source</summary>
-
-```
-direction down
-title "Three-tier network behind a DMZ"
-
-pill users: Internet users
-pill partners: Partner APIs
-frame edge "edge, provider managed" [grey] {
-  ddos: DDoS scrubbing
-  cdn: CDN + WAF | TLS termination, bot rules
-}
-frame dmz "DMZ, 10.0.1.0/24" [orange] {
-  fw1: Edge firewall | stateful, geo-block
-  lb: Load balancer pair | VRRP, health checks
-  rp: Reverse proxy | nginx, mTLS to partners
-  bastion: Bastion host | SSH via SSO only
-}
-frame app "app zone, 10.0.2.0/24" [blue] {
-  fw2: Internal firewall | allow 443/tcp, 8443/tcp only
-  web1: web-01
-  web2: web-02
-  api1: api-01
-}
-frame data "data zone, 10.0.3.0/24" [purple] {
-  fw3: DB firewall | 5432/tcp, 6379/tcp from app only
-  store pgp: Postgres primary
-  store pgr: Postgres replica
-  store redis: Redis | sessions, cache
-}
-
-frame mgmt "management VLAN, 10.0.9.0/24" [grey] {
-  siem: SIEM | log collection, alerts
-}
-
-users -> ddos : 443/tcp
-partners -> ddos : 443/tcp
-ddos -> cdn : 443/tcp, clean traffic
-cdn -> fw1 : 443/tcp
-fw1 -> lb : 443/tcp, 80/tcp
-fw1 -> rp : 8443/tcp, mTLS
-fw1 -> bastion [dashed] : 22/tcp, VPN only
-lb -> fw2 : 443/tcp
-rp -> fw2 : 8443/tcp
-fw2 -> web1 : 443/tcp
-fw2 -> web2 : 443/tcp
-fw2 -> api1 : 8443/tcp
-web1 -> fw3 : 5432/tcp, 6379/tcp
-web2 -> fw3 : 5432/tcp, 6379/tcp
-api1 -> fw3 : 5432/tcp, 6379/tcp
-fw3 -> pgp : 5432/tcp
-fw3 -> redis : 6379/tcp
-pgp -> pgr : 5432/tcp, streaming replication
-
-key frame [orange] : DMZ
-fw1 -> siem [dashed] : 514/udp
-fw2 -> siem [dashed] : 514/udp
-fw3 -> siem [dashed] : 514/udp
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-security-operations-trace"></a>
-**Zero trust and security operations** (`examples/holdout/security-operations.trace`)
-
-<!-- source examples/holdout/security-operations.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Written for Trace, modelled on a common zero-trust and security-operations setup (MDM and EDR on devices, SSO with MFA, access proxy, log pipeline, SIEM, SOAR, privileged access); frozen at its first draft
-title "Zero trust and security operations"
-direction down
-
-frame endpoints "Endpoints" [blue] {
-  laptops [laptop]: Staff laptops | MDM enrolled
-  phones [smartphone]: Mobile phones
-  edr [shield]: EDR agent | on every device
-}
-
-frame identity "Identity" [purple] {
-  idp [key]: SSO / IdP | SAML, OIDC
-  mfa [fingerprint]: MFA | push, FIDO2
-  mdm [tablet-smartphone]: MDM | device posture
-}
-
-ztna [lock]: Zero-trust access proxy
-waf [shield]: WAF | public apps
-
-frame apps "Applications" [green] {
-  hr [users]: HR system
-  crm [contact]: CRM
-  git [git-branch]: Git hosting
-  wiki [book-open]: Wiki
-}
-
-frame admin "Privileged access" [orange] {
-  pam [vault]: PAM vault | session recording
-  bastion [terminal]: Jump host
-  prod [server]: Production servers
-}
-
-frame soc "Security operations" [grey] {
-  collector [funnel]: Log collector
-  siem [monitor]: SIEM | correlation, detections
-  soar [workflow]: SOAR | playbooks
-  ti [radar]: Threat intelligence feed
-  vuln [scan]: Vulnerability scanner
-  tickets [ticket]: Ticketing
-}
-
-analysts [user]: SOC analysts
-
-laptops -> ztna : every request
-phones -> ztna : every request
-ztna -> idp : who is it?
-idp -> mfa : second factor
-ztna -> mdm : device healthy?
-ztna -> hr
-ztna -> crm
-ztna -> git
-ztna -> wiki
-waf -> crm
-pam -> bastion : brokered session
-bastion -> prod : SSH
-idp -> pam : SSO
-edr -> collector [dashed] : telemetry
-idp -> collector [dashed] : sign-in logs
-ztna -> collector [dashed] : access logs
-waf -> collector [dashed] : WAF logs
-pam -> collector [dashed] : session logs
-collector -> siem
-ti -> siem : indicators
-vuln -> prod : weekly scan
-vuln -> siem : findings
-siem -> soar : alerts
-soar -> tickets : cases
-soar -> edr : isolate device
-analysts -> tickets : triage
 ```
 
 </details>

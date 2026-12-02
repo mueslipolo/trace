@@ -1315,6 +1315,19 @@ function simplifySnakes(rm) {
 // own link (above or below a horizontal stretch, left or right of a vertical one). Labels that are clear are
 // not touched, so a diagram that was fine stays exactly as it was. ELK keeps labels off nodes but not off
 // the other links, which is where the strike-throughs came from.
+// The box a link's label covers, wherever it is drawn: beside its link (anchored at its start, middle or end), on a
+// level stretch of its link (lab.on, anchored as the others), turned along an upright stretch of its link (lab.turn,
+// centred on lab.x, lab.y), or as a number on its link (lab.num, centred there). Every reader of a label's place asks this, so a new way of drawing a label is one change here
+function labelBox(r, lab = r.lab, L = r.e.lab) {
+  if (lab.turn) return { x: lab.x - L.h / 2, y: lab.y - L.w / 2, w: L.h, h: L.w };
+  if (lab.num) return { x: lab.x - NUM_R, y: lab.y - NUM_R, w: 2 * NUM_R, h: 2 * NUM_R };
+  return { x: lab.anchor === 'middle' ? lab.x - L.w / 2 : lab.anchor === 'end' ? lab.x - L.w : lab.x, y: lab.y, w: L.w, h: L.h };
+}
+// a label drawn on its own link (turned along it, or a number on it) is not crossed by that link: it is meant to sit
+// there, its halo breaking the line; a label beside its link that lies across it is (it cannot be read)
+const onOwnLink = r => !!(r.lab && (r.lab.turn || r.lab.num || r.lab.on));
+const NUM_R = 7;
+
 function placeLabels(rm, measure) {
   // a box for a label (its own size unless another shape is given)
   const boxOf = (lab, e, shape) => {
@@ -1325,10 +1338,11 @@ function placeLabels(rm, measure) {
   const hitSeg = (b, a, p) => Math.min(a.x, p.x) < b.x + b.w && b.x < Math.max(a.x, p.x) && Math.min(a.y, p.y) < b.y + b.h && b.y < Math.max(a.y, p.y);
   const labelled = rm.edges.filter(r => r.lab && r.e.lab && r.pts && r.pts.length > 1 && !r.e.lifeline && !r.e.divider);
   const placed = [];       // boxes of labels already settled
-  const collisions = (r, b) => {
+  // (own: whether the label's own link counts; not for a label drawn on it)
+  const collisions = (r, b, own = true) => {
     let n = 0;
     for (const o of rm.edges) {
-      if (!o.pts || o.e.lifeline && false) continue;
+      if (!o.pts || (!own && o === r)) continue;
       // crossing a link is worse than standing a little away from its own (below): a label crossed reads as the
       // other link's
       // (its own link as well: a label lying across its own line is as unreadable)
@@ -1458,6 +1472,96 @@ function placeLabels(rm, measure) {
       if (best.shape) r.e.lab = { ...r.e.lab, lines: best.shape.lines, w: best.shape.w, h: best.shape.h };
     } else placed.push(cur);
   }
+  // a label with no clear place beside its link (crossed, or over a box or another label, as when many links run side
+  // by side and the room between them is taken) goes on its link, its halo breaking the line: along a straight stretch
+  // long enough for it, clear of both ends and their arrowheads (turned on an upright stretch); when no stretch is long
+  // enough, or the label has more than one line, as a number on the link, its text listed under the drawing. When
+  // even that has no clear place, the label stays where it was
+  const END = 18;          // kept clear at each end of a stretch: the arrowhead and a little air
+  // (only a real collision sends it there, one that counts 2: crossed by a link, over a box, another label or a zone's
+  // title; or a place so far from its link that it reads as no one's. A label across a zone's border still reads
+  // better beside its link than as a number)
+  // (first the labels that must move are found, each judged where the others are; then all of them are set aside,
+  // so one still waiting its turn across another's link does not block that one's place; then each is placed)
+  const boxAt = b => placed.findIndex(q => q.x === b.x && q.y === b.y && q.w === b.w && q.h === b.h);
+  const movers = labelled.filter(r => {
+    const b0 = labelBox(r), at = boxAt(b0);
+    // (its own box, settled above, is set aside while it is judged: a label does not collide with itself)
+    if (at >= 0) placed.splice(at, 1);
+    // (far: more than 16px from every stretch of its own link, where it can no longer be told whose it is)
+    const P = r.pts, far = !P.some((p, i) => i && Math.hypot(Math.max(0, Math.min(P[i - 1].x, p.x) - (b0.x + b0.w), b0.x - Math.max(P[i - 1].x, p.x)), Math.max(0, Math.min(P[i - 1].y, p.y) - (b0.y + b0.h), b0.y - Math.max(P[i - 1].y, p.y))) <= 16);
+    const move = collisions(r, b0) >= 2 || far;
+    placed.push(b0);
+    return move;
+  });
+  for (const r of movers) { const at = boxAt(labelBox(r)); if (at >= 0) placed.splice(at, 1); }
+  for (const r of movers) {
+    const b0 = labelBox(r);
+    const L = r.e.lab, stretches = [];
+    const Q = r.pts;
+    for (let i = 1; i < Q.length; i++) {
+      const a = Q[i - 1], p = Q[i], len = Math.abs(p.x - a.x) + Math.abs(p.y - a.y);
+      // (an end of the link keeps END clear, for its arrowhead; a bend only its rounded corner)
+      if (len > 0.5) stretches.push({ a, p, len, level: Math.abs(a.y - p.y) < 0.5, e0: i === 1 ? END : 8, e1: i === Q.length - 1 ? END : 8 });
+    }
+    stretches.sort((u, v) => v.len - u.len);
+    // places along a stretch for something `size` long, clear of both its ends
+    // (every 6px from its middle outwards, so a crowd of labels on parallel links can take turns along them)
+    // (a number, a filled dot, may cover the start of a rounded corner: at a bend it keeps only 2px clear)
+    const along = (st, size, dot) => {
+      const e0 = dot && st.e0 < END ? 2 : st.e0, e1 = dot && st.e1 < END ? 2 : st.e1;
+      const lo = e0 + size / 2, hi = st.len - e1 - size / 2, mid = (lo + hi) / 2, out = [];
+      if (hi < lo) return out;
+      for (let k = 0; mid - k >= lo || mid + k <= hi; k += 6) for (const d of k ? [mid - k, mid + k] : [mid]) if (d >= lo && d <= hi) out.push(d);
+      return out.map(d => ({ x: st.a.x + Math.sign(st.p.x - st.a.x) * d, y: st.a.y + Math.sign(st.p.y - st.a.y) * d }));
+    };
+    let got = null;
+    if (L.lines.length === 1) for (const st of stretches) {
+      for (const m of along(st, L.w)) {
+        const lab = st.level ? { x: m.x, y: m.y - L.h / 2, anchor: 'middle', on: true } : { x: m.x, y: m.y, turn: true };
+        const b = labelBox(r, lab);
+        if (collisions(r, b, false) === 0) { got = { lab, b }; break; }
+      }
+      if (got) break;
+    }
+    if (!got) for (const st of stretches) {
+      for (const m of along(st, 2 * NUM_R, true)) {
+        const lab = { x: m.x, y: m.y, num: true }, b = labelBox(r, lab);
+        if (collisions(r, b, false) === 0) { got = { lab, b }; break; }
+      }
+      if (got) break;
+    }
+    if (got) { r.lab = got.lab; placed.push(got.b); } else placed.push(b0);
+  }
+  // links between the same two boxes run side by side: when one of their labels had to go on its line, all of them do,
+  // where each fits on its own line, so the group reads one way (a label left beside its line among labels on theirs
+  // reads as someone else's)
+  {
+    const pairOf = r => [r.e.a, r.e.b].sort().join('|');
+    const groups = new Map();
+    for (const r of labelled) { const k = pairOf(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+    for (const g of groups.values()) {
+      if (g.length < 2 || !g.some(r => r.lab.turn || r.lab.on) || g.every(r => r.lab.turn || r.lab.on || r.lab.num)) continue;
+      for (const r of g) {
+        if (r.lab.turn || r.lab.on || r.lab.num || r.e.lab.lines.length !== 1) continue;
+        const b0 = labelBox(r), at = placed.findIndex(q => q.x === b0.x && q.y === b0.y && q.w === b0.w && q.h === b0.h);
+        if (at >= 0) placed.splice(at, 1);
+        let got = null;
+        const L = r.e.lab;
+        for (let i = 1; i < r.pts.length && !got; i++) {
+          const a = r.pts[i - 1], p = r.pts[i], len = Math.abs(p.x - a.x) + Math.abs(p.y - a.y), level = Math.abs(a.y - p.y) < 0.5;
+          const e0 = i === 1 ? END : 8, e1 = i === r.pts.length - 1 ? END : 8, lo = e0 + L.w / 2, hi = len - e1 - L.w / 2;
+          for (let k = 0; !got && (lo + hi) / 2 - k >= lo; k += 6) for (const d of k ? [(lo + hi) / 2 - k, (lo + hi) / 2 + k] : [(lo + hi) / 2]) {
+            if (d < lo || d > hi) continue;
+            const m = { x: a.x + Math.sign(p.x - a.x) * d, y: a.y + Math.sign(p.y - a.y) * d };
+            const lab = level ? { x: m.x, y: m.y - L.h / 2, anchor: 'middle', on: true } : { x: m.x, y: m.y, turn: true }, b = labelBox(r, lab);
+            if (collisions(r, b, false) === 0) { got = { lab, b }; break; }
+          }
+        }
+        if (got) { r.lab = got.lab; placed.push(got.b); } else placed.push(b0);
+      }
+    }
+  }
   // labels at the ends of a link (a -> b : eth0 | uplink | port 24): beside its first and last stretch, just
   // past the source and just before the target, on whichever side is free
   for (const r of rm.edges) {
@@ -1556,6 +1660,17 @@ function assignDeep(dst, src) {
   }
 }
 
+// Whether point p, on a side of box b, sits on (or closer than 8px to) a zone border that crosses that box (a bridge
+// stands on one): a link leaving or reaching b there sets off along the border
+function endOnBorder(rm, b, p) {
+  const lr = Math.abs(p.x - b.x) < 2 || Math.abs(p.x - b.x - b.w) < 2, tb = Math.abs(p.y - b.y) < 2 || Math.abs(p.y - b.y - b.h) < 2;
+  return rm.frames.some(f => {
+    const acrossX = f.x < b.x + b.w && b.x < f.x + f.w, acrossY = f.y < b.y + b.h && b.y < f.y + f.h;
+    return (lr && acrossX && [f.y, f.y + f.h].some(y => y > b.y + 1 && y < b.y + b.h - 1 && Math.abs(p.y - y) < 8)) ||
+      (tb && acrossY && [f.x, f.x + f.w].some(x => x > b.x + 1 && x < b.x + b.w - 1 && Math.abs(p.x - x) < 8));
+  });
+}
+
 function rerouteBlocked(rm, force, siblingsOnly) {
   const M = 8;                                             // the route keeps this far from every node
   const boxes = rm.nodes.filter(n => n.x !== undefined && n.kind !== 'start');
@@ -1589,23 +1704,30 @@ function rerouteBlocked(rm, force, siblingsOnly) {
       if (Math.abs(a.y - p.y) < 0.5) return Math.min(Math.max(a.x, p.x), f.x + f.w) - Math.max(Math.min(a.x, p.x), f.x) > 20 && (Math.abs(a.y - f.y) < 8 || Math.abs(a.y - f.y - f.h) < 8);
       return false;
     }));
+    // an end where a zone border crosses its box (a bridge), on that border or closer than 8px: the link sets off
+    // along the border, however short the stretch (every link of the box, in or out, each against the others)
+    const border = !!S.zone || !!T.zone ? false : [[r.pts[0], S], [r.pts[r.pts.length - 1], T]].some(([p, b]) => !b.cols && !b.span && b.kind !== 'junction' && endOnBorder(rm, b, p));
+    const along2 = along || border;
     // a link with three or more bends is tried again too, and kept only if the new route is clearly shorter:
     // it catches the detours (out one way, round, and back) that a layout leaves behind
     const curCost = q0.reduce((t, p, i) => i ? t + len(q0[i - 1], p) : 0, 0) + 60 * Math.max(0, q0.length - 2);
-    const detour = !force && !blocked && !hugs && !along && q0.length >= 5;
+    const detour = !force && !blocked && !hugs && !along2 && q0.length >= 5;
     // a link that crosses another link leaving or reaching the same node: it may leave by another side (a pass of its
     // own, last, once the links are spread and pulled apart, so the new route is judged as it will be drawn)
-    const sibling = !!siblingsOnly && !force && !blocked && !hugs && !along && !detour && rm.edges.some(o => o !== r && o.pts && (o.e.a === e.a || o.e.b === e.a || o.e.a === e.b || o.e.b === e.b) &&
+    const sibling = !!siblingsOnly && !force && !blocked && !hugs && !along2 && !detour && rm.edges.some(o => o !== r && o.pts && (o.e.a === e.a || o.e.b === e.a || o.e.a === e.b || o.e.b === e.b) &&
       r.pts.some((p, i) => i && o.pts.some((q, j) => j && crossSeg(r.pts[i - 1], p, o.pts[j - 1], q))));
-    if (siblingsOnly ? !sibling : (!force && !blocked && !hugs && !along && !detour)) continue;
+    if (siblingsOnly ? !sibling : (!force && !blocked && !hugs && !along2 && !detour)) continue;
     // first choice: one straight line, when the two nodes overlap across the gap between them (not in the pass for
     // links crossing their siblings: there a new route must prove it crosses less)
     if (!siblingsOnly && !S.cols && !S.span && !T.cols && !T.span) {
       const ox0 = Math.max(S.x, T.x) + 10, ox1 = Math.min(S.x + S.w, T.x + T.w) - 10;
       const oy0 = Math.max(S.y, T.y) + 10, oy1 = Math.min(S.y + S.h, T.y + T.h) - 10;
-      let st = null;
-      if (ox1 >= ox0) { const x = (ox0 + ox1) / 2; st = S.y + S.h <= T.y ? [{ x, y: S.y + S.h }, { x, y: T.y }] : T.y + T.h <= S.y ? [{ x, y: S.y }, { x, y: T.y + T.h }] : null; }
-      else if (oy1 >= oy0) { const y = (oy0 + oy1) / 2; st = S.x + S.w <= T.x ? [{ x: S.x + S.w, y }, { x: T.x, y }] : T.x + T.w <= S.x ? [{ x: S.x, y }, { x: T.x + T.w, y }] : null; }
+      // (the middle of the overlap, or another place in it when the middle is on a zone border crossing either box)
+      const at = (a0, a1) => [0.5, 0.25, 0.75, 1 / 3, 2 / 3, 0, 1].map(k => a0 + (a1 - a0) * k);
+      let sts = [];
+      if (ox1 >= ox0) sts = at(ox0, ox1).map(x => S.y + S.h <= T.y ? [{ x, y: S.y + S.h }, { x, y: T.y }] : T.y + T.h <= S.y ? [{ x, y: S.y }, { x, y: T.y + T.h }] : null);
+      else if (oy1 >= oy0) sts = at(oy0, oy1).map(y => S.x + S.w <= T.x ? [{ x: S.x + S.w, y }, { x: T.x, y }] : T.x + T.w <= S.x ? [{ x: S.x, y }, { x: T.x + T.w, y }] : null);
+      const st = sts.find(c => c && !endOnBorder(rm, S, c[0]) && !endOnBorder(rm, T, c[1]));
       if (st && !others.some(b => segHits(st[0], st[1], b, 4))) { r.pts = st; continue; }
     }
     // where it leaves: as it did, a short way straight out of its side
@@ -1613,28 +1735,50 @@ function rerouteBlocked(rm, force, siblingsOnly) {
     const sideOf = (b, p) => Math.abs(p.x - b.x) < 2 ? [-1, 0] : Math.abs(p.x - b.x - b.w) < 2 ? [1, 0] : Math.abs(p.y - b.y) < 2 ? [0, -1] : [0, 1];
     const [dx0, dy0] = sideOf(S, p0);
     const nearB = (v, vert) => rm.frames.some(f => vert ? Math.abs(v - f.x) < 9 || Math.abs(v - f.x - f.w) < 9 : Math.abs(v - f.y) < 9 || Math.abs(v - f.y - f.h) < 9);
-    // a stub long enough that the turn after it is not on a frame border
-    const stubOut = (p, dx, dy) => { for (const L of [12, 20, 28, 36, 44]) { const q = { x: p.x + dx * L, y: p.y + dy * L }; if (!(dx ? nearB(q.x, true) : nearB(q.y, false))) return q; } return { x: p.x + dx * 12, y: p.y + dy * 12 }; };
+    // a stub long enough that the turn after it is not on a frame border: the first such place within 44px (12px out
+    // when there is none); and, out of nested zones whose borders are too close together to turn between, a second
+    // one, past the last of them (140px at most, never into a box). Both are offered to the search below, each priced
+    // by its length past 12px, so it takes the long one only where the route it opens is worth the way
+    const clearAt = (p, dx, dy, max) => {
+      for (let L = 12; L <= max; L += 8) {
+        const q = { x: p.x + dx * L, y: p.y + dy * L };
+        if (L > 12 && boxes.some(b => b !== S && b !== T && segHits(p, q, b, M - 2))) return null;
+        if (!(dx ? nearB(q.x, true) : nearB(q.y, false))) return q;
+      }
+      return null;
+    };
+    const stubOuts = (p, dx, dy) => {
+      // (12px out when none is clear within 44px: its turn then stands on a border, priced as the drawing's own score
+      // prices a stretch along a border, five bends' worth, 500px here, where a bend is 60px and the score's 100px of
+      // line is 1)
+      const long = clearAt(p, dx, dy, 140), clear = clearAt(p, dx, dy, 44);
+      const short = clear || { x: p.x + dx * 12, y: p.y + dy * 12 };
+      const out = [{ s: short, cost: Math.abs(short.x - p.x) + Math.abs(short.y - p.y) - 12 + (clear ? 0 : 500) }];
+      if (long && (long.x !== short.x || long.y !== short.y)) out.push({ s: long, cost: Math.abs(long.x - p.x) + Math.abs(long.y - p.y) - 12 });
+      return out;
+    };
     // a start that would send the link up along a frame border slides along its side, away from it
     if (!S.cols && !S.span && S.kind !== 'junction') {
       const along = dy0 ? 'x' : 'y', lo = (dy0 ? S.x : S.y) + 8, hi = (dy0 ? S.x + S.w : S.y + S.h) - 8;
-      if (nearB(p0[along], !!dy0)) for (const k of [16, -16, 28, -28, 40, -40]) { const v = p0[along] + k; if (v >= lo && v <= hi && !nearB(v, !!dy0)) { p0 = { ...p0, [along]: v }; break; } }
+      // (the nearest of these steps; when the border crosses the box itself, a bridge's, and the box is too short for
+      // them, a quarter or a third of the side, on the half facing the other end first)
+      const lo2 = (dy0 ? S.x : S.y) + 6, span2 = (dy0 ? S.w : S.h) - 12, towards = dy0 ? T.x + T.w / 2 : T.y + T.h / 2;
+      if (nearB(p0[along], !!dy0)) for (const v of [16, -16, 28, -28, 40, -40].map(k => p0[along] + k).filter(v => v >= lo && v <= hi).concat(endOnBorder(rm, S, p0) ? [0.25, 0.75, 1 / 3, 2 / 3, 0.15, 0.85].map(k => lo2 + span2 * k).sort((u, w) => Math.abs(u - towards) - Math.abs(w - towards)) : [])) { if (!nearB(v, !!dy0)) { p0 = { ...p0, [along]: v }; break; } }
     }
-    const s1 = stubOut(p0, dx0, dy0);
     // it may also leave from the middle of another side of its source (a little dearer than where it was)
-    const starts = [{ p: p0, s: s1, d: [dx0, dy0], extra: 0 }];
+    const starts = stubOuts(p0, dx0, dy0).map(o => ({ p: p0, s: o.s, d: [dx0, dy0], extra: o.cost }));
     // a [span] node keeps the side a link leaves from, but the link may leave near either end of it, past the links
     // to its stack, instead of between them
     if (S.span && !S.cols) for (const k of [0.04, 0.96]) {
       const p = dy0 ? { x: S.x + S.w * k, y: p0.y } : { x: p0.x, y: S.y + S.h * k };
       if (Math.abs((dy0 ? p.x - p0.x : p.y - p0.y)) < 12 || nearB(dy0 ? p.x : p.y, !!dy0)) continue;
-      starts.push({ p, s: stubOut(p, dx0, dy0), d: [dx0, dy0], extra: 20 });
+      for (const o of stubOuts(p, dx0, dy0)) starts.push({ p, s: o.s, d: [dx0, dy0], extra: 20 + o.cost });
     }
     if (!S.cols && !S.span && S.kind !== 'junction') for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       if (dx === dx0 && dy === dy0) continue;
       const p = { x: dx < 0 ? S.x : dx > 0 ? S.x + S.w : S.x + S.w / 2, y: dy < 0 ? S.y : dy > 0 ? S.y + S.h : S.y + S.h / 2 };
       if (nearB(dx ? p.y : p.x, !dx)) continue;
-      starts.push({ p, s: stubOut(p, dx, dy), d: [dx, dy], extra: 40 });
+      for (const o of stubOuts(p, dx, dy)) starts.push({ p, s: o.s, d: [dx, dy], extra: 40 + o.cost });
     }
     // where it may arrive: the middle of each side of the target, a short way out
     // where it may arrive: the middle of each side of the target, or level with where it leaves (a straight
@@ -1648,6 +1792,9 @@ function rerouteBlocked(rm, force, siblingsOnly) {
       if (T.cols || T.span || T.kind === 'junction') cands.push({ ...pend });
       else {
         cands.push({ x: dx < 0 ? T.x : dx > 0 ? T.x + T.w : T.x + T.w / 2, y: dy < 0 ? T.y : dy > 0 ? T.y + T.h : T.y + T.h / 2 });
+        // (a side whose middle is on a zone border crossing the box, a bridge's: a quarter of it either way as well)
+        const mid = cands[cands.length - 1];
+        if (endOnBorder(rm, T, mid)) for (const k of [0.25, 0.75]) cands.push(dx ? { x: dx < 0 ? T.x : T.x + T.w, y: T.y + T.h * k } : { x: T.x + T.w * k, y: dy < 0 ? T.y : T.y + T.h });
         if (dy && p0.x > T.x + 10 && p0.x < T.x + T.w - 10) cands.push({ x: p0.x, y: dy < 0 ? T.y : T.y + T.h });
         if (dx && p0.y > T.y + 10 && p0.y < T.y + T.h - 10) cands.push({ x: dx < 0 ? T.x : T.x + T.w, y: p0.y });
       }
@@ -1662,7 +1809,7 @@ function rerouteBlocked(rm, force, siblingsOnly) {
         }
       }
       // and not where the link would run along a frame border
-      for (const p of cands) if (T.cols || T.span || T.kind === 'junction' || !nearB(dx ? p.y : p.x, !dx)) ports.push({ p, q: stubOut(p, dx, dy), d: [dx, dy], extra: ends.length * 150 });
+      for (const p of cands) if (T.cols || T.span || T.kind === 'junction' || !nearB(dx ? p.y : p.x, !dx)) for (const o of stubOuts(p, dx, dy)) ports.push({ p, q: o.s, d: [dx, dy], extra: ends.length * 150 + o.cost });
     }
     const xs = new Set([...starts.map(o => o.s.x), ...ports.map(o => o.q.x)]), ys = new Set([...starts.map(o => o.s.y), ...ports.map(o => o.q.y)]);
     for (const b of others.concat([S, T])) { xs.add(b.x - M - 2); xs.add(b.x + b.w + M + 2); ys.add(b.y - M - 2); ys.add(b.y + b.h + M + 2); }
@@ -1762,7 +1909,44 @@ function rerouteBlocked(rm, force, siblingsOnly) {
     }))) continue;
     if (detour && newCost > curCost * 0.8) continue;
     if (pts.some((p, i) => i && others.some(b => segHits(pts[i - 1], p, b, 0)))) continue;
+    // nor one that turns right against a box (unless the old one did too)
+    if (turnsAtBox(rm, r, pts) && !turnsAtBox(rm, r, r.pts)) continue;
     r.pts = pts;
+  }
+  // the first pass, once every link has its route: links held off their way by others are given it back (ripUpReroute)
+  if (!force && !siblingsOnly) ripUpReroute(rm);
+}
+
+// Rip up and reroute. The router routes one link at a time, each taking the best way for itself given those already
+// placed, so a link can take the lane another needed more, and that one goes the long way round. A link whose route
+// costs clearly more than it would alone (routed as if no other link were there, by the same router: two bends' worth
+// more, 120) is given that route, and the links lying on it are routed again around it; the swap is kept only when the
+// drawing is clearer by its own cost and breaks no rule of the drawing (drawingFaults), else everything is put back.
+// The worst detours first, six at most.
+function ripUpReroute(rm) {
+  const len = q => q.reduce((t, p, i) => i ? t + Math.abs(p.x - q[i - 1].x) + Math.abs(p.y - q[i - 1].y) : 0, 0);
+  const price = q => { const s = simplifyPts(q); return len(s) + 60 * Math.max(0, s.length - 2); };
+  const live = r => r.pts && r.pts.length > 1 && !r.merged && !r.e.rail && !r.e.lifeline && !r.e.divider && r.e.a !== r.e.b;
+  // its route as if it were the only link (the others out of the drawing while it is routed)
+  const alone = r => {
+    const all = rm.edges, old = r.pts;
+    rm.edges = all.filter(o => o === r || o.merged || o.e.rail);
+    try { rerouteBlocked(rm, new Set([r])); return r.pts; } finally { r.pts = old; rm.edges = all; }
+  };
+  // (only a link whose route costs more than any route between its two ends could, two bends' worth over the straight
+  // distance and one bend, is routed alone to see: the others are on their way already)
+  const bound = r => { const a = r.pts[0], b = r.pts[r.pts.length - 1]; return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + (Math.abs(a.x - b.x) > 0.5 && Math.abs(a.y - b.y) > 0.5 ? 60 : 0); };
+  const worst = rm.edges.filter(r => live(r) && price(r.pts) - bound(r) > 120).map(r => ({ r, gain: price(r.pts) - price(alone(r)) })).filter(c => c.gain > 120).sort((a, b) => b.gain - a.gain).slice(0, 6);
+  for (const { r } of worst) {
+    const ideal = alone(r);
+    if (price(r.pts) - price(ideal) <= 120) continue;
+    const blockers = rm.edges.filter(o => o !== r && live(o) && o.pts.some((p, j) => j && ideal.some((q, i) => i && overlapSeg(ideal[i - 1], q, o.pts[j - 1], p, 8))));
+    if (!blockers.length) continue;
+    const snap = snapshotDrawing(rm, rm.model), f0 = drawingFaults(rm), c0 = drawingCost(rm);
+    r.pts = ideal;
+    rerouteBlocked(rm, new Set(blockers));
+    const f1 = drawingFaults(rm);
+    if (Object.keys(f1).some(k => f1[k] > f0[k]) || overlapsLinks(rm, r.pts, new Set([r]), 8) || drawingCost(rm) >= c0 - 0.5) restoreDrawing(snap);
   }
 }
 
@@ -1852,6 +2036,8 @@ function reorderEnds(rm) {
         const sets = ends.map((e, k) => moved(e, perm[k], near));
         if (sets.some(q => !orthogonal(q))) continue;
         if (sets.some((q, k) => q !== ends[k].r.pts && hitsNode(q, ends[k].r) && !hitsNode(ends[k].r.pts, ends[k].r))) continue;
+        // nor turn right against a box where it did not
+        if (sets.some((q, k) => q !== ends[k].r.pts && turnsAtBox(rm, ends[k].r, q) && !turnsAtBox(rm, ends[k].r, ends[k].r.pts))) continue;
         const c = score(sets), bends = sets.reduce((t, q) => t + q.length, 0);
         if (c < now && (!best || c < best.c || (c === best.c && bends < best.bends))) best = { c, bends, sets };
       }
@@ -2025,7 +2211,15 @@ function mergeHubs(rm, MIN = 5) {
         const sn = rm.nodes.find(n => n.id === (rev ? it.r.e.b : it.r.e.a));
         if (!sn || sn.x === undefined || sn.cols || sn.span) return null;
         const mSide = vert ? (dir > 0 ? sn.y + sn.h : sn.y) : (dir > 0 ? sn.x + sn.w : sn.x);
-        const c0 = vert ? sn.x + sn.w / 2 : sn.y + sn.h / 2;
+        // (the middle of that side, or the nearest place on it 8px clear of every other link that ends there: two
+        // links from one point lie on top of each other)
+        const lo = (vert ? sn.x : sn.y) + 6, hi = (vert ? sn.x + sn.w : sn.y + sn.h) - 6, mid = (lo + hi) / 2;
+        const taken = rm.edges.filter(o => o !== it.r && o.pts && o.pts.length > 1).flatMap(o => [o.pts[0], o.pts[o.pts.length - 1]]).filter(p => Math.abs(M(p) - mSide) < 1.5 && C(p) >= lo - 6 && C(p) <= hi + 6).map(C);
+        let c0 = mid;
+        for (let k = 0; mid - k >= lo || mid + k <= hi; k += 2) {
+          const free = [mid - k, mid + k].find(c => c >= lo && c <= hi && taken.every(t => Math.abs(t - c) >= 8));
+          if (free !== undefined) { c0 = free; break; }
+        }
         return { a0: mk(mSide, c0), a1: mk(mSide + dir * 10, c0), fresh: true };
       };
       for (const it of ok) {
@@ -2584,7 +2778,8 @@ function sameSizeLines(rm, model) {
             if (!lo && !hi) continue;                          // on a side that does not move
             const dv = lo ? dLo : dHi;
             if (dv < 0.5) continue;
-            if (Math.abs(p[P] - q[P]) >= 0.5 || Math.abs(q[C] - p[C]) < dv + 6) { ok = false; break; }
+            // (the end stretch keeps 10px at least: a turn closer to the box reads as touching it)
+            if (Math.abs(p[P] - q[P]) >= 0.5 || Math.abs(q[C] - p[C]) < dv + 10) { ok = false; break; }
             moves.push([p, lo ? -dv : dv]);
           }
           if (!ok) break;
@@ -2842,11 +3037,14 @@ function slideToStraighten(rm, flowH) {
     const holds = fr => { for (let q = n.parent; q; q = q.parent) if (q === fr.f) return true; return false; };
     if (rm.frames.some(fr => holds(fr) ? !(moved.x >= fr.x + 10 && moved.y >= fr.y + 10 && moved.x + moved.w <= fr.x + fr.w - 10 && moved.y + moved.h <= fr.y + fr.h - 10) : ov(moved, fr, 8))) continue;
     if (rm.edges.some(o => !mine.includes(o) && o.pts && o.pts.some((p, i) => i && ov(moved, { x: Math.min(p.x, o.pts[i - 1].x), y: Math.min(p.y, o.pts[i - 1].y), w: Math.abs(p.x - o.pts[i - 1].x), h: Math.abs(p.y - o.pts[i - 1].y) }, 4)))) continue;
+    // (nor so that one of its links turns right against a box)
+    const was = n[A];
     n[A] = to;
-    for (const q of plans) {
+    const outs = plans.map(q => { const side = q.fromLow ? n[B] : n[B] + n[L]; const out = [...q.P.slice(0, q.k), { [A]: q.c, [B]: side }].map(p => ({ x: p.x, y: p.y })); return q.atEnd ? out : out.reverse(); });
+    if (plans.some((q, i) => turnsAtBox(rm, q.r, outs[i]) && !turnsAtBox(rm, q.r, q.r.pts))) { n[A] = was; continue; }
+    for (const [i, q] of plans.entries()) {
       const side = q.fromLow ? n[B] : n[B] + n[L];
-      const out = [...q.P.slice(0, q.k), { [A]: q.c, [B]: side }].map(p => ({ x: p.x, y: p.y }));
-      q.r.pts = q.atEnd ? out : out.reverse();
+      q.r.pts = outs[i];
       if (q.r.lab && q.r.e.lab) q.r.lab = { x: (q.P[q.k - 1][B] + side) / 2, y: q.c - 4 - q.r.e.lab.h, anchor: 'middle', ...(flowH ? {} : { x: q.c + 6, y: (q.P[q.k - 1][B] + side) / 2 - q.r.e.lab.h / 2, anchor: 'start' }) };
     }
   }
@@ -2921,7 +3119,7 @@ function squareUp(rm) {
 function fitCanvas(rm) {
   // 16px from the left and top edges (8px for a label), no more and no less: everything shifts right or down when it
   // is too close, left or up when a blank band was left
-  const labBox = r => { const w = r.e.lab.w; return { x: r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x, y: r.lab.y }; };
+  const labBox = r => labelBox(r);
   const xs = [...rm.nodes.filter(n => n.x !== undefined).map(n => n.x), ...rm.frames.map(f => f.x), ...rm.edges.flatMap(r => (r.pts || []).map(p => p.x + 6)),
     ...rm.edges.filter(r => r.lab && r.e.lab).map(r => labBox(r).x + 8)];
   const ys = [...rm.nodes.filter(n => n.x !== undefined).map(n => n.y), ...rm.frames.map(f => f.y), ...rm.edges.flatMap(r => (r.pts || []).map(p => p.y + 6)),
@@ -2944,7 +3142,7 @@ function fitCanvas(rm) {
   for (const f of rm.frames) take(f.x + f.w, f.y + f.h);
   for (const r of rm.edges) {
     for (const p of r.pts || []) take(p.x, p.y);
-    if (r.lab && r.e.lab) { const w = r.e.lab.w; take(r.lab.anchor === 'middle' ? r.lab.x + w / 2 : r.lab.anchor === 'end' ? r.lab.x : r.lab.x + w, r.lab.y + r.e.lab.h); }
+    if (r.lab && r.e.lab) { const b = labelBox(r); take(b.x + b.w, b.y + b.h); }
   }
   for (const rl of rm.rails || []) take(rl.x + rl.w, rl.y + rl.h);
   // (and wider or taller when something reaches past the edge: a label drawn beside a link near it)
@@ -3030,42 +3228,88 @@ async function layout(model, measure, ELK, opts) {
     for (const [n, w, h] of base.sizes) { n.w = w; n.h = h; }
     return finish(await chooseLayout(model, measure, ELK, tidied));
   };
-  let rm = await run();
+  // every choice below, made on a drawing (rm) and returning the chosen one; the model holds the last try
+  const decide = async () => {
+    let rm = await run();
 
-  // going down, unlinked parts of a zone side by side (across the flow) rather than one under the other, when
-  // that draws clearer (the model holds the last try: draw again when the first one wins)
-  if (!flowH && model.tuned && model.tuned.across) {
-    const want = model.tuned.across === 'on';
-    if (want) { model.partsAcross = true; rm = await run(); }
-  } else if (!flowH && !off.has('across')) {
-    // (the cost of the first drawing is taken before drawing again: its boxes are the model's, and the next layout
-    // moves them)
-    const c0 = drawingCost(rm);
-    model.partsAcross = true;
-    const across = await run();
-    if (drawingCost(across) < c0) rm = across;
-    else { model.partsAcross = false; rm = await run(); }
-  }
-  // going down, a label drawn beside its link that found no free place there gets its own layer after all
-  // (each new layout can crowd another: five rounds at most)
-  // (of the rounds, the drawing with the fewest crossed labels is kept, then the lowest cost: a round can crowd
-  // another label, and the next mend it)
-  if (!flowH) {
-    const layers = () => new Set(model.edges.filter(e => e.labelLayer));
-    let best = { hits: labelHits(rm), cost: drawingCost(rm), set: layers(), last: true };
-    for (let k = 0; k < 5; k++) {
-      const crowded = rm.edges.filter(r => r.e.lab && !r.e.labelLayer && r.e.lab.lines.length <= 3 && labelBlocked(rm, r));
-      if (!crowded.length) break;
-      for (const r of crowded) r.e.labelLayer = true;
-      rm = await run();
-      const h = labelHits(rm), c = drawingCost(rm);
-      best.last = false;
-      if (h < best.hits || (h === best.hits && c < best.cost)) best = { hits: h, cost: c, set: layers(), last: true };
+
+    // going down, unlinked parts of a zone side by side (across the flow) rather than one under the other, when
+    // that draws clearer (the model holds the last try: draw again when the first one wins)
+    if (!flowH && model.tuned && model.tuned.across) {
+      const want = model.tuned.across === 'on';
+      if (want) { model.partsAcross = true; rm = await run(); }
+    } else if (!flowH && !off.has('across')) {
+      // (the cost of the first drawing is taken before drawing again: its boxes are the model's, and the next layout
+      // moves them)
+      const c0 = drawingCost(rm);
+      model.partsAcross = true;
+      const across = await run();
+      if (drawingCost(across) < c0) rm = across;
+      else { model.partsAcross = false; rm = await run(); }
     }
-    if (!best.last) {
-      // the model holds the last try: draw the one kept again
-      for (const e of model.edges) e.labelLayer = best.set.has(e);
-      rm = await run();
+    // going down, a label drawn beside its link that found no free place there gets its own layer after all
+    // (each new layout can crowd another: five rounds at most)
+    // (of the rounds, the drawing with the fewest crossed labels is kept, then the lowest cost: a round can crowd
+    // another label, and the next mend it)
+    if (!flowH) {
+      const layers = () => new Set(model.edges.filter(e => e.labelLayer));
+      let best = { hits: labelHits(rm), cost: drawingCost(rm), set: layers(), last: true };
+      for (let k = 0; k < 5; k++) {
+        const crowded = rm.edges.filter(r => r.e.lab && !r.e.labelLayer && r.e.lab.lines.length <= 3 && labelBlocked(rm, r));
+        if (!crowded.length) break;
+        for (const r of crowded) r.e.labelLayer = true;
+        rm = await run();
+        const h = labelHits(rm), c = drawingCost(rm);
+        best.last = false;
+        if (h < best.hits || (h === best.hits && c < best.cost)) best = { hits: h, cost: c, set: layers(), last: true };
+      }
+      if (!best.last) {
+        // the model holds the last try: draw the one kept again
+        for (const e of model.edges) e.labelLayer = best.set.has(e);
+        rm = await run();
+      }
+    }
+    // an external service (a box outside every zone that only receives links, one of them at least from inside a zone)
+    // stands below everything that links to it, its links running the length of the zones to reach it: it is tried at
+    // the top instead (ELK's first layer, its links drawn up to it), kept when the drawing is clearer by its own cost.
+    // The last choice made, so the two drawings it compares are finished ones (the zones' arrangement and the labels'
+    // layers above are kept as chosen)
+    if (!off.has('external') && model.frames.size) {
+      const inZone = id => { for (let p = model.nodes.get(id) && model.nodes.get(id).parent; p; p = p.parent) if (p.type === 'frame') return true; return false; };
+      const ext = [...model.nodes.values()].filter(n => n.parent === model.root && !n.cols && n.kind !== 'junction' && !n.span &&
+        !model.edges.some(e => e.a === n.id && e.b !== n.id) && model.edges.some(e => e.b === n.id && !e.rail && inZone(e.a)));
+      if (ext.length) {
+        const c0 = drawingCost(rm), b0 = alongBorders(rm);
+        for (const n of ext) n.layerFirst = true;
+        const top = await run();
+        // (nor one with more links running along a zone border: its links climbing the length of the zones to it)
+        if (drawingCost(top) < c0 && alongBorders(top) <= b0) rm = top;
+        else { for (const n of ext) n.layerFirst = false; rm = await run(); }
+      }
+    }
+    return rm;
+  };
+  // labels given to ELK upright (links side by side between two boxes, layoutRun) change ELK's input, and so every
+  // choice after it (which link of a loop ELK turns round, and with it where whole zones go): the whole of the
+  // choosing is done both ways and the clearer drawing kept, by its own cost (with them first; without, only where
+  // two labelled links run between the same two boxes; the first drawn again when it wins, as the model holds the last)
+  let rm = await decide();
+  {
+    const pair = new Map();
+    for (const e of model.edges) if (e.label && !e.rail && e.a !== e.b && !e.aCol && !e.bCol) { const k = [e.a, e.b].sort().join('|'); pair.set(k, (pair.get(k) || 0) + 1); }
+    if (!flowH && !off.has('upright') && [...pair.values()].some(c => c >= 2)) {
+      const c0 = drawingCost(rm), keep = { across: model.partsAcross, layers: new Set(model.edges.filter(e => e.labelLayer)), first: [...model.nodes.values()].filter(n => n.layerFirst) };
+      model.noUpright = true; model.partsAcross = false;
+      for (const e of model.edges) e.labelLayer = false;
+      for (const n of model.nodes.values()) n.layerFirst = false;
+      const flat = await decide();
+      if (drawingCost(flat) < c0) rm = flat;
+      else {
+        model.noUpright = false; model.partsAcross = keep.across;
+        for (const e of model.edges) e.labelLayer = keep.layers.has(e);
+        for (const n of model.nodes.values()) n.layerFirst = keep.first.includes(n);
+        rm = await run();
+      }
     }
   }
   // A strip that is still much wider than tall is folded: the top-level items, in the order they lie, go into
@@ -3090,7 +3334,10 @@ function addJunctions(model) {
   const frames = n => { const a = []; for (let p = n.parent; p; p = p.parent) if (p.type === 'frame') a.unshift(p); return a; };
   const groups = new Map();
   for (const e of model.edges) {
-    if (e.rail || e.a === e.b || e.aCol || e.bCol || (e.start && e.end)) continue;
+    // (a link to a rail, or to a node in one, is the rail's: it drops straight to the rail's bus line and takes no
+    // part in the layout. The layout marks it later (e.rail), so it is asked here of the model itself)
+    const inRail = id => model.rails.has(id) || !!(model.nodes.get(id) && model.nodes.get(id).parent && model.nodes.get(id).parent.type === 'rail');
+    if (e.rail || inRail(e.a) || inRail(e.b) || e.a === e.b || e.aCol || e.bCol || (e.start && e.end)) continue;
     const A = model.nodes.get(e.a), B = model.nodes.get(e.b);
     if (!A || !B || A.kind === 'table' || B.kind === 'table') continue;
     for (const role of ['b', 'a']) {
@@ -3413,7 +3660,8 @@ async function chooseLayout(model, measure, ELK, tidy) {
   // the same question asked again (a drawing drawn again once a try is undone) gets the same answer without the
   // candidates being judged again: the choice is remembered by what the layout depends on
   const sig = it => it.type === 'lane' ? '[' + it.axis + ':' + it.items.map(sig).join(',') + ']' : it.id || it.type;
-  const key = tidy && JSON.stringify([!!model.partsAcross, model.edges.filter(e => e.labelLayer).map(e => e.i), model.root.items.map(sig)]);
+  // (and everything else the layout's input depends on: labels given upright, boxes held in the first layer)
+  const key = tidy && JSON.stringify([!!model.partsAcross, model.edges.filter(e => e.labelLayer).map(e => e.i), model.root.items.map(sig), !!model.noUpright, [...model.nodes.values()].filter(n => n.layerFirst).map(n => n.id)]);
   const memo = CHOICE_CACHE.get(model) || new Map();
   CHOICE_CACHE.set(model, memo);
   if (key && memo.has(key)) { const c = memo.get(key); return layoutOnce(model, measure, ELK, modes[c.m][0], modes[c.m][1], modes[c.m][2], c.cyc); }
@@ -3495,14 +3743,14 @@ function labelHits(rm) {
   let n = 0;
   for (const r of rm.edges) {
     if (!r.lab || !r.e.lab) continue;
-    const w = r.e.lab.w, h = r.e.lab.h;
-    const x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
-    // (its own link counts too: a label lying across its own line is as unreadable; the tests and the metrics count it)
+    const { x: x0, y: y0, w, h } = labelBox(r);
+    // (its own link counts too: a label lying across its own line is as unreadable, unless it is drawn on it; the
+    // tests and the metrics count it so)
     for (const o of rm.edges) {
-      if (!o.pts) continue;
+      if (!o.pts || (o === r && onOwnLink(r))) continue;
       for (let i = 1; i < o.pts.length; i++) {
         const a = o.pts[i - 1], b = o.pts[i];
-        if (Math.min(a.x, b.x) < x0 + w && x0 < Math.max(a.x, b.x) && Math.min(a.y, b.y) < r.lab.y + h && r.lab.y < Math.max(a.y, b.y)) { n++; break; }
+        if (Math.min(a.x, b.x) < x0 + w && x0 < Math.max(a.x, b.x) && Math.min(a.y, b.y) < y0 + h && y0 < Math.max(a.y, b.y)) { n++; break; }
       }
     }
   }
@@ -3599,7 +3847,15 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
   // lets it go there. ELK lesson: without the labels its cycle breaking can pick another link of a loop, so the
   // candidates that cost the same are told apart by the written order (chooseLayout).
   const inSide = id => { for (let p = model.nodes.get(id); p; p = p.parent) if (p.side) return true; return false; };
-  const besideLabel = e => model.direction === 'DOWN' && e.lab && !e.labelLayer && e.lab.lines.length <= 3 && !inSide(e.a) && !inSide(e.b) && !(e.tags || []).some(t => t.startsWith('label-'));
+  // two or more labelled links between the same two boxes run side by side all along, going down: their labels can only
+  // go on their lines, turned to read up them, so ELK is given each label upright (its width as its height) and keeps
+  // the boxes far enough apart for it (tried, and kept when the drawing is clearer: layout() draws it both ways, as
+  // labels given to ELK can change which link of a loop it turns round)
+  const pairLabs = new Map();
+  for (const e of model.edges) if (e.lab && !e.rail && e.a !== e.b && !e.aCol && !e.bCol) { const k = [e.a, e.b].sort().join('|'); pairLabs.set(k, (pairLabs.get(k) || 0) + 1); }
+  const upright = e => !model.noUpright && model.direction === 'DOWN' && e.lab && e.lab.lines.length === 1 && (pairLabs.get([e.a, e.b].sort().join('|')) || 0) >= 2;
+  const elkLabel = e => ({ id: 'L' + e.i, text: e.label.replace(/\n/g, ' '), width: upright(e) ? e.lab.h : e.lab.w, height: upright(e) ? e.lab.w : e.lab.h });
+  const besideLabel = e => model.direction === 'DOWN' && e.lab && !e.labelLayer && !upright(e) && e.lab.lines.length <= 3 && !inSide(e.a) && !inSide(e.b) && !(e.tags || []).some(t => t.startsWith('label-'));
   const S = model.spacing;
   // links to zones go through the per-zone layout only where it is needed: when rows or columns of zones are written
   // (a diagram without them keeps the other layouts, which draw it as before); and a link between a zone and
@@ -3639,6 +3895,51 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
     e.intra = !!(ga && ga === gb);
     e.ga = ga; e.gb = gb;
   });
+
+  // a box is at least as wide (going down; as tall, going right) as its busiest side needs to hold its links 8px apart:
+  // closer, two of them read as one. Links that will be one bus (five or
+  // more alike, or gathered) need one place between them; rail links none
+  {
+    const ends = new Map();
+    for (const e of model.edges) {
+      if (e.rail || e.a === e.b) continue;
+      for (const [id, side] of [[e.a, 'out'], [e.b, 'in']]) {
+        const k = id + '|' + side, looks = [e.label || '', (e.tags || []).join(','), !!e.dashed].join('|');
+        if (!ends.has(k)) ends.set(k, new Map());
+        const m = ends.get(k); m.set(looks, (m.get(looks) || 0) + 1);
+      }
+    }
+    for (const [k, m] of ends) {
+      const n = model.nodes.get(k.slice(0, k.lastIndexOf('|')));
+      if (!n || n.cols || n.span || n.kind === 'junction' || n.kind === 'start' || n.kind === 'final') continue;
+      const gather = (n.tags || []).includes('gather') || (n.tags || []).includes('join');
+      let need = 0;
+      for (const [looks, c] of m) need += c >= 5 || (gather && c >= 2) || looks.split('|')[1].split(',').includes('gather') ? 1 : c;
+      const A = fhOf(n) ? 'h' : 'w';
+      // (links spread evenly along a side, one spacing to spare at each end, are 8px apart on 8 x (links + 1))
+      n[A] = Math.max(n[A], (need + 1) * 8);
+    }
+    // links between the same two boxes, either way, leave and reach them on the sides that face each other and run
+    // side by side all along: they share those sides whatever their direction, and a label of theirs has nowhere to
+    // go but on its line, turned along it, so labelled ones keep a label's height apart and a little more
+    const pairs = new Map();
+    for (const e of model.edges) {
+      if (e.rail || e.a === e.b || e.aCol || e.bCol) continue;
+      const k = [e.a, e.b].sort().join('|');
+      if (!pairs.has(k)) pairs.set(k, { n: 0, lab: 0 });
+      const p = pairs.get(k); p.n++; if (e.label) p.lab = Math.max(p.lab, sizeLabel(e.label, measure).h);
+    }
+    for (const [k, p] of pairs) {
+      if (p.n < 2) continue;
+      for (const id of k.split('|')) {
+        const n = model.nodes.get(id);
+        if (!n || n.cols || n.span || n.kind === 'junction' || n.kind === 'start' || n.kind === 'final') continue;
+        const A = fhOf(n) ? 'h' : 'w';
+        // (a turned label is as wide as its line is tall; labels keep 2px apart, and 1px to spare)
+        n[A] = Math.max(n[A], (p.n + 1) * (p.lab ? p.lab + 3 : 8));
+      }
+    }
+  }
 
   // same-width / same-height on nodes: all as wide (or tall) as the widest; this runs before stacking, so
   // columns and rows are built from the equal sizes (a span node may still grow afterwards)
@@ -3879,8 +4180,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
 // ELK lesson: a label with empty text is never placed (it comes back at 0,0), so the real text is always passed.
 // ELK lesson: in layered, an edge label becomes a dummy node with a layer of its own (wide gaps going right, tall
 // going down); TAIL placement avoids the layer but the labels then overlap freely (tried and reverted).
-      const L = { id: 'L' + e.i, text: e.label.replace(/\n/g, ' '), width: e.lab.w, height: e.lab.h };
-      if (!besideLabel(e)) ee.labels = [L];
+      if (!besideLabel(e)) ee.labels = [elkLabel(e)];
     }
     elkEdges.push(ee);
   }
@@ -3911,6 +4211,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
         if (it.span || (it.cols && it.ports && it.ports.length)) { en.ports = it.ports; en.layoutOptions = { 'elk.portConstraints': 'FIXED_POS' }; }
         if (it.kind === 'junction' && it.ports.length) { en.ports = it.ports; en.layoutOptions = { 'elk.portConstraints': 'FIXED_SIDE', 'elk.spacing.portPort': '14' }; }
         if (markIsland(it)) en.layoutOptions = { ...(en.layoutOptions || {}), 'elk.layered.layering.layerConstraint': 'LAST' };
+        if (it.layerFirst) en.layoutOptions = { ...(en.layoutOptions || {}), 'elk.layered.layering.layerConstraint': 'FIRST' };
         out.push(en);
       }
       else if ((it.type === 'frame' && FLAT) || it.type === 'lane') { out.push(...build(it)); }
@@ -4259,11 +4560,12 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
           const fixed = it.span || (it.cols && it.ports && it.ports.length);
           const bar = it.kind === 'junction' && it.ports.length;
           en.layoutOptions = { ...part, ...(fixed ? { 'elk.portConstraints': 'FIXED_POS' } : {}), ...(bar ? { 'elk.portConstraints': 'FIXED_SIDE', 'elk.spacing.portPort': '14' } : {}), ...(markIsland(it) && !isLane ? { 'elk.layered.layering.layerConstraint': 'LAST' } : {}),
-            ...(it.junction && !isLane ? { 'elk.layered.layering.layerConstraint': it.junction === 'last' ? 'LAST' : 'FIRST' } : {}) };
+            ...(it.junction && !isLane ? { 'elk.layered.layering.layerConstraint': it.junction === 'last' ? 'LAST' : 'FIRST' } : {}),
+            ...(!isLane && (bridgeFirst(it, model) || it.layerFirst) ? { 'elk.layered.layering.layerConstraint': 'FIRST' } : {}) };
           if (fixed || bar) en.ports = it.ports;
           children.push(en);
         } else if (it.type === 'group') {
-          if (it.items.length) children.push({ id: 'G:' + it.id, width: it.w, height: it.h, ports: it.ports, layoutOptions: { ...part, 'elk.portConstraints': 'FIXED_POS' } });
+          if (it.items.length) children.push({ id: 'G:' + it.id, width: it.w, height: it.h, ports: it.ports, layoutOptions: { ...part, 'elk.portConstraints': 'FIXED_POS', ...(!isLane && bridgeFirst(it, model) ? { 'elk.layered.layering.layerConstraint': 'FIRST' } : {}) } });
         } else if (isBox(it)) {
           const L = lay.get(it);
           children.push({ id: prefix(it) + it.id, width: L.w, height: L.h, ports: eports.get(it) || [], layoutOptions: { ...part, 'elk.portConstraints': 'FIXED_POS' } });
@@ -4272,7 +4574,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
       const edges = edgeEnds.map(([e, ends]) => {
         const ee = { id: 'E' + e.i, sources: [ends.s], targets: [ends.t] };
         if (e.align) ee.layoutOptions = { 'elk.layered.priority.straightness': '100' };
-        if (e.lab && !besideLabel(e)) ee.labels = [{ id: 'L' + e.i, text: e.label.replace(/\n/g, ' '), width: e.lab.w, height: e.lab.h }];
+        if (e.lab && !besideLabel(e)) ee.labels = [elkLabel(e)];
         return ee;
       });
       const pad = isLane ? '[top=0,left=0,bottom=0,right=0]' : Fr ? `[top=${Fr.title ? 34 : 18},left=18,bottom=18,right=18]` : '[top=16,left=16,bottom=16,right=16]';
@@ -4494,6 +4796,20 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
 // flow (a shared library after what uses it), not among the first nodes
 function markIsland(n) { return !!(n.markTarget && n.markTarget.links && !n.markTarget.rest); }
 function frameOfItem(it) { let p = it.parent; while (p && p.type !== 'frame') p = p.parent; return p || null; }
+// Whether a node, or a row holding one, is a [bridge] that a link from outside its zone reaches: the zone's border is
+// moved to its centre (fitFrames), so it must stand first in its zone, before everything else the zone holds. ELK is
+// told so (the first layer of the zone's own run): a link from inside the zone into it is then drawn backwards, up to
+// it, instead of leaving its source above the border, outside its own zone
+function bridgeFirst(it, model) {
+  const ns = it.type === 'node' ? [it] : it.type === 'group' ? it.items.filter(x => x.type === 'node') : [];
+  return ns.some(n => {
+    if (!(n.tags || []).includes('bridge')) return false;
+    const F = frameOfItem(n);
+    if (!F) return false;
+    const inF = id => { const m = model.nodes.get(id) || model.frames.get(id); for (let p = m; p; p = p.parent) if (p === F) return true; return false; };
+    return model.edges.some(e => e.b === n.id && e.a !== n.id && !e.rail && !inF(e.a));
+  });
+}
 // The zone across a bridge's border from its own zone F: not the innermost zone of the node linking in, but the
 // outermost one holding that node and not F (a firewall between the data zone and an application network that holds
 // a Kubernetes zone and a VM zone pairs with the application network, not with Kubernetes)
@@ -4504,25 +4820,41 @@ function bridgeSide(Q, F) {
   for (let p = Q.parent; p; p = p.parent) if (p.type === 'frame') { if (within(F, p)) break; up = p; }
   return up;
 }
-function bridgePartner(n, model, flowH) {
-  const A = flowH ? 'x' : 'y';
+// Whether a box of a bridge's own zone stands before the bridge along the flow: the border cannot then move to the
+// bridge's centre (that box would be left outside its own zone), and the bridge stays inside its zone as any box
+function bridgeAhead(n, model, flowH) {
+  const F = frameOfItem(n), c = flowH ? n.x + n.w / 2 : n.y + n.h / 2;
+  if (!F) return false;
+  const ownsF = m => { for (let q = m.parent; q; q = q.parent) if (q === F) return true; return false; };
+  return [...model.nodes.values()].some(m => m !== n && m.x !== undefined && !(m.tags || []).includes('bridge') && ownsF(m) && (flowH ? m.x : m.y) < c);
+}
+// The zone a bridge stands on the border with: the zone of the first link written into it from outside its own zone
+// (the first link of any kind when none comes in), taken from the text, never from where the layout happens to put
+// the zones: what the drawing says does not depend on it. When that zone does not end up before the bridge and level
+// with it, the bridge stays inside its own zone (it never straddles another border instead)
+function bridgeZone(n, model) {
   const F = frameOfItem(n);
   if (!F) return null;
   const within = (a, b) => { for (let p = a; p; p = p.parent) if (p === b) return true; return false; };
-  for (const e of model.edges) {
-    const other = e.a === n.id ? e.b : e.b === n.id ? e.a : null;
-    if (!other) continue;
-    const on = model.nodes.get(other);
-    const Q = bridgeSide(on ? frameOfItem(on) : model.frames.get(other) || null, F);
-    if (!Q || within(Q, F) || within(F, Q)) continue;
-    const end = contentEnd(Q, flowH);
-    // the two frames must be level: a frame in another row or column of a lane shares no border
-    const X = flowH ? 'y' : 'x', XS = flowH ? 'h' : 'w';
-    const [q0, q1] = contentSpan(Q, X, XS);
-    const level = q1 > n[X] && q0 < n[X] + n[XS];
-    if (level && end !== -Infinity && end <= n[A]) return { F, Q, end };
-  }
-  return null;
+  const zoneOf = e => { const other = e.a === n.id ? e.b : e.a, on = model.nodes.get(other); return bridgeSide(on ? frameOfItem(on) : model.frames.get(other) || null, F); };
+  const ok = Q => Q && !within(Q, F) && !within(F, Q);
+  const into = model.edges.find(e => e.b === n.id && e.a !== n.id && !e.rail && ok(zoneOf(e)));
+  const any = into || model.edges.find(e => (e.a === n.id) !== (e.b === n.id) && !e.rail && ok(zoneOf(e)));
+  return any ? zoneOf(any) : null;
+}
+function bridgePartner(n, model, flowH) {
+  if (bridgeAhead(n, model, flowH)) return null;
+  const A = flowH ? 'x' : 'y';
+  const F = frameOfItem(n);
+  if (!F) return null;
+  const Q = bridgeZone(n, model);
+  if (!Q) return null;
+  const end = contentEnd(Q, flowH);
+  // the two frames must be level: a frame in another row or column of a lane shares no border
+  const X = flowH ? 'y' : 'x', XS = flowH ? 'h' : 'w';
+  const [q0, q1] = contentSpan(Q, X, XS);
+  const level = q1 > n[X] && q0 < n[X] + n[XS];
+  return level && end !== -Infinity && end <= n[A] ? { F, Q, end } : null;
 }
 function contentSpan(fr, A, SZ) {
   let lo = Infinity, hi = -Infinity;
@@ -5227,21 +5559,15 @@ function fitFrames(rm, model, flowH) {
     const F = frameOf(n);
     if (!F || !box.has(F.id)) continue;
     const fb = box.get(F.id);
-    let best = null;
-    for (const e of model.edges) {
-      const other = e.a === n.id ? e.b : e.b === n.id ? e.a : null;
-      if (!other) continue;
-      const on = model.nodes.get(other);
-      const Q = bridgeSide(on ? frameOf(on) : model.frames.get(other) || null, F);
-      if (!Q || !box.has(Q.id) || within(Q, F) || within(F, Q)) continue;
-      const qb = box.get(Q.id);
-      const level = flowH ? qb.y < n.y + n.h && n.y < qb.y + qb.h : qb.x < n.x + n.w && n.x < qb.x + qb.w;
-      if (!level) continue;
-      const before = flowH ? qb.x < fb.x : qb.y < fb.y;
-      if (!best || (before && !best.before)) best = { Q, qb, before };
-    }
-    if (!best || !best.before) continue;
+    // the zone from the text (bridgeZone): only that one, and only when the layout put it before the bridge and level
+    const Q = bridgeZone(n, model);
+    if (!Q || !box.has(Q.id)) continue;
+    const qb = box.get(Q.id);
+    const level = flowH ? qb.y < n.y + n.h && n.y < qb.y + qb.h : qb.x < n.x + n.w && n.x < qb.x + qb.w;
+    if (!level || !(flowH ? qb.x < fb.x : qb.y < fb.y)) continue;
+    const best = { Q, qb };
     const c = flowH ? n.x + n.w / 2 : n.y + n.h / 2;
+    if (bridgeAhead(n, model, flowH)) continue;
     const p = plans.get(F.id) || { fb, cut: Infinity, nodes: [], others: new Map() };
     p.cut = Math.min(p.cut, c);
     p.nodes.push(n);
@@ -5297,8 +5623,8 @@ function fitFrames(rm, model, flowH) {
     }
   }
   // frames may now reach past ELK's canvas
-  const labX = rm.edges.filter(r => r.lab && r.e.lab).map(r => r.lab.anchor === 'end' ? r.lab.x - r.e.lab.w : r.lab.anchor === 'middle' ? r.lab.x - r.e.lab.w / 2 : r.lab.x);
-  const labY = rm.edges.filter(r => r.lab && r.e.lab).map(r => r.lab.y);
+  const labX = rm.edges.filter(r => r.lab && r.e.lab).map(r => labelBox(r).x);
+  const labY = rm.edges.filter(r => r.lab && r.e.lab).map(r => labelBox(r).y);
   const minX = Math.min(16, ...rm.frames.map(f => f.x), ...labX.map(x => x + 8)), minY = Math.min(16, ...rm.frames.map(f => f.y), ...labY.map(y => y + 8));
   const dx = 16 - minX, dy = 16 - minY;
   if (dx > 0 || dy > 0) {
@@ -5311,9 +5637,9 @@ function fitFrames(rm, model, flowH) {
   }
   for (const r of rm.edges) {
     if (!r.lab || !r.e.lab) continue;
-    const x2 = r.lab.anchor === 'end' ? r.lab.x : r.lab.anchor === 'middle' ? r.lab.x + r.e.lab.w / 2 : r.lab.x + r.e.lab.w;
-    rm.width = Math.max(rm.width, x2 + 8);
-    rm.height = Math.max(rm.height, r.lab.y + r.e.lab.h + 8);
+    const lb = labelBox(r);
+    rm.width = Math.max(rm.width, lb.x + lb.w + 8);
+    rm.height = Math.max(rm.height, lb.y + lb.h + 8);
   }
   for (const fr of rm.frames) {
     rm.width = Math.max(rm.width, fr.x + fr.w + 16);
@@ -5591,7 +5917,7 @@ function roomForTitles(rm) {
   const B = 18;
   const contains = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
   const ov = (a, b, m) => a.x < b.x + b.w + m && b.x - m < a.x + a.w && a.y < b.y + b.h + m && b.y - m < a.y + a.h;
-  const labBox = r => { const w = r.e.lab.w, x = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x; return { x, y: r.lab.y, w, h: r.e.lab.h }; };
+  const labBox = r => labelBox(r);
   for (const fr of rm.frames) {
     if (!fr.f.title || titleSpot(rm, fr, null, undefined, false)) continue;
     const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
@@ -5748,7 +6074,14 @@ function slideOffTitle(rm, fr, tw) {
         const hitB = (a, q) => Math.min(a.x, q.x) < b.x + b.w && b.x < Math.max(a.x, q.x) && Math.min(a.y, q.y) < b.y + b.h && b.y < Math.max(a.y, q.y);
         return !others.some(o => o.pts.some((q, k) => k && hitB(o.pts[k - 1], q))) && !rm.nodes.some(m => m.x !== undefined && b.x < m.x + m.w && m.x < b.x + b.w && b.y < m.y + m.h && m.y < b.y + b.h);
       };
-      const x = xs.find(x => ok(x) && labClear(x));
+      // (nor so that the link turns right against a box, at either end, nor runs across another link's label)
+      const noTurn = x => { const c = q.map(p => ({ ...p })); c[i1].x = x; c[i2].x = x; return !turnsAtBox(rm, r, c) || turnsAtBox(rm, r, q); };
+      const boxesOf = others.filter(o => o.lab && o.e.lab).map(o => labelBox(o));
+      const noLabel = x => {
+        const segs = [[P, { x, y: A.y }], [{ x, y: A.y }, { x, y: E.y }]];
+        return !boxesOf.some(b => segs.some(([u, w]) => Math.min(u.x, w.x) < b.x + b.w && b.x < Math.max(u.x, w.x) && Math.min(u.y, w.y) < b.y + b.h && b.y < Math.max(u.y, w.y)));
+      };
+      const x = xs.find(x => ok(x) && labClear(x) && noTurn(x) && noLabel(x));
       if (x === undefined) continue;
       if (labMoves) r.lab.x += x - (r.lab.anchor === 'start' ? r.lab.x - 6 : r.lab.x + 6);
       A.x = x; E.x = x;
@@ -5773,8 +6106,8 @@ function titleClear(rm, fr, sp, tw = fr.titleFit || fr.f.titleW || fr.f.title.le
   if (tight) return titleClearTight(rm, sp, tw);
   const near = (x, y, w, h, m) => x < x0 + tw + m && x0 - m < x + w && y < y0 + H + m && y0 - m < y + h;
   const onLabel = rm.edges.some(r => r.lab && r.e.lab && (() => {
-    const b0 = r.lab.anchor === 'middle' ? r.lab.x - r.e.lab.w / 2 : r.lab.anchor === 'end' ? r.lab.x - r.e.lab.w : r.lab.x;
-    return near(b0, r.lab.y, r.e.lab.w, r.e.lab.h, 6);
+    const b = labelBox(r);
+    return near(b.x, b.y, b.w, b.h, 6);
   })());
   return !onLabel && !rm.nodes.some(n => n.x !== undefined && near(n.x, n.y, n.w, n.h, (n.tags || []).includes('bridge') ? 14 : 8)) &&
     !rm.edges.some(r => r.pts && !r.e.lifeline && r.pts.some((q, i) => {
@@ -5878,8 +6211,8 @@ function growForTurn(rm, fr, side, dry = false) {
 function titleClearTight(rm, sp, tw) {
   const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 11;
   const onLabel = rm.edges.some(r => r.lab && r.e.lab && (() => {
-    const b0 = r.lab.anchor === 'middle' ? r.lab.x - r.e.lab.w / 2 : r.lab.anchor === 'end' ? r.lab.x - r.e.lab.w : r.lab.x;
-    return b0 < x0 + tw + 4 && x0 - 4 < b0 + r.e.lab.w && r.lab.y < y0 + 14 && y0 < r.lab.y + r.e.lab.h;
+    const b = labelBox(r);
+    return b.x < x0 + tw + 4 && x0 - 4 < b.x + b.w && b.y < y0 + 14 && y0 < b.y + b.h;
   })());
   return !onLabel && !rm.nodes.some(n => n.x < x0 + tw + 4 && x0 - 4 < n.x + n.w && n.y < y0 + 14 && y0 < n.y + n.h) &&
     !rm.edges.some(r => r.pts && !r.e.lifeline && r.pts.some((q, i) => {
@@ -5944,8 +6277,8 @@ function turnedSpot(rm, fr, only, loose = false) {
       if (rm.nodes.some(n => n.x !== undefined && near(n.x, n.y, n.w, n.h, 3, (n.tags || []).includes('bridge') ? 14 : 8))) return false;
       if (rm.frames.some(g => g !== fr && !anc.includes(g) && near(g.x, g.y, g.w, g.h, 3, 8))) return false;
       if (rm.edges.some(r => r.lab && r.e.lab && (() => {
-        const b0 = r.lab.anchor === 'middle' ? r.lab.x - r.e.lab.w / 2 : r.lab.anchor === 'end' ? r.lab.x - r.e.lab.w : r.lab.x;
-        return near(b0, r.lab.y, r.e.lab.w, r.e.lab.h, 4, 6);
+        const b = labelBox(r);
+        return near(b.x, b.y, b.w, b.h, 4, 6);
       })())) return false;
       return !rm.edges.some(r => r.pts && !r.e.lifeline && r.pts.some((q, i) => {
         if (!i) return false;
@@ -6084,15 +6417,15 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       let x = from;
       const boxes = [...rm.nodes.filter(n => n.x !== undefined), ...rm.frames];
       for (const b of boxes) if (b.y < y1 && b.y + b.h > y0 && b.x + b.w > from - 1) x = Math.max(x, b.x + b.w);
-      for (const r of rm.edges) if (r.lab && r.e.lab && r.lab.y < y1 && r.lab.y + r.e.lab.h > y0) {
-        const lx = r.lab.anchor === 'middle' ? r.lab.x + r.e.lab.w / 2 : r.lab.anchor === 'end' ? r.lab.x : r.lab.x + r.e.lab.w;
+      for (const r of rm.edges) if (r.lab && r.e.lab && labelBox(r).y < y1 && labelBox(r).y + labelBox(r).h > y0) {
+        const lx = labelBox(r).x + labelBox(r).w;
         if (lx > from - 1) x = Math.max(x, lx);
       }
       return x;
     };
     const ov = (a, b, m) => a.x < b.x + b.w + m && b.x - m < a.x + a.w && a.y < b.y + b.h + m && b.y - m < a.y + a.h;
     const segHit = (p, q, b, m) => Math.min(p.x, q.x) < b.x + b.w + m && b.x - m < Math.max(p.x, q.x) && Math.min(p.y, q.y) < b.y + b.h + m && b.y - m < Math.max(p.y, q.y);
-    const labBoxes = rm.edges.filter(r => r.lab && r.e.lab).map(r => { const w = r.e.lab.w; return { x: r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x, y: r.lab.y, w, h: r.e.lab.h }; });
+    const labBoxes = rm.edges.filter(r => r.lab && r.e.lab).map(r => labelBox(r));
     const placed = [];
     // the hairline from the subject to a note at box n: out of the subject's side that faces it, then one turn
     const hairline = (B, n) => {
@@ -6173,6 +6506,10 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     for (const it of ann.items) if (it.anchor && it.style === 'numbered') part(it).push(halo(it), `<g class="nnumg"><circle class="nnum" cx="${r1(it.anchor.nx)}" cy="${r1(it.anchor.ny)}" r="7"/><text class="nnumt" x="${r1(it.anchor.nx)}" y="${r1(it.anchor.ny + 3.2)}" text-anchor="middle">${it.n}</text></g>`);
   }
   const labels = [];
+  // labels drawn as numbers: numbered on from the notes, in reading order (top to bottom, then left to right)
+  const numberedLabs = rm.edges.filter(r => r.lab && r.e.lab && r.lab.num).sort((u, v) => u.lab.y - v.lab.y || u.lab.x - v.lab.x);
+  const noteMax = ann ? Math.max(0, ...ann.items.map(it => it.n || 0)) : 0;
+  const labNum = new Map(numberedLabs.map((r, i) => [r, noteMax + i + 1]));
   // where two links cross, the horizontal one hops over the vertical one with a small arc, so a crossing never
   // reads as a junction. Sequence lifelines, rails and the links of one bus are left out.
   const verticals = [];
@@ -6187,7 +6524,8 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       const a = r.pts[i - 1], b = r.pts[i], xs = [];
       if (Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) > 0.5) {
         for (const v of verticals) {
-          if (v.r === r || (r.merged && v.r.merged)) continue;
+          // (the links of one bus share their lines; two buses that cross hop like any two links)
+          if (v.r === r || (r.merged && v.r.merged && r.mergeHub === v.r.mergeHub)) continue;
           if (v.x > Math.min(a.x, b.x) + 9 && v.x < Math.max(a.x, b.x) - 9 && a.y > v.y0 + 2 && a.y < v.y1 - 2) xs.push(v.x);
         }
       }
@@ -6245,10 +6583,22 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
         const w = e.lab.w + 6, x0 = lab.anchor === 'middle' ? lab.x - w / 2 : lab.anchor === 'end' ? lab.x - w + 3 : lab.x - 3;
         labels.push(`<rect class="labbg" x="${r1(x0)}" y="${r1(lab.y)}" width="${r1(w)}" height="${r1(e.lab.h)}" rx="2"/>`);
       }
-      let y = lab.y + 11;
-      for (const l of e.lab.lines) {
-        labels.push(`<text class="note muted halo" x="${r1(lab.x)}" y="${r1(y)}" text-anchor="${lab.anchor}">${esc(l)}</text>`);
-        y += 13;
+      if (lab.num) {
+        // a number on the link; its text is listed under the drawing, after the numbered notes
+        labels.push(`<g class="nnumg"><circle class="nnum lnum" cx="${r1(lab.x)}" cy="${r1(lab.y)}" r="${NUM_R}"/><text class="nnumt" x="${r1(lab.x)}" y="${r1(lab.y + 3.2)}" text-anchor="middle">${labNum.get(r)}</text></g>`);
+      } else if (lab.turn) {
+        // turned along an upright stretch, reading upwards, centred on it, on a ground of the page's colour that
+        // breaks the line (a halo is too thin to hide a line through the middle of the letters)
+        const lb = labelBox(r);
+        labels.push(`<rect class="labbg" x="${r1(lb.x + 2)}" y="${r1(lb.y)}" width="${r1(lb.w - 4)}" height="${r1(lb.h)}" rx="2"/>`);
+        labels.push(`<text class="note muted halo" x="${r1(lab.x)}" y="${r1(lab.y + 4)}" text-anchor="middle" transform="rotate(-90 ${r1(lab.x)} ${r1(lab.y)})">${esc(e.lab.lines[0])}</text>`);
+      } else {
+        if (lab.on) { const lb = labelBox(r); labels.push(`<rect class="labbg" x="${r1(lb.x)}" y="${r1(lb.y + 2)}" width="${r1(lb.w)}" height="${r1(lb.h - 4)}" rx="2"/>`); }
+        let y = lab.y + 11;
+        for (const l of e.lab.lines) {
+          labels.push(`<text class="note muted halo" x="${r1(lab.x)}" y="${r1(y)}" text-anchor="${lab.anchor}">${esc(l)}</text>`);
+          y += 13;
+        }
       }
     }
     for (const el of r.endLabs || []) {
@@ -6291,15 +6641,20 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     H = y + rowH + 10;
   }
 
-  // numbered notes: listed under the drawing (and its legend), the number in bold, the text muted
-  if (ann && ann.items.some(it => it.style === 'numbered')) {
+  // numbered notes: listed under the drawing (and its legend), the number in bold, the text muted; then the labels
+  // drawn as numbers on their links, numbered on from the notes
+  if ((ann && ann.items.some(it => it.style === 'numbered')) || numberedLabs.length) {
     let y = H + 8;
     body.push(`<path class="nrule" d="M16 ${r1(y)} H${r1(Math.max(W, 340) - 16)}"/>`);
     y += 8;
-    for (const it of ann.items.filter(it => it.style === 'numbered')) {
+    for (const it of ann ? ann.items.filter(it => it.style === 'numbered') : []) {
       if (it.n) part(it).push(`<text class="nnumlist" x="16" y="${r1(y + 14)}">${it.n}</text>`);
       part(it).push(...it.lines.map((l, i) => `<text class="ntextlist" x="${it.n ? 38 : 16}" y="${r1(y + 14 + i * 20)}">${esc(l)}</text>`));
       y += it.lines.length * 20 + 6;
+    }
+    for (const r of numberedLabs) {
+      body.push(`<text class="nnumlist" x="16" y="${r1(y + 14)}">${labNum.get(r)}</text>`, `<text class="ntextlist" x="38" y="${r1(y + 14)}">${esc(String(r.e.label || r.e.lab.lines.join(' ')).split('|').map(t => t.trim()).filter(Boolean).join(', '))}</text>`);
+      y += 26;
     }
     H = y + 8;
   }
@@ -6339,7 +6694,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     const hit = (x0, y0, x1, y1) => rm.nodes.some(n => n.x !== undefined && n.x < x1 && n.x + n.w > x0 && n.y < y1 && n.y + n.h > y0) ||
       rm.frames.some(f => f.x < x1 && f.x + f.w > x0 && f.y < y1 && f.y + f.h > y0) ||
       rm.edges.some(r => (r.pts || []).some((p, i) => i && Math.min(p.x, r.pts[i - 1].x) < x1 && Math.max(p.x, r.pts[i - 1].x) > x0 && Math.min(p.y, r.pts[i - 1].y) < y1 && Math.max(p.y, r.pts[i - 1].y) > y0) ||
-        (r.lab && r.e.lab && (() => { const lx = r.lab.anchor === 'middle' ? r.lab.x - r.e.lab.w / 2 : r.lab.anchor === 'end' ? r.lab.x - r.e.lab.w : r.lab.x; return lx < x1 && lx + r.e.lab.w > x0 && r.lab.y < y1 && r.lab.y + r.e.lab.h > y0; })()));
+        (r.lab && r.e.lab && (() => { const b = labelBox(r); return b.x < x1 && b.x + b.w > x0 && b.y < y1 && b.y + b.h > y0; })()));
     const cornerY = bodyH - ch - 8;
     let y;
     if (cornerY > 0 && !hit(x - 12, cornerY - 12, x + cw + 12, bodyH)) y = cornerY + hh;
@@ -6415,10 +6770,9 @@ function placementHinted(model) {
 // across a zone's border
 function labelBlocked(rm, r) {
   if (!r.lab || !r.e.lab) return false;
-  const w = r.e.lab.w, h = r.e.lab.h, x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
-  const b = { x: x0 + 1, y: r.lab.y + 1, w: w - 2, h: h - 2 };
+  const lb = labelBox(r), b = { x: lb.x + 1, y: lb.y + 1, w: lb.w - 2, h: lb.h - 2 };
   const hit = (a, p) => Math.min(a.x, p.x) < b.x + b.w && b.x < Math.max(a.x, p.x) && Math.min(a.y, p.y) < b.y + b.h && b.y < Math.max(a.y, p.y);
-  return rm.edges.some(o => o.pts && o.pts.some((p, i) => i && hit(o.pts[i - 1], p)))
+  return rm.edges.some(o => o.pts && !(o === r && onOwnLink(r)) && o.pts.some((p, i) => i && hit(o.pts[i - 1], p)))
     || rm.nodes.some(n => n.x !== undefined && b.x < n.x + n.w && n.x < b.x + b.w && b.y < n.y + n.h && n.y < b.y + b.h)
     // across a zone's border it belongs to neither side
     || rm.frames.some(f => (b.y < f.y + f.h && f.y < b.y + b.h && [f.x, f.x + f.w].some(v => b.x + 1 < v && v < b.x + b.w - 1))
@@ -6432,8 +6786,34 @@ function labelBlocked(rm, r) {
 // The rules a drawing keeps, whatever moved it: no two boxes on top of each other, no zone over a box not its own, no
 // two zones that are not nested on top of each other, no link through a box that is not one of its ends, every
 // stretch of a link horizontal or vertical. A count of each (the same tests as test/layout.test.js).
+// How many stretches of links run along a zone border, closer than 8px for more than 12px, in the middle of their links
+// (the first and last stretch stay on their boxes): a link there reads as part of the border
+function alongBorders(rm) {
+  let n = 0;
+  for (const r of rm.edges) {
+    if (!r.pts || r.e.rail || r.e.lifeline || r.e.divider) continue;
+    const q = simplifyPts(r.pts);
+    for (let k = 1; k < q.length - 2; k++) {
+      const a = q[k], b = q[k + 1];
+      for (const f of rm.frames) {
+        if (Math.abs(a.y - b.y) < 0.5) { const ov = Math.min(Math.max(a.x, b.x), f.x + f.w) - Math.max(Math.min(a.x, b.x), f.x); if (ov > 12 && [f.y, f.y + f.h].some(v => Math.abs(a.y - v) < 8)) n++; }
+        else if (Math.abs(a.x - b.x) < 0.5) { const ov = Math.min(Math.max(a.y, b.y), f.y + f.h) - Math.max(Math.min(a.y, b.y), f.y); if (ov > 12 && [f.x, f.x + f.w].some(v => Math.abs(a.x - v) < 8)) n++; }
+      }
+    }
+  }
+  return n;
+}
+// Whether link r, drawn along pts, turns right against its box: its first or last stretch under 10px reads as touching
+// it. A table, a span box and a junction place their links themselves, and the branches of a bus start on its line
+function turnsAtBox(rm, r, pts) {
+  if (!pts || r.merged || r.e.a === r.e.b || r.e.rail || r.e.lifeline || r.e.divider) return false;
+  const q = simplifyPts(pts), L = q.length, len = (u, v) => Math.abs(u.x - v.x) + Math.abs(u.y - v.y);
+  if (L < 3) return false;
+  const fixed = id => { const n = rm.nodes.find(m => m.id === id && m.x !== undefined); return !n || n.cols || n.span || n.kind === 'junction'; };
+  return (len(q[0], q[1]) < 10 && !fixed(r.e.a)) || (len(q[L - 2], q[L - 1]) < 10 && !fixed(r.e.b));
+}
 function drawingFaults(rm) {
-  const out = { boxes: 0, zoneOverBox: 0, zones: 0, through: 0, slanted: 0 };
+  const out = { boxes: 0, zoneOverBox: 0, zones: 0, through: 0, slanted: 0, hug: 0 };
   const ov = (a, b, m) => a.x < b.x + b.w - m && b.x < a.x + a.w - m && a.y < b.y + b.h - m && b.y < a.y + a.h - m;
   const owns = (f, n) => { for (let p = n.parent; p; p = p.parent) if (p === f) return true; return false; };
   const within = (a, b) => { for (let p = a; p; p = p.parent) if (p === b) return true; return false; };
@@ -6453,6 +6833,7 @@ function drawingFaults(rm) {
       if (!(Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5)) out.slanted++;
       for (const n of ns) if (n.id !== r.e.a && n.id !== r.e.b && Math.min(a.x, b.x) < n.x + n.w - 1 && n.x + 1 < Math.max(a.x, b.x) && Math.min(a.y, b.y) < n.y + n.h - 1 && n.y + 1 < Math.max(a.y, b.y)) out.through++;
     }
+    if (turnsAtBox(rm, r, r.pts)) out.hug++;
   }
   return out;
 }
@@ -6547,10 +6928,13 @@ function drawingCost(rm) {
   }
   for (const r of E) {
     if (!r.lab || !r.e.lab) continue;
-    const w = r.e.lab.w, h = r.e.lab.h, x0 = r.lab.anchor === 'middle' ? r.lab.x - w / 2 : r.lab.anchor === 'end' ? r.lab.x - w : r.lab.x;
-    const box = { x: x0 + 1, y: r.lab.y + 1, w: w - 2, h: h - 2 };
-    // (its own link counts too: a label across its own line reads as crossed)
-    if (E.some(o => segsOf(o).some(([a, b]) => hit(a, b, box, 0)))) cost += 3;
+    const lb = labelBox(r), box = { x: lb.x + 1, y: lb.y + 1, w: lb.w - 2, h: lb.h - 2 };
+    // (its own link counts too: a label across its own line reads as crossed, unless it is drawn on it)
+    if (E.some(o => !(o === r && onOwnLink(r)) && segsOf(o).some(([a, b]) => hit(a, b, box, 0)))) cost += 3;
+    // a label that found no room beside its link reads less easily than one that did: turned along its link, 1; a
+    // number on it, its text listed under the drawing, 2 (both still cheaper than a label crossed, which cannot be read)
+    else if (r.lab.turn) cost += 1;
+    else if (r.lab.num) cost += 2;
   }
   // order, what the owner's full diagrams have and plain ones lack: boxes lined up on few left and top edges (each
   // edge line costs as much as a crossing), and boxes evenly spread, each about as far from its nearest neighbour as
@@ -6636,4 +7020,4 @@ async function compile(src, measure, ELK, opts) {
   return { model, rm, errors: [], warnings: [...iconsFailed.map(n => `Could not load the icon "${n}" (offline?), drawn without it.`), ...(model.parseNotes || []), ...(rm.notes || []), ...(model.alignNotes || []), ...(model.tree && !isTree(model) ? ['tree: this diagram is not a hierarchy (one root, every node with one parent at most, no decision, no reversed or self link, four nodes or more), so it is drawn as usual'] : [])], svg: render(rm, opts), standalone: theme => render(rm, { ...opts, standalone: true, theme: typeof theme === 'string' ? theme : null }) };
 }
 
-if (typeof module !== 'undefined') module.exports = { measureText, drawingCost, tuneLayout, withoutTuned, withTuned, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };
+if (typeof module !== 'undefined') module.exports = { measureText, drawingCost, labelBox, onOwnLink, tuneLayout, withoutTuned, withTuned, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };

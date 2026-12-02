@@ -13,6 +13,7 @@
     "build:showcase": "node tools/build-showcase.js",
     "build:features": "node tools/build-features.js",
     "build:compare": "node tools/build-compare.js",
+    "build:stress": "node tools/build-stress.js",
     "build:pages": "node tools/build-pages.js",
     "build": "npm run build:playground && npm run build:showcase && npm run build:features && npm run build:compare",
     "test": "node --test",
