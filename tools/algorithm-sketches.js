@@ -23,7 +23,8 @@ function sketch({ nodes = [], links = [], frames = [], dots = [], texts = [], w 
     }
   }
   for (const [pts, opts = {}] of links) {
-    const d = 'M' + pts.map(p => p.join(' ')).join(' L');
+    // (a curve: its points are a start, then three per cubic piece)
+    const d = opts.curve ? `M${pts[0].join(' ')} C` + pts.slice(1).map(p => p.join(' ')).join(' ') : 'M' + pts.map(p => p.join(' ')).join(' L');
     const col = opts.orange ? ORANGE : INK;
     o.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="${opts.orange ? 2.2 : 1.3}" stroke-linejoin="round"${opts.dashed ? ' stroke-dasharray="4 3"' : ''}${opts.noArrow ? '' : ` marker-end="url(#${opts.orange ? 'ao' : 'a'})"`}/>`);
     if (opts.label) {
@@ -138,6 +139,10 @@ const SKETCHES = {
   squareUp: [
     { nodes: [['A', 50, 70], ['B', 210, 82]], links: [[[[72, 70], [130, 70], [134, 82], [188, 82]]]], texts: [['a stretch a little slanted', 130, 120]] },
     { nodes: [['A', 50, 70], ['B', 210, 82]], links: [[[[72, 70], [132, 70], [132, 82], [188, 82]], O]] },
+  ],
+  rerouteCurves: [
+    { nodes: [['A', 35, 40, 50, 40], ['X', 130, 75, 60, 40], ['B', 225, 110, 50, 40]], links: [[[[60, 40], [130, 40], [130, 110], [200, 110]], { curve: true, noArrow: true }]] },
+    { nodes: [['A', 35, 40, 50, 40], ['X', 130, 75, 60, 40], ['B', 225, 110, 50, 40]], links: [[[[60, 40], [100, 40], [140, 40], [172, 40], [192, 40], [180, 110], [200, 110]], { ...O, curve: true, noArrow: true }]] },
   ],
   placeLabels: [
     { nodes: [['A', 40, 75], ['B', 220, 75]], links: [[[[62, 75], [198, 75]], { label: { text: '443/tcp', at: [130, 79] } }]] },

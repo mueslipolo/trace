@@ -1091,9 +1091,14 @@ function sizeTable(n, measure) {
   n.nameLines = []; n.noteLines = []; n.textH = 0; n.padX = 14;
   n.iconMarkup = n.icon ? iconSvg(n.icon) : null;
   n.headH = 30; n.rowH = 22;
-  const anyMarks = n.cols.some(c => c.marks.some(m => MARK_TEXT[m]));
-  // room for the longest run of markers (PK FK)
-  n.markW = anyMarks ? Math.ceil(Math.max(...n.cols.map(c => measure(c.marks.filter(m => MARK_TEXT[m]).map(m => MARK_TEXT[m]).join(' '), '700 9px Inter, system-ui, sans-serif')))) + 14 : 0;
+  n.rowTop = n.headH + 3;     // where the first row starts, a little under the header's rule
+  // a key's mark is a small key (filled on a primary key, open on a foreign one), in a column of its own; a unique
+  // column without a key keeps its "UQ"
+  const uq = n.cols.some(c => c.marks.includes('unique') && !c.marks.includes('pk') && !c.marks.includes('fk'));
+  const anyKey = n.cols.some(c => c.marks.includes('pk') || c.marks.includes('fk'));
+  n.markW = anyKey || uq ? Math.max(anyKey ? 22 : 0, uq ? Math.ceil(measure('UQ', '700 9px Inter, system-ui, sans-serif')) + 10 : 0) : 0;
+  // the footer: how many tables it references (< n) and how many reference it (n >), as SchemaSpy writes them
+  n.footH = n.parentsN || n.childrenN ? 22 : 0;
   const head = measure(n.name, FONT_NAME) + 28 + (n.iconMarkup ? ICON_SIZE + 8 : 0);
   let rows = 0;
   for (const c of n.cols) {
@@ -1101,7 +1106,7 @@ function sizeTable(n, measure) {
     rows = Math.max(rows, 24 + n.markW + measure(c.name, FONT_COL) + (t ? 24 + measure(t, FONT_NOTE) : 0));
   }
   n.w = even(Math.max(110, head, rows));
-  n.h = even(n.headH + n.cols.length * n.rowH + (n.cols.length ? 8 : 0));
+  n.h = even(n.headH + n.cols.length * n.rowH + (n.cols.length ? 6 : 0) + n.footH);
   n.ports = [];
 }
 function sizeNode(n, measure) {
@@ -1328,6 +1333,26 @@ function labelBox(r, lab = r.lab, L = r.e.lab) {
 const onOwnLink = r => !!(r.lab && (r.lab.turn || r.lab.num || r.lab.on));
 const NUM_R = 7;
 
+// a curve's points cut into stretches of a few pieces each, each one level or upright by its main direction (for
+// places beside it)
+function alongCurve(pts) {
+  const out = [];
+  let tot = 0;
+  for (let i = 1; i < pts.length; i++) tot += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  const step = Math.max(24, tot / 8);
+  let from = 0, len = 0;
+  for (let i = 1; i < pts.length; i++) {
+    len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (len >= step || i === pts.length - 1) {
+      const a = pts[from], b = pts[i];
+      // level when it runs more across than up or down: the places then go above and below it
+      out.push(Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? [a, { x: b.x, y: a.y }] : [a, { x: a.x, y: b.y }]);
+      from = i; len = 0;
+    }
+  }
+  return out;
+}
+
 function placeLabels(rm, measure) {
   // a box for a label (its own size unless another shape is given)
   const boxOf = (lab, e, shape) => {
@@ -1446,8 +1471,9 @@ function placeLabels(rm, measure) {
       const lines = balanceRuns([words.slice(0, best).join(' '), words.slice(best).join(' ')]);
       two = { lines, w: Math.ceil(Math.max(...lines.map(l => measure(l, FONT_NOTE)))) + 6, h: 2 * 13 + 2 };
     }
-    for (let i = 1; i < r.pts.length; i++) {
-      const a = r.pts[i - 1], p = r.pts[i];
+    // (a curve is drawn as many short pieces: its places are taken along its whole length, beside the piece there)
+    const stretches = r.bez ? alongCurve(r.pts) : r.pts.map((p, i) => [r.pts[i - 1], p]).slice(1);
+    for (const [a, p] of stretches) {
       const horizontal = Math.abs(a.y - p.y) < 0.5, len = Math.hypot(p.x - a.x, p.y - a.y);
       if (len < 18) continue;
       for (const f of [0.5, 0.3, 0.7, 0.15, 0.85]) {
@@ -3131,7 +3157,7 @@ function fitCanvas(rm) {
     for (const n of rm.nodes) if (n.x !== undefined) mv(n);
     for (const g of (rm.model && rm.model.groups) || []) if (g.x !== undefined) mv(g);
     for (const f of rm.frames) mv(f);
-    for (const r of rm.edges) { (r.pts || []).forEach(mv); if (r.lab) mv(r.lab); }
+    for (const r of rm.edges) { (r.pts || []).forEach(mv); (r.bez || []).forEach(mv); if (r.lab) mv(r.lab); }
     for (const rl of rm.rails || []) { mv(rl); (rl.bus || []).forEach(mv); (rl.dots || []).forEach(mv); }
     (rm.joins || []).forEach(mv);
     rm.width += ddx; rm.height += ddy;
@@ -3182,6 +3208,7 @@ async function layout(model, measure, ELK, opts) {
     ['rerouteSiblings', rm => rerouteBlocked(rm, null, true)],
     ['squareUp', rm => squareUp(rm)],
     ['sameSizeLines', rm => { if (!off.has('same')) sameSizeLines(rm, model); }],
+    ['rerouteCurves', rm => { if (curved) rerouteCurves(rm); }],
     ['placeLabels', rm => placeLabels(rm, measure)],
     ['roomForTitles', rm => roomForTitles(rm)],
     ['alignTitleEdges', rm => alignTitleEdges(rm)],
@@ -3189,11 +3216,15 @@ async function layout(model, measure, ELK, opts) {
     ['fitCanvas', rm => fitCanvas(rm)],
   ];
   const onStage = opts && opts.onStage;
+  // a data model's links are ELK's curves: the steps written for right-angled links (straightening, squaring, sliding
+  // ends, rerouting on the grid) leave them as ELK drew them; the labels, titles and canvas are still tidied
+  const curved = isDataModel(model);
+  const RIGHT_ANGLED = new Set(['centreParents', 'placeOnConcentrators', 'splitDecisions', 'spanSides', 'alignTierColumns', 'alignJogs', 'simplifySnakes', 'mergeHubs', 'rerouteBlocked', 'straightenSmallJogs', 'reorderEnds', 'spreadEnds', 'separateParallels', 'uncrossSteps', 'resolveOverlaps', 'slideToStraighten', 'rerouteSiblings', 'squareUp', 'sameSizeLines']);
   // steps switched off to measure what each one is worth (TRACE_SKIP=name,name)
   const skipped = new Set(((typeof process !== 'undefined' && process.env && process.env.TRACE_SKIP) || '').split(',').filter(Boolean));
   const finish = rm => {
     if (onStage) onStage('layout', rm);
-    for (const [name, step] of steps) { if (!skipped.has(name)) guarded(name, step, rm); if (onStage) onStage(name, rm); }
+    for (const [name, step] of steps) { if (!skipped.has(name) && !(curved && RIGHT_ANGLED.has(name))) guarded(name, step, rm); if (onStage) onStage(name, rm); }
     return rm;
   };
   // the ways of placing the zones are judged as they will be drawn: each tidied up, then costed
@@ -3215,7 +3246,7 @@ async function layout(model, measure, ELK, opts) {
   };
   const tidied = rm => {
     const labs = model.edges.map(e => [e, e.lab]), sizes = [...model.nodes.values()].map(n => [n, n.w, n.h]);
-    for (const [name, step] of steps) if (!skipped.has(name)) guarded(name, step, rm);
+    for (const [name, step] of steps) if (!skipped.has(name) && !(curved && RIGHT_ANGLED.has(name))) guarded(name, step, rm);
     for (const [e, lab] of labs) e.lab = lab;
     for (const [n, w, h] of sizes) { n.w = w; n.h = h; }
     return rm;
@@ -3687,7 +3718,7 @@ async function chooseLayout(model, measure, ELK, tidy) {
       // a link written forward (its source declared first) that the drawing runs backward goes against the story
       // as written (part 2, rule 8): of two layouts that cost the same, the one with fewer reads in the written order
       const at = new Map(rm.nodes.map(n => [n.id, n]));
-      const back = rm.edges.filter(({ e }) => { const A = at.get(e.a), B = at.get(e.b); if (!A || !B || e.a === e.b || order.indexOf(e.a) > order.indexOf(e.b)) return false; return flowH ? B.x + B.w <= A.x : B.y + B.h <= A.y; }).length;
+      const back = rm.edges.filter(({ e }) => { const A = at.get(e.a), B = at.get(e.b); if (!A || !B || e.a === e.b || isReference(e) || order.indexOf(e.a) > order.indexOf(e.b)) return false; return flowH ? B.x + B.w <= A.x : B.y + B.h <= A.y; }).length;
       const bends = rm.edges.reduce((t, e) => t + Math.max(0, e.pts.length - 2), 0);
       // judged by the drawing's own cost once tidied up, as every other choice of the engine (it used to count
       // bends only): the candidate itself is tidied, once its bends and back links are counted (the winner is placed
@@ -3872,6 +3903,11 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
   const fhOf = it => HIER && it.parent && it.parent.type === 'lane' ? it.parent.axis === 'h' : flowH;
   const sidesFor = fh => ({ IN: fh ? 'WEST' : 'NORTH', OUT: fh ? 'EAST' : 'SOUTH', PIN: fh ? 'NORTH' : 'WEST', POUT: fh ? 'SOUTH' : 'EAST' });
   for (const n of model.nodes.values()) if (n.kind === 'junction') n.barV = model.direction === 'RIGHT';
+  // a table's footer counts the tables it references and those that reference it (references: links into a key column)
+  for (const n of model.nodes.values()) if (n.kind === 'table') {
+    n.parentsN = new Set(model.edges.filter(e => e.a === n.id && e.bCol && e.b !== n.id).map(e => e.b)).size;
+    n.childrenN = new Set(model.edges.filter(e => e.b === n.id && e.bCol && e.a !== n.id).map(e => e.a)).size;
+  }
   for (const n of model.nodes.values()) sizeNode(n, measure);
   for (const f of model.frames.values()) { f.textW = f.title ? measure(f.title, FONT_TITLE) : 0; f.titleW = f.textW + (f.logo && f.title && logoData(f.logo) ? 16 : 0); }
 
@@ -4108,11 +4144,13 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
     if (!g && sn && sn.cols && colName) {
       // a link to a column leaves or enters the table level with that row
       const fh = fhOf(sn), { IN, OUT } = sidesFor(fh);
-      const side = end === 's' ? OUT : IN;
+      // (a reference runs against the flow: it leaves its table by the incoming side and reaches the key's table by
+      // the outgoing one)
+      const side = isReference(e) ? (end === 's' ? IN : OUT) : end === 's' ? OUT : IN;
       const i = sn.cols.findIndex(c => c.name === colName);
       const key = `${id}|${colName}|${end}`, L = colLooks.get(key) || [], cnt = L.length || 1, k = L.indexOf(looks(e, end));
       const spread = cnt > 1 ? (k - (cnt - 1) / 2) * Math.min(6, 14 / (cnt - 1)) : 0;
-      const along = fh ? sn.headH + i * sn.rowH + sn.rowH / 2 + spread : sn.w / 2 + spread;
+      const along = fh ? sn.rowTop + i * sn.rowH + sn.rowH / 2 + spread : sn.w / 2 + spread;
       const pid = `P${e.i}${end}`;
       const p = { id: pid, width: 0, height: 0, layoutOptions: { 'elk.port.side': side } };
       if (side === 'WEST') { p.x = 0; p.y = along; }
@@ -4174,7 +4212,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
     if (e.intra || e.rail) continue;
     const src = addPort(e, 's'), tgt = addPort(e, 't');
     e.srcBase = src; e.tgtBase = tgt;
-    const ee = { id: 'E' + e.i, sources: [src], targets: [tgt] };
+    const ee = isReference(e) ? { id: 'E' + e.i, sources: [tgt], targets: [src] } : { id: 'E' + e.i, sources: [src], targets: [tgt] };
     if (e.align) ee.layoutOptions = { 'elk.layered.priority.straightness': '100' };
     if (e.lab) {
 // ELK lesson: a label with empty text is never placed (it comes back at 0,0), so the real text is always passed.
@@ -4242,7 +4280,8 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
       'elk.algorithm': 'layered',
       'elk.direction': model.direction,
       'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-      'elk.edgeRouting': 'ORTHOGONAL',
+      'elk.edgeRouting': isDataModel(model) ? 'SPLINES' : 'ORTHOGONAL',
+      ...(isDataModel(model) ? { 'elk.layered.edgeRouting.splines.mode': 'CONSERVATIVE' } : {}),
       'elk.padding': '[top=16,left=16,bottom=16,right=16]',
       'elk.spacing.nodeNode': sp(30),
       'elk.layered.spacing.nodeNodeBetweenLayers': sp(44),
@@ -4300,7 +4339,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
 
   const byId = new Map((res.edges || []).map(e => [e.id, e]));
   for (const e of model.edges) {
-    let pts, lab = null;
+    let pts, lab = null, bez = null;
     if (e.intra) {
       ({ pts, lab } = intraRoute(e));
     } else {
@@ -4315,6 +4354,9 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
         if (!pts.length) pts.push(mv(s.startPoint));
         pts.push(...(s.bendPoints || []).map(mv), mv(s.endPoint));
       }
+      // a curve: ELK's points are its control points (three per piece), kept, and the route is the curve sampled
+      if (isDataModel(model) && e.a !== e.b && !e.stub && pts.length >= 4 && (pts.length - 1) % 3 === 0) { bez = pts; pts = sampleBez(bez); }
+      if (isReference(e)) { pts.reverse(); if (bez) bez.reverse(); }
       const viaPts = st => { const O = abs.get((st.T.type === 'lane' ? 'L:' : 'F:') + st.T.id); return [{ x: O.x + st.via.corner.x, y: O.y + st.via.corner.y }, { x: O.x + st.via.border.x, y: O.y + st.via.border.y }]; };
       if (e.stub && e.stub.s) pts.unshift(...(e.stub.s.via ? viaPts(e.stub.s).reverse() : [stubPoint(e.stub.s, pts[0])]));
       if (e.stub && e.stub.t) pts.push(...(e.stub.t.via ? viaPts(e.stub.t) : [stubPoint(e.stub.t, pts[pts.length - 1])]));
@@ -4343,7 +4385,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
         if (side === 'S') { pts = [{ x: cx - 12, y: n.y + n.h }, { x: cx - 12, y: n.y + n.h + R }, { x: cx + 12, y: n.y + n.h + R }, { x: cx + 12, y: n.y + n.h }]; if (e.lab) lab = { x: cx, y: n.y + n.h + R + 4, anchor: 'middle' }; }
       }
     }
-    rm.edges.push({ e, pts, lab });
+    rm.edges.push(bez ? { e, pts, lab, bez } : { e, pts, lab });
   }
   compactBridges(rm, model, flowH);
   if (!HIER) straightenSpans(rm, model, flowH);
@@ -4406,7 +4448,10 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
     }
     const sp2 = v => String(Math.round(v * S));
     const baseOpts = (pad, dirH) => ({
-      'elk.algorithm': 'layered', 'elk.direction': dirH ? 'RIGHT' : 'DOWN', 'elk.edgeRouting': 'ORTHOGONAL',
+      // (ELK lesson: the order of these options changes some layouts, so the routing keeps its place and a data
+      // model's spline mode comes after)
+      'elk.algorithm': 'layered', 'elk.direction': dirH ? 'RIGHT' : 'DOWN', 'elk.edgeRouting': isDataModel(model) ? 'SPLINES' : 'ORTHOGONAL',
+      ...(isDataModel(model) ? { 'elk.layered.edgeRouting.splines.mode': 'CONSERVATIVE' } : {}),
       'elk.padding': pad,
       'elk.spacing.nodeNode': sp2(30), 'elk.layered.spacing.nodeNodeBetweenLayers': sp2(44),
       'elk.spacing.edgeNode': sp2(18), 'elk.spacing.edgeEdge': sp2(14),
@@ -4572,7 +4617,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
         }
       }
       const edges = edgeEnds.map(([e, ends]) => {
-        const ee = { id: 'E' + e.i, sources: [ends.s], targets: [ends.t] };
+        const ee = isReference(e) ? { id: 'E' + e.i, sources: [ends.t], targets: [ends.s] } : { id: 'E' + e.i, sources: [ends.s], targets: [ends.t] };
         if (e.align) ee.layoutOptions = { 'elk.layered.priority.straightness': '100' };
         if (e.lab && !besideLabel(e)) ee.labels = [elkLabel(e)];
         return ee;
@@ -4832,6 +4877,185 @@ function bridgeAhead(n, model, flowH) {
 // (the first link of any kind when none comes in), taken from the text, never from where the layout happens to put
 // the zones: what the drawing says does not depend on it. When that zone does not end up before the bridge and level
 // with it, the bridge stays inside its own zone (it never straddles another border instead)
+// A reference: a link into a key column (orders.customer_id -> customers.id). Data models put the referenced table
+// first, parents before the tables that refer to them, as SchemaSpy does: ELK is given such a link from the key to the
+// reference, and the route it returns is turned back the way the link is written
+const isReference = e => !!e.bCol && e.a !== e.b;
+// A data model (every link ends on a table column) has curved links: ELK's own spline routing, which fans the
+// references into each key and goes round the tables in their way (SchemaSpy's look). A curved link keeps ELK's
+// control points (r.bez: a start, then three points per cubic piece) for drawing, and its route (r.pts) is the curve
+// sampled finely, so everything that reads a route (through a box, crossings, labels) reads the curve
+const isDataModel = model => model.edges.length > 0 && model.edges.every(e => e.rail || e.aCol || e.bCol);
+// A curved link through a table, or brushing one (ELK's spline between two columns can bow into a tall table), gets a
+// curve of its own, by the same rule as every curve of a data model: leaving its row level and reaching the other
+// level (the side each end is on says which way), first with a short pull, then a longer one; failing that round the
+// tables in its way, past both corners of each on the side nearer its straight course, in pieces level at every turn.
+// The first that touches no table is kept; when none does, ELK's stays
+function rerouteCurves(rm) {
+  const boxes = rm.nodes.filter(n => n.x !== undefined && n.kind !== 'junction');
+  const hit = (b, r, m = 8) => sampleBez(b, 16).some((p, i, P) => i && boxes.some(n => {
+    const g = n.id === r.e.a || n.id === r.e.b ? -2 : m;
+    const q = { x: (p.x + P[i - 1].x) / 2, y: (p.y + P[i - 1].y) / 2 };
+    return q.x > n.x - g && q.x < n.x + n.w + g && q.y > n.y - g && q.y < n.y + n.h + g;
+  }));
+  // a column referring to a key of its own table (a parent row): a bracket from one row to the other on the side of
+  // the table with fewer links, so it never runs under the table nor among the links reaching it
+  for (const r of rm.edges) {
+    const e = r.e, n = e.a === e.b && e.aCol && e.bCol && !e.stub && boxes.find(m => m.id === e.a);
+    if (!n || !n.cols) continue;
+    const i1 = n.cols.findIndex(c => c.name === e.aCol), i2 = n.cols.findIndex(c => c.name === e.bCol);
+    if (i1 < 0 || i2 < 0) continue;
+    const rowY = i => n.y + n.rowTop + i * n.rowH + n.rowH / 2;
+    const y1 = rowY(i1) + (i1 === i2 ? -4 : 0), y2 = rowY(i2) + (i1 === i2 ? 4 : 0);
+    const ends = x => rm.edges.filter(o => o !== r && o.pts && (o.e.a === n.id || o.e.b === n.id) &&
+      [o.pts[0], o.pts[o.pts.length - 1]].some(p => Math.abs(p.x - x) < 1.5 && p.y > n.y && p.y < n.y + n.h)).length;
+    const K = Math.max(60, Math.abs(y2 - y1) * 0.6);
+    const tryOn = d => { const x0 = d > 0 ? n.x + n.w : n.x; return [{ x: x0, y: y1 }, { x: x0 + d * K, y: y1 }, { x: x0 + d * K, y: y2 }, { x: x0, y: y2 }]; };
+    const order = ends(n.x + n.w) <= ends(n.x) ? [1, -1] : [-1, 1];
+    const b = order.map(tryOn).find(b => !hit(b, r)) || tryOn(order[0]);
+    const d = b[1].x > b[0].x ? 1 : -1;
+    r.bez = b; r.pts = sampleBez(b);
+    if (e.lab) r.lab = { x: b[0].x + d * (K * 0.75 + 6), y: (y1 + y2) / 2 - e.lab.h / 2, anchor: d > 0 ? 'start' : 'end' };
+  }
+  for (const r of rm.edges) {
+    if (!r.bez || !hit(r.bez, r) || r.e.a === r.e.b) continue;
+    const A = boxes.find(n => n.id === r.e.a), B = boxes.find(n => n.id === r.e.b);
+    if (!A || !B) continue;
+    const p0 = r.bez[0], p3 = r.bez[r.bez.length - 1];
+    const d0 = Math.abs(p0.x - A.x) < 1.5 ? -1 : 1, d3 = Math.abs(p3.x - B.x) < 1.5 ? -1 : 1;
+    let got = null;
+    for (const f of [0.45, 0.7, 1]) {
+      const k = Math.max(60, Math.abs(p3.x - p0.x) * f);
+      const b = [p0, { x: p0.x + d0 * k, y: p0.y }, { x: p3.x + d3 * k, y: p3.y }, p3];
+      if (!hit(b, r)) { got = b; break; }
+    }
+    if (!got) {
+      const obst = [];
+      let way = [];
+      for (let round = 0; round < 6 && !got; round++) {
+        const pts = [p0, ...way, p3], b = [p0];
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], c = pts[i], k = Math.max(30, Math.abs(c.x - a.x) * 0.5);
+          const da = i === 1 ? d0 : Math.sign(c.x - a.x) || 1, dc = i === pts.length - 1 ? d3 : Math.sign(a.x - c.x) || -1;
+          b.push({ x: a.x + da * k, y: a.y }, { x: c.x + dc * k, y: c.y }, c);
+        }
+        const blocking = boxes.find(n => n.id !== r.e.a && n.id !== r.e.b && sampleBez(b, 16).some(p => p.x > n.x - 8 && p.x < n.x + n.w + 8 && p.y > n.y - 8 && p.y < n.y + n.h + 8));
+        if (!hit(b, r)) { got = b; break; }
+        if (!blocking || obst.includes(blocking)) break;
+        obst.push(blocking);
+        // past both corners of each table in the way, on the side nearer the straight course, in the order met
+        way = obst.slice().sort((u, v) => (u.x - v.x) * Math.sign(p3.x - p0.x)).flatMap(n => {
+          const cx = n.x + n.w / 2, ly = p0.y + (p3.y - p0.y) * (cx - p0.x) / ((p3.x - p0.x) || 1);
+          const wy = Math.abs(n.y + n.h - ly) <= Math.abs(n.y - ly) ? n.y + n.h + 22 : n.y - 22;
+          const xs = [n.x - 22, n.x + n.w + 22].sort((u, v) => (u - v) * Math.sign(p3.x - p0.x));
+          return xs.map(x => ({ x, y: wy }));
+        });
+      }
+    }
+    if (got) { r.bez = got; r.pts = sampleBez(got); }
+  }
+  // links into one key leave ELK's curve level and run together a while before they part: each arrives instead at a
+  // small angle of its own, the angles shared out in the order the links come from (the height of the curve's last
+  // turn before the key), so they meet only at the key and never cross there; an angle that would touch a table is not
+  // taken. The same at a reference row that two links leave (two columns of one row referring out)
+  // (grouped by table, side and row: ELK may set the ends on one row a few pixels apart)
+  const eased = new Set();
+  const groups = new Map(), rowOf = (n, y) => n && n.cols ? Math.max(0, Math.min(n.cols.length - 1, Math.floor((y - n.y - n.rowTop) / n.rowH))) : Math.round(y);
+  for (const r of rm.edges) if (r.bez) for (const end of [0, 1]) {
+    const p = end ? r.bez[r.bez.length - 1] : r.bez[0], id = end ? r.e.b : r.e.a, n = boxes.find(q => q.id === id);
+    // (links share a stretch when they look alike where they share it: same dashes and colour, and the same mark at
+    // this end, a key's bar or an arrowhead; what they show at their other ends does not matter here (the owner, 2026-12-02))
+    const c = (r.e.tags || []).map(t => CARD_RE.exec(t)).find(Boolean);
+    const look = [r.e.dashed, (r.e.tags || []).filter(t => /^(ok|bad|muted)$/.test(t)).join(','), c ? c[end ? 2 : 1] : '', end ? r.e.end : r.e.start].join('|');
+    const k = Math.round(p.x) + ',' + rowOf(n, p.y) + ',' + id + ',' + look;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push({ r, end });
+  }
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    // where each comes from: the last point the curve passes before this end
+    const from = ({ r, end }) => end ? r.bez[Math.max(0, r.bez.length - 4)].y : r.bez[Math.min(r.bez.length - 1, 3)].y;
+    g.sort((u, v) => from(u) - from(v));
+    // they share a short straight stretch in front of the table (which carries the one mark they share) and join it as
+    // railway tracks join at a switch: each curve comes in level, so it runs into the stretch with no corner, and the
+    // links read as one line parting into several. Arriving at angles, the curves would meet in a point that reads as
+    // an arrowhead or a crow's foot
+    const STUB = 24;
+    g.forEach(m => {
+      let b = m.r.bez.map(p => ({ ...p }));
+      if (!m.end) b.reverse();
+      const n = rm.nodes.find(q => q.id === (m.end ? m.r.e.b : m.r.e.a)), out = n && Math.abs(b[b.length - 1].x - n.x) < 1.5 ? -1 : 1;
+      // (all of them end on the row's centre, as one line)
+      const e = b[b.length - 1] = n && n.cols ? { x: b[b.length - 1].x, y: n.y + n.rowTop + (rowOf(n, b[b.length - 1].y) + 0.5) * n.rowH } : b[b.length - 1];
+      const s0 = { x: e.x + out * STUB, y: e.y };
+      b = easeIn(b, s0, out);
+      b.push({ x: s0.x - out * STUB / 3, y: e.y }, { x: s0.x - out * 2 * STUB / 3, y: e.y }, e);
+      if (!m.end) b.reverse();
+      if (!hit(b, m.r, 4)) { m.r.bez = b; m.r.pts = sampleBez(b); eased.add(m.r.e.i + ',' + m.end); }
+    });
+  }
+  // every other end at a table comes in the same way, level and gently: a curve climbing steeply to the last moment
+  // would hook into the row (a link referring to its own table is a bracket already)
+  for (const r of rm.edges) if (r.bez && r.e.a !== r.e.b) for (const end of [0, 1]) {
+    if (eased.has(r.e.i + ',' + end)) continue;
+    let b = r.bez.map(p => ({ ...p }));
+    if (!end) b.reverse();
+    const n = boxes.find(q => q.id === (end ? r.e.b : r.e.a)), z = b[b.length - 1];
+    if (!n || !n.cols || !(Math.abs(z.x - n.x) < 1.5 || Math.abs(z.x - n.x - n.w) < 1.5)) continue;
+    b = easeIn(b, z, Math.abs(z.x - n.x) < 1.5 ? -1 : 1);
+    if (!end) b.reverse();
+    if (!hit(b, r, 4)) { r.bez = b; r.pts = sampleBez(b); }
+  }
+}
+// A curve made to end at s0 coming in level, from the side out (+1: from the right), with room to flatten: it is cut
+// where it stands far enough from s0 to come down to it gently (at least 48px out, and more the higher it has to come
+// down, up to 120px), and from there one S-shaped piece takes it in. Too short to cut, its last control point is only
+// made level
+function easeIn(b, s0, out) {
+  b = b.map(p => ({ ...p }));
+  const cut = cutBez(b, p => (p.x - s0.x) * out >= Math.max(48, Math.min(120, 1.3 * Math.abs(p.y - s0.y))));
+  if (cut) {
+    const { head, Q, T } = cut, k = Math.abs(Q.x - s0.x) * 0.5;
+    return [...head, { x: Q.x + T.x * k, y: Q.y + T.y * k }, { x: s0.x + out * k, y: s0.y }, { ...s0 }];
+  }
+  b[b.length - 1] = { ...s0 };
+  const P = b[b.length - 4], c = b[b.length - 2], room = (P.x - s0.x) * out;
+  c.x = s0.x + out * Math.max(0, room * 0.6); c.y = s0.y;
+  return b;
+}
+// A curve (a start, then three points per cubic piece) cut at the point nearest its end, going back along it, where
+// ok(point) holds: the part before it (its points, ending on that point), the point, and the way the curve runs there
+// (a unit vector, toward the end). Null when no point of it will do
+function cutBez(b, ok, per = 24) {
+  const at = (p0, p1, p2, p3, t) => {
+    const u = 1 - t, l = (a, c) => ({ x: a.x * u + c.x * t, y: a.y * u + c.y * t });
+    const a = l(p0, p1), m = l(p1, p2), c = l(p2, p3), d = l(a, m), f = l(m, c), q = l(d, f);
+    return { left: [a, d, q], q, dir: { x: f.x - d.x, y: f.y - d.y } };
+  };
+  for (let j = (b.length - 1) / 3 - 1; j >= 0; j--) {
+    const [p0, p1, p2, p3] = b.slice(3 * j, 3 * j + 4);
+    for (let k = per; k >= 0; k--) {
+      const s = at(p0, p1, p2, p3, k / per);
+      if (!ok(s.q)) continue;
+      let T = s.dir, len = Math.hypot(T.x, T.y);
+      if (len < 1e-6) { T = { x: p3.x - p0.x, y: p3.y - p0.y }; len = Math.hypot(T.x, T.y) || 1; }
+      const head = k === 0 ? b.slice(0, 3 * j + 1).map(p => ({ ...p })) : [...b.slice(0, 3 * j + 1).map(p => ({ ...p })), ...s.left];
+      return { head, Q: s.q, T: { x: T.x / len, y: T.y / len } };
+    }
+  }
+  return null;
+}
+function sampleBez(b, per = 12) {
+  const out = [{ ...b[0] }];
+  for (let i = 1; i + 2 < b.length; i += 3) {
+    const p0 = b[i - 1], p1 = b[i], p2 = b[i + 1], p3 = b[i + 2];
+    for (let k = 1; k <= per; k++) {
+      const t = k / per, u = 1 - t;
+      out.push({ x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x, y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y });
+    }
+  }
+  return out;
+}
 function bridgeZone(n, model) {
   const F = frameOfItem(n);
   if (!F) return null;
@@ -4917,7 +5141,7 @@ function compactBridges(rm, model, flowH) {
     };
     for (const n of model.nodes.values()) if (n[A] !== undefined) mv(n);
     for (const g of model.groups) if (g[A] !== undefined) mv(g);
-    for (const { pts, lab } of rm.edges) { pts.forEach(mv); if (lab) mv(lab); }
+    for (const { pts, lab, bez } of rm.edges) { pts.forEach(mv); (bez || []).forEach(mv); if (lab) mv(lab); }
     for (const fr of rm.frames) mv(fr);
     if (flowH) rm.width -= d; else rm.height -= d;
   }
@@ -5383,6 +5607,13 @@ function overlapSeg(a, b, c, d, near = 4) {
   return false;
 }
 // How many times a path crosses other links (proper crossings of orthogonal stretches).
+// Whether two segments of any slope cross (each strictly inside the other, not at an end): for curves, sampled
+function anyCross(a, b, c, d) {
+  const den = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x);
+  if (Math.abs(den) < 1e-9) return false;
+  const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / den, u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / den;
+  return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6;
+}
 function crossSeg(a, b, c, d) {
   const h1 = Math.abs(a.y - b.y) < 0.5, h2 = Math.abs(c.y - d.y) < 0.5;
   if (h1 === h2) return false;
@@ -5631,7 +5862,7 @@ function fitFrames(rm, model, flowH) {
     const mv = o => { o.x += dx; o.y += dy; };
     for (const n of model.nodes.values()) if (n.x !== undefined) mv(n);
     for (const g of model.groups) if (g.x !== undefined) mv(g);
-    for (const { pts, lab } of rm.edges) { pts.forEach(mv); if (lab) mv(lab); }
+    for (const { pts, lab, bez } of rm.edges) { pts.forEach(mv); (bez || []).forEach(mv); if (lab) mv(lab); }
     for (const fr of rm.frames) mv(fr);
     rm.width += dx; rm.height += dy;
   }
@@ -5688,6 +5919,7 @@ function diagramCSS(p, scope) {
     `${s}.thead{fill:${p.engine}}${s}.tsep{fill:none;stroke:${p.soft};stroke-width:1}${s}.tframe{fill:none;stroke:${p.line};stroke-width:1.2}` +
     `${s}.tframe.ok{stroke:${p.ok};stroke-width:1.6}${s}.tframe.bad{stroke:${p.bad};stroke-width:1.6}${s}.tframe.muted{stroke:${p.soft}}` +
     `${s}.mk{font-size:9px;font-weight:700;letter-spacing:.03em}${s}.cn{font-size:12px;font-weight:400}${s}.cn.pk{font-weight:700}${s}.ct{font-size:11px}` +
+    `${s}.keyf circle{fill:${p.line};stroke:${p.line};stroke-width:1.2}${s}.keyo circle{fill:${p.panel};stroke:${p.line};stroke-width:1.2}${s}.keyf path,${s}.keyo path{fill:none;stroke:${p.line};stroke-width:1.3}` +
     `${s}.ico{fill:none;stroke:${p.line};stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}` +
     `${s}.logo{fill:${p.line};stroke:none}${s}.logo-soft{fill:${p.muted};stroke:none}` +
     `${s}.mki{fill:none;stroke:${p.muted};stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}` +
@@ -5749,26 +5981,38 @@ function shorten(pts, atStart, atEnd, by = 1.5) {
   return p;
 }
 
+// A table, row by row as SchemaSpy draws one: its name over a rule, each column with a key mark (a filled key on a
+// primary key, an open one on a foreign key), its name (bold on a primary key) and its type in grey on the right, and
+// a footer with the tables it references (< n) and those that reference it (n >)
+function keyMark(x, y, filled) {
+  return `<g class="${filled ? 'keyf' : 'keyo'}"><circle cx="${r1(x + 3.5)}" cy="${r1(y)}" r="3"/><path d="M${r1(x + 6.5)} ${r1(y)}H${r1(x + 12)}M${r1(x + 10)} ${r1(y)}v3M${r1(x + 12)} ${r1(y)}v2.5"/></g>`;
+}
 function tableSVG(n) {
   const out = [];
   const cls = ['box'];
   for (const t of n.tags) cls.push(t);
   const c = cls.join(' ');
   const x = n.x, y = n.y, w = n.w, h = n.h;
-  out.push(`<rect class="${c}" x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="6"/>`);
-  out.push(`<rect class="thead" x="${r1(x + 0.6)}" y="${r1(y + 0.6)}" width="${w - 1.2}" height="${n.headH - 0.6}" rx="5.4"/>`);
-  if (n.cols.length) out.push(`<rect class="thead" x="${r1(x + 0.6)}" y="${r1(y + n.headH - 6)}" width="${w - 1.2}" height="6"/>`, `<path class="tsep" d="M${r1(x)} ${r1(y + n.headH)}H${r1(x + w)}"/>`);
-  let tx = x + 14;
+  out.push(`<rect class="${c}" x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="8"/>`);
+  if (n.cols.length) out.push(`<path class="tsep" d="M${r1(x)} ${r1(y + n.headH)}H${r1(x + w)}"/>`);
+  let tx = x + 12;
   if (n.iconMarkup) { out.push(`<g class="ico" transform="translate(${r1(x + 12)} ${r1(y + (n.headH - ICON_SIZE) / 2)}) scale(${r1(ICON_SIZE / 24 * 1000) / 1000})">${n.iconMarkup}</g>`); tx = x + 12 + ICON_SIZE + 8; }
   out.push(`<text class="name fg" x="${r1(tx)}" y="${r1(y + 19.5)}">${esc(n.name)}</text>`);
   n.cols.forEach((col, i) => {
-    const ry = y + n.headH + i * n.rowH;
-    const marks = col.marks.filter(m => MARK_TEXT[m]).map(m => MARK_TEXT[m]).join(' ');
-    if (marks) out.push(`<text class="mk muted" x="${r1(x + 12)}" y="${r1(ry + 15.5)}">${marks}</text>`);
-    out.push(`<text class="cn fg${col.marks.includes('pk') ? ' pk' : ''}" x="${r1(x + 12 + n.markW)}" y="${r1(ry + 15.5)}">${esc(col.name)}</text>`);
-    if (col.type) out.push(`<text class="ct muted" x="${r1(x + w - 12)}" y="${r1(ry + 15)}" text-anchor="end">${esc(col.type + (col.marks.includes('null') ? '?' : ''))}</text>`);
+    const ry = y + n.rowTop + i * n.rowH, my = ry + n.rowH / 2;
+    if (col.marks.includes('pk')) out.push(keyMark(x + 10, my, true));
+    else if (col.marks.includes('fk')) out.push(keyMark(x + 10, my, false));
+    else if (col.marks.includes('unique')) out.push(`<text class="mk muted" x="${r1(x + 10)}" y="${r1(my + 3.5)}">UQ</text>`);
+    out.push(`<text class="cn fg${col.marks.includes('pk') ? ' pk' : ''}" x="${r1(x + 10 + n.markW)}" y="${r1(my + 4.5)}">${esc(col.name)}</text>`);
+    if (col.type) out.push(`<text class="ct muted" x="${r1(x + w - 12)}" y="${r1(my + 4)}" text-anchor="end">${esc(col.type + (col.marks.includes('null') ? '?' : ''))}</text>`);
   });
-  out.push(`<rect class="tframe ${n.tags.join(' ')}" x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="6"/>`);
+  if (n.footH) {
+    const fy = y + h - n.footH;
+    out.push(`<path class="tsep" d="M${r1(x)} ${r1(fy)}H${r1(x + w)}"/>`);
+    if (n.parentsN) out.push(`<text class="ct muted" x="${r1(x + 10)}" y="${r1(fy + 15)}">&lt; ${n.parentsN}</text>`);
+    if (n.childrenN) out.push(`<text class="ct muted" x="${r1(x + w - 10)}" y="${r1(fy + 15)}" text-anchor="end">${n.childrenN} &gt;</text>`);
+  }
+  out.push(`<rect class="tframe ${n.tags.join(' ')}" x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="8"/>`);
   return out.join('');
 }
 
@@ -6550,6 +6794,21 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     // the links of one bus share stretches (the trunk, the bus line): the first draws them, the others only what is
     // theirs, so the shared stretches are drawn once (dashes drawn over each other read heavier, almost solid)
     let drawn = false;
+    if (r.bez) {
+      // (an arrowhead turns with the line where it ends, and ELK's last control point can stand on the end itself,
+      // where a curve has no direction: a curve with an arrowhead ends in a short level piece, square to the table's
+      // side and a little short of it, as a right-angled link does)
+      const b = r.bez.map(p => ({ ...p })), last = b.length - 1;
+      const sideOf = (p, id) => { const n = rm.nodes.find(m => m.id === id); return n && Math.abs(p.x - n.x) < 1.5 ? -1 : 1; };
+      const tail = [];
+      if (!card && (e.end || xEnd)) { const o = sideOf(b[last], e.b), z = b[last]; tail.push({ x: z.x + o * 1.5, y: z.y }); b[last] = { x: z.x + o * 8, y: z.y }; if (b[last - 1].x * o < b[last].x * o) b[last - 1] = { x: b[last].x + o * 4, y: z.y }; }
+      if (!card && e.start) { const o = sideOf(b[0], e.a), z = b[0]; b[0] = { x: z.x + o * 8, y: z.y }; if (b[1].x * o < b[0].x * o) b[1] = { x: b[0].x + o * 4, y: z.y }; }
+      let d = !card && e.start ? `M${r1(r.bez[0].x + sideOf(r.bez[0], e.a) * 1.5)} ${r1(r.bez[0].y)} L${r1(b[0].x)} ${r1(b[0].y)}` : `M${r1(b[0].x)} ${r1(b[0].y)}`;
+      for (let i = 1; i + 2 < b.length; i += 3) d += ` C${r1(b[i].x)} ${r1(b[i].y)} ${r1(b[i + 1].x)} ${r1(b[i + 1].y)} ${r1(b[i + 2].x)} ${r1(b[i + 2].y)}`;
+      for (const p of tail) d += ` L${r1(p.x)} ${r1(p.y)}`;
+      body.push(`<path class="${cls.join(' ')}" d="${d}"${mk}/>`);
+      drawn = true;
+    }
     if (r.merged && !card) {
       const key = [r.mergeHub, cls.join(' ')].join('|');
       const covered = busDrawn.get(key);
@@ -6575,7 +6834,13 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       body.push(`<path class="${cls.join(' ')}" d="${roundPath([...hp].reverse(), 7, hops && hops.map(h => [...h].reverse()).reverse(), rm.joins)}"${rmk}/>`);
     } else
     body.push(`<path class="${cls.join(' ')}" d="${roundPath(hp, 7, hopsFor(r), r.merged ? rm.joins : null)}"${mk}/>`);
-    if (card && pts.length > 1) { body.push(cardinalitySVG(pts[0], pts[1], card[1]), cardinalitySVG(pts[pts.length - 1], pts[pts.length - 2], card[2])); }
+    // (a curve's marks stand square to the table's side, along the row: the links into one key, each arriving at its
+    // own angle, then share one mark there)
+    const square = (p, id) => { const n = rm.nodes.find(m => m.id === id); return n && Math.abs(p.x - n.x) < 1.5 ? { x: p.x - 12, y: p.y } : { x: p.x + 12, y: p.y }; };
+    if (card && pts.length > 1) {
+      if (r.bez) body.push(cardinalitySVG(pts[0], square(pts[0], e.a), card[1]), cardinalitySVG(pts[pts.length - 1], square(pts[pts.length - 1], e.b), card[2]));
+      else body.push(cardinalitySVG(pts[0], pts[1], card[1]), cardinalitySVG(pts[pts.length - 1], pts[pts.length - 2], card[2]));
+    }
     if (lab && e.lab) {
       // in a sequence a message label usually spans lifelines: a halo is too thin to hide them, so the label
       // gets a ground of the page's colour
@@ -6806,7 +7071,7 @@ function alongBorders(rm) {
 // Whether link r, drawn along pts, turns right against its box: its first or last stretch under 10px reads as touching
 // it. A table, a span box and a junction place their links themselves, and the branches of a bus start on its line
 function turnsAtBox(rm, r, pts) {
-  if (!pts || r.merged || r.e.a === r.e.b || r.e.rail || r.e.lifeline || r.e.divider) return false;
+  if (!pts || r.bez || r.merged || r.e.a === r.e.b || r.e.rail || r.e.lifeline || r.e.divider) return false;
   const q = simplifyPts(pts), L = q.length, len = (u, v) => Math.abs(u.x - v.x) + Math.abs(u.y - v.y);
   if (L < 3) return false;
   const fixed = id => { const n = rm.nodes.find(m => m.id === id && m.x !== undefined); return !n || n.cols || n.span || n.kind === 'junction'; };
@@ -6830,7 +7095,7 @@ function drawingFaults(rm) {
     if (!r.pts || r.e.rail || r.e.lifeline || r.e.divider) continue;
     for (let i = 1; i < r.pts.length; i++) {
       const a = r.pts[i - 1], b = r.pts[i];
-      if (!(Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5)) out.slanted++;
+      if (!r.bez && !(Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5)) out.slanted++;
       for (const n of ns) if (n.id !== r.e.a && n.id !== r.e.b && Math.min(a.x, b.x) < n.x + n.w - 1 && n.x + 1 < Math.max(a.x, b.x) && Math.min(a.y, b.y) < n.y + n.h - 1 && n.y + 1 < Math.max(a.y, b.y)) out.through++;
     }
     if (turnsAtBox(rm, r, r.pts)) out.hug++;
@@ -6846,7 +7111,7 @@ function snapshotDrawing(rm, model) {
     nodes: rm.nodes.map(n => [n, n.x, n.y, n.w, n.h]),
     groups: ((model && model.groups) || []).map(g => [g, g.x, g.y, g.w, g.h]),
     frames: rm.frames.map(f => [f, FRAME_KEYS.map(k => f[k])]),
-    edges: rm.edges.map(r => [r, r.pts && r.pts.map(p => ({ ...p })), r.lab && { ...r.lab }, r.merged, r.mergeHub, r.mergeRep, r.endLabs, r.e.lab]),
+    edges: rm.edges.map(r => [r, r.pts && r.pts.map(p => ({ ...p })), r.lab && { ...r.lab }, r.merged, r.mergeHub, r.mergeRep, r.endLabs, r.e.lab, r.bez && r.bez.map(p => ({ ...p }))]),
     edgeList: rm.edges.slice(),
     rails: (rm.rails || []).map(rl => [rl, rl.x, rl.y, rl.w, rl.h, rl.bus && rl.bus.map(p => ({ ...p })), rl.dots && rl.dots.map(p => ({ ...p }))]),
   };
@@ -6858,7 +7123,7 @@ function restoreDrawing(s) {
   for (const [g, x, y, w, h] of s.groups) Object.assign(g, { x, y, w, h });
   for (const [f, vals] of s.frames) FRAME_KEYS.forEach((k, i) => { if (vals[i] === undefined) delete f[k]; else f[k] = vals[i]; });
   rm.edges = s.edgeList;
-  for (const [r, pts, lab, merged, hub, rep, endLabs, elab] of s.edges) Object.assign(r, { pts, lab, merged, mergeHub: hub, mergeRep: rep, endLabs }), r.e.lab = elab;
+  for (const [r, pts, lab, merged, hub, rep, endLabs, elab, bez] of s.edges) { Object.assign(r, { pts, lab, merged, mergeHub: hub, mergeRep: rep, endLabs }); r.e.lab = elab; if (bez) r.bez = bez; else delete r.bez; }
   for (const [rl, x, y, w, h, bus, dots] of s.rails) Object.assign(rl, { x, y, w, h, bus, dots });
 }
 
@@ -6884,7 +7149,8 @@ function drawingCost(rm) {
   for (const r of E) for (const [a, b] of segsOf(r)) cost += (Math.abs(b.x - a.x) + Math.abs(b.y - a.y)) / 100;
   for (const r of E) {
     const S = segsOf(r);
-    for (const pc of pieces.get(r)) cost += Math.max(0, pc.length - 2);
+    // (a curve has no bends: it is one smooth line)
+    if (!r.bez) for (const pc of pieces.get(r)) cost += Math.max(0, pc.length - 2);
     // a link running across half the page and more (the return links of a strip folded into rows)
     if (S.reduce((t, [a, b]) => t + Math.abs(b.x - a.x) + Math.abs(b.y - a.y), 0) > longest) cost += 3;
     if (S.some(([a, b]) => rm.nodes.some(n => n.x !== undefined && n.id !== r.e.a && n.id !== r.e.b && hit(a, b, n, -1)))) cost += 10;
@@ -6923,8 +7189,10 @@ function drawingCost(rm) {
     const A = E[i], B = E[j];
     if (A.e.a === B.e.a || A.e.a === B.e.b || A.e.b === B.e.a || A.e.b === B.e.b) continue;
     const SA = segsOf(A), SB = segsOf(B);
-    // a crossing: 5 (the owner: a drawing with one more crossing read worse than the score said at 3)
-    for (const [a0, a1] of SA) for (const [b0, b1] of SB) if (X(a0, a1, b0, b1)) cost += 5;
+    // a crossing: 5 (the owner: a drawing with one more crossing read worse than the score said at 3); between two
+    // curves, or a curve and a line, wherever their pieces meet
+    const XX = A.bez || B.bez ? anyCross : X;
+    for (const [a0, a1] of SA) for (const [b0, b1] of SB) if (XX(a0, a1, b0, b1)) cost += 5;
   }
   for (const r of E) {
     if (!r.lab || !r.e.lab) continue;
@@ -6959,7 +7227,8 @@ function drawingCost(rm) {
     const at = new Map(rm.nodes.filter(n => n.x !== undefined).map(n => [n.id, n]));
     for (const r of E) {
       const A = at.get(r.e.a), B = at.get(r.e.b);
-      if (!A || !B || r.e.lifeline || !(order.get(r.e.a) < order.get(r.e.b))) continue;
+      // (a reference runs back to its key on purpose: parents stand first)
+      if (!A || !B || r.e.lifeline || isReference(r.e) || !(order.get(r.e.a) < order.get(r.e.b))) continue;
       // (a strip folded into rows reads row by row: a link to a later row goes forward, wherever it points)
       const before = rm.folded && flowH ? B.y + B.h <= A.y || (B.y < A.y + A.h && A.y < B.y + B.h && B.x + B.w <= A.x) : flowH ? B.x + B.w <= A.x : B.y + B.h <= A.y;
       if (before) cost += 10;
@@ -7020,4 +7289,4 @@ async function compile(src, measure, ELK, opts) {
   return { model, rm, errors: [], warnings: [...iconsFailed.map(n => `Could not load the icon "${n}" (offline?), drawn without it.`), ...(model.parseNotes || []), ...(rm.notes || []), ...(model.alignNotes || []), ...(model.tree && !isTree(model) ? ['tree: this diagram is not a hierarchy (one root, every node with one parent at most, no decision, no reversed or self link, four nodes or more), so it is drawn as usual'] : [])], svg: render(rm, opts), standalone: theme => render(rm, { ...opts, standalone: true, theme: typeof theme === 'string' ? theme : null }) };
 }
 
-if (typeof module !== 'undefined') module.exports = { measureText, drawingCost, labelBox, onOwnLink, tuneLayout, withoutTuned, withTuned, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };
+if (typeof module !== 'undefined') module.exports = { measureText, drawingCost, labelBox, onOwnLink, anyCross, tuneLayout, withoutTuned, withTuned, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };

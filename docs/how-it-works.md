@@ -609,8 +609,35 @@ Boxes side by side take the height of the tallest, boxes one above the other the
 
 </details>
 
+<!-- step: rerouteCurves -->
+### 20. Curves round the tables
+
+In a data model, a curve through a table goes round it; references to one key share a short straight stretch before it and part from it smoothly, as tracks at a switch; every curve comes into its row level; a column pointing into its own table is a bracket on its freer side.
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td valign="top"><img src="images/algo/rerouteCurves.sketch-before.png" alt="Curves round the tables, sketched: before" width="100%"></td>
+<td valign="top"><img src="images/algo/rerouteCurves.sketch-after.png" alt="Curves round the tables, sketched: after" width="100%"></td>
+</tr>
+</table>
+
+<details><summary>In a real diagram</summary>
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td valign="top"><img src="images/algo/rerouteCurves.before.png" alt="Curves round the tables: before" width="100%"></td>
+<td valign="top"><img src="images/algo/rerouteCurves.after.png" alt="Curves round the tables: after" width="100%"></td>
+</tr>
+</table>
+
+<sub>From [Orders data model](#examples-playground-data-model-trace), the clearest case among the diagrams in `examples/`.</sub>
+
+</details>
+
 <!-- step: placeLabels -->
-### 20. Labels placed
+### 21. Labels placed
 
 Each label goes beside its link where it covers nothing; with no room there, on its link, turned along it, or as a number listed under the drawing.
 
@@ -637,7 +664,7 @@ Each label goes beside its link where it covers nothing; with no room there, on 
 </details>
 
 <!-- step: roomForTitles -->
-### 21. Room for titles
+### 22. Room for titles
 
 A link through the title corner slides along its box; failing that, the zone grows a band for its title; when nothing makes room, the title turns up the zone's side.
 
@@ -664,7 +691,7 @@ A link through the title corner slides along its box; failing that, the zone gro
 </details>
 
 <!-- step: alignTitleEdges -->
-### 22. Titles in line
+### 23. Titles in line
 
 Zones side by side put their titles on the same edge.
 
@@ -691,7 +718,7 @@ Zones side by side put their titles on the same edge.
 </details>
 
 <!-- step: sameTitleCorners -->
-### 23. Titles alike at each depth
+### 24. Titles alike at each depth
 
 The zones at one depth of nesting take the same orientation and place: one corner for all, else all turned up the side.
 
@@ -718,7 +745,7 @@ The zones at one depth of nesting take the same orientation and place: one corne
 </details>
 
 <!-- step: fitCanvas -->
-### 24. Cut to size
+### 25. Cut to size
 
 The drawing is cut to what it holds, with a margin.
 
@@ -1448,6 +1475,62 @@ ja-http -> gr-srv : localhost:16686/api
 os-http -> gr-srv : localhost:9200/api
 ja-http -> ja-b : localhost:16686/search
 gr-http -> gr-b : localhost:3000/dashboard
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-playground-data-model-trace"></a>
+**Orders data model** (`examples/playground/data-model.trace`)
+
+<!-- source examples/playground/data-model.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Orders data model"
+
+table customers "Customers" {
+  id uuid pk
+  email text unique
+  name text
+  deleted_at timestamptz null
+}
+
+table orders "Orders" {
+  id uuid pk
+  customer_id uuid fk
+  placed_at timestamptz
+  status text
+  total numeric(10,2)
+}
+
+table order_items "Order items" {
+  order_id uuid pk fk
+  line int pk
+  product_id uuid fk
+  qty int
+  unit_price numeric(10,2)
+}
+
+table products "Products" {
+  id uuid pk
+  sku text unique
+  name text
+  price numeric(10,2)
+}
+
+table payments "Payments" {
+  id uuid pk
+  order_id uuid fk
+  amount numeric(10,2)
+  provider_ref text null
+}
+
+orders.customer_id -> customers.id [n-1] : placed by
+order_items.order_id -> orders.id [n-1] : part of
+order_items.product_id -> products.id [n-1] : sells
+payments.order_id -> orders.id [0n-1] : pays for
+audit_log --> orders.id : refers to, no foreign key
 ```
 
 </details>

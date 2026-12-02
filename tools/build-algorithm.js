@@ -37,6 +37,7 @@ const STEPS = [
   ['rerouteSiblings', 'A second look', 'A link crossing a sibling of its own node is routed again, kept only if it crosses less.'],
   ['squareUp', 'Square', 'Every stretch is made exactly horizontal or vertical.'],
   ['sameSizeLines', 'Lined-up boxes the same size', 'Boxes side by side take the height of the tallest, boxes one above the other the width of the widest.'],
+  ['rerouteCurves', 'Curves round the tables', 'In a data model, a curve through a table goes round it; references to one key share a short straight stretch before it and part from it smoothly, as tracks at a switch; every curve comes into its row level; a column pointing into its own table is a bracket on its freer side.'],
   ['placeLabels', 'Labels placed', 'Each label goes beside its link where it covers nothing; with no room there, on its link, turned along it, or as a number listed under the drawing.'],
   ['roomForTitles', 'Room for titles', 'A link through the title corner slides along its box; failing that, the zone grows a band for its title; when nothing makes room, the title turns up the zone\'s side.'],
   ['alignTitleEdges', 'Titles in line', 'Zones side by side put their titles on the same edge.'],

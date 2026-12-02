@@ -365,10 +365,11 @@ test('tables: columns, markers, and links that attach at the column row', async 
   assert.deepStrictEqual(u.cols[1].marks, ['unique']);
   assert.ok(u.h > o.h, 'a table with more columns is taller');
   const link = res.rm.edges.find(r => r.e.label === 'placed by');
-  const rowCentre = (n, i) => n.y + n.headH + i * n.rowH + n.rowH / 2;
+  const rowCentre = (n, i) => n.y + n.rowTop + i * n.rowH + n.rowH / 2;
   assert.ok(Math.abs(link.pts[0].y - rowCentre(o, 1)) < 1, 'it leaves orders level with the user_id row');
   assert.ok(Math.abs(link.pts[link.pts.length - 1].y - rowCentre(u, 0)) < 1, 'and enters users level with the id row');
-  assert.match(res.svg, /class="mk muted"[^>]*>PK</);
+  assert.match(res.svg, /class="keyf"/, 'a primary key is marked with a filled key');
+  assert.match(res.svg, /class="keyo"/, 'a foreign key with an open one');
   assert.match(res.svg, /class="ct muted"[^>]*>text\?</, 'a nullable column shows ? after its type');
 });
 
@@ -389,7 +390,7 @@ test('tables sit in frames and take links to a column from outside the frame', a
   const N = new Map(res.rm.nodes.map(n => [n.id, n]));
   const link = res.rm.edges.find(r => r.e.label === 'reads');
   const u = N.get('users');
-  assert.ok(Math.abs(link.pts[link.pts.length - 1].y - (u.y + u.headH + u.rowH * 1.5)) < 1.5, 'from outside the frame it still lands on the name row');
+  assert.ok(Math.abs(link.pts[link.pts.length - 1].y - (u.y + u.rowTop + u.rowH * 1.5)) < 1.5, 'from outside the frame it still lands on the name row');
 });
 
 test('labels and titles stay off the links in the DMZ case', async () => {
@@ -793,9 +794,12 @@ test('links into one table row that look the same meet at one point; links that 
   const ends = shop.rm.edges.filter(r => r.e.b === 'customers' && r.e.bCol === 'id').map(r => r.pts[r.pts.length - 1]);
   assert.ok(ends.length >= 3);
   for (const p of ends) assert.ok(Math.abs(p.x - ends[0].x) < 0.5 && Math.abs(p.y - ends[0].y) < 0.5, 'one point on customers.id');
+  // on orders.id, pays for [0n-1] and part of [n-1] end alike at the key (a bar), so they share it; the dashed link with
+  // an arrowhead keeps its own place
   const dm = await compileFile('examples/playground/data-model.trace');
-  const ys = dm.rm.edges.filter(r => r.e.b === 'orders' && r.e.bCol === 'id').map(r => Math.round(r.pts[r.pts.length - 1].y));
-  assert.strictEqual(new Set(ys).size, ys.length, 'different marks and styles on orders.id keep their own places');
+  const endY = label => Math.round((r => r.pts[r.pts.length - 1].y)(dm.rm.edges.find(r => r.e.b === 'orders' && r.e.label === label)));
+  assert.strictEqual(endY('pays for'), endY('part of'), 'alike at the key end: one point on orders.id');
+  assert.notStrictEqual(endY('refers to, no foreign key'), endY('part of'), 'a different look keeps its own place');
 });
 
 test('a decision sends its two outcomes out of different sides, each with its label', async () => {

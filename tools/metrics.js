@@ -18,7 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const ELK = require('elkjs/lib/elk.bundled.js');
-const { compile, labelBox, onOwnLink } = require('../src/trace.js');
+const { compile, labelBox, onOwnLink, anyCross } = require('../src/trace.js');
 // the drawings are scored with this engine's drawingCost, or another engine file's (TRACE_SCORER=path): when the score
 // itself changes, the baseline's drawings are scored with the new one so the totals compare
 const { drawingCost } = process.env.TRACE_SCORER ? require(path.resolve(process.env.TRACE_SCORER)) : require('../src/trace.js');
@@ -52,7 +52,8 @@ function measureOne(res) {
   const nodes = rm.nodes.filter(n => n.x !== undefined);
   const hitBox = (a, b, n, g) => Math.min(a.x, b.x) < n.x + n.w + g && n.x - g < Math.max(a.x, b.x) && Math.min(a.y, b.y) < n.y + n.h + g && n.y - g < Math.max(a.y, b.y);
   for (const r of E) {
-    m.bends += Math.max(0, r.pts.length - 2);
+    // (a curve, a data model's link, has no bends)
+    if (!r.bez) m.bends += Math.max(0, r.pts.length - 2);
     let through = false, near = false;
     for (let i = 1; i < r.pts.length; i++) {
       const a = r.pts[i - 1], b = r.pts[i];
@@ -84,7 +85,7 @@ function measureOne(res) {
     const share = A.e.a === B.e.a || A.e.a === B.e.b || A.e.b === B.e.a || A.e.b === B.e.b;
     let ov = false;
     for (let a = 1; a < A.pts.length; a++) for (let b = 1; b < B.pts.length; b++) {
-      if (!share && X(A.pts[a - 1], A.pts[a], B.pts[b - 1], B.pts[b])) m.crossings++;
+      if (!share && (A.bez || B.bez ? anyCross : X)(A.pts[a - 1], A.pts[a], B.pts[b - 1], B.pts[b])) m.crossings++;
       if (OV(A.pts[a - 1], A.pts[a], B.pts[b - 1], B.pts[b])) ov = true;
     }
     const exempt = (A.merged && B.merged) || (A.e.b === B.e.b && isTable(A.e.b)) || (A.e.a === B.e.a && isTable(A.e.a)) || (A.e.a === B.e.a && A.e.b === B.e.b) || (A.e.a === B.e.b && A.e.b === B.e.a);
