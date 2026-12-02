@@ -833,14 +833,15 @@ test('tree: a hierarchy (a tree with no decisions) puts each parent in the middl
   assert.ok(who.rm.edges.some(r => r.e.label === 'yes' && r.pts.length === 2), 'the decision tree keeps a straight yes');
 });
 
-test('gather: links into a node tagged gather meet one line with a dot, from two links up; without the tag they stay apart', async () => {
+test('gather: links into a node tagged gather meet one line, from two links up; without the tag they stay apart', async () => {
   const src = fs.readFileSync(path.join(root, 'examples/features/join.after.trace'), 'utf8');
   const res = await compile(src, measure, ELK, {});
   assert.deepStrictEqual(res.errors, []);
   const into = res.rm.edges.filter(r => r.e.b === 'gate');
   assert.strictEqual(into.length, 3);
   assert.ok(into.every(r => r.merged && r.mergeHub === 'gate'), 'the three checks are joined');
-  assert.ok(res.rm.joins.length >= 1, 'a dot where they meet');
+  assert.ok(res.rm.joins.length >= 1, 'a joint where they meet');
+  assert.ok(!/<circle class="dot"/.test(res.svg), 'drawn as a curve, with no dot');
   const plain = await compile(src.replace(' [gather]', ''), measure, ELK, {});
   assert.ok(!plain.rm.edges.some(r => r.merged), 'three links alone are not joined');
 });

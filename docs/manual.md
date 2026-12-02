@@ -161,7 +161,7 @@ Tags (in brackets, before the colon or at the end of the label):
 | `dashed` | dashed border (planned, optional, retired) |
 | `muted` | soft grey border |
 | `span` | grows to the full height (direction right) or width (down) of the column or row it links to; one connection point per member, so each link runs straight |
-| `gather` | links into (or out of) it that look the same meet a line with a dot first, then one arrow reaches it, label written once; done by itself from five such links (see `gather`), the tag asks for it from two. For a parallel stage closing on a gate, or log links into one collector. When the sources sit in several zones, the links of a zone may first meet on a line just outside it, every zone on the same side, when that draws less line. `join` is its older name |
+| `gather` | links into (or out of) it that look the same meet a line first, each joining it in a curve, then one arrow reaches it, label written once; done by itself from five such links (see `gather`), the tag asks for it from two. For a parallel stage closing on a gate, or log links into one collector. When the sources sit in several zones, the links of a zone may first meet on a line just outside it, every zone on the same side, when that draws less line. `join` is its older name |
 | `bridge` | sits on the border between its frame and the frame of a node linking into it, with the two frames widened into bands; for firewalls, gateways, anything on two networks |
 
 ### Links
@@ -766,7 +766,7 @@ For two to four, tag the node `[gather]`, or only the links that belong together
 <table>
 <tr><th>Five alike links, gathered</th><th><code>[gather]</code> on three</th></tr>
 <tr><td valign="top"><img src="images/bus.after.png" alt="Links merged into one line with one label" width="100%"></td>
-<td valign="top"><img src="images/join.after.png" alt="Three links meeting a line with a dot" width="100%"></td></tr>
+<td valign="top"><img src="images/join.after.png" alt="Three links curving into one line" width="100%"></td></tr>
 </table>
 
 <!-- source examples/features/bus.after.trace "Trace source, gathered" -->

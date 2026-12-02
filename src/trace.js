@@ -2379,7 +2379,7 @@ function mergeHubs(rm, MIN = 5) {
         return true;
       })();
       if (!ok2) { undo(); return null; }
-      // a dot where a member's stub meets its zone's line (not at the far end, where the line turns into the stub)
+      // a joint (drawn as a switch's curve) where a member's stub meets its zone's line (not at the far end, where the line turns into the stub)
       if (zj) for (const cl of zj.clusters) {
         const on = cl.members.filter(m => m.it.r.merged && m.it.r.mergeHub === hub.id && m.it.r.pts.some(p => Math.abs(M(p) - m.m) < 0.5 && Math.abs(C(p) - cl.c) < 0.5));
         if (on.length < 2) continue;
@@ -6644,6 +6644,23 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   // level with the trunk runs straight on. A branch whose first stretch is not square to the line keeps its dot.
   // (drawn only: the route, its length and its bends are the layout's)
   const switched = new Map();
+  // Merged links meet the same way (the owner, December 2026): every turn at a joint of a merged line is a 16px curve,
+  // and no dot. Where the shared stretch is drawn once, a link's own piece reaches one curve's length past the joint,
+  // so its curve is drawn and a link running straight through stays unbroken.
+  const R_SWITCH = 16, joinCurves = (rm.joins || []).map(p => ({ x: p.x, y: p.y, r: R_SWITCH }));
+  const atJoint = q => joinCurves.some(j => Math.abs(j.x - q.x) < 0.5 && Math.abs(j.y - q.y) < 0.5);
+  const leadOn = (hp, piece) => {
+    const same = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
+    const toward = (a, b) => { const l = Math.hypot(b.x - a.x, b.y - a.y), k = Math.min(1, R_SWITCH / (l || 1)); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; };
+    // the stretch of the route a point lies on (a joint where the route runs straight is not one of its corners)
+    const on = q => hp.findIndex((u, j) => j < hp.length - 1 && !same(q, hp[j + 1]) &&
+      Math.min(u.x, hp[j + 1].x) - 0.5 <= q.x && q.x <= Math.max(u.x, hp[j + 1].x) + 0.5 && Math.min(u.y, hp[j + 1].y) - 0.5 <= q.y && q.y <= Math.max(u.y, hp[j + 1].y) + 0.5);
+    const a = piece[0], z = piece[piece.length - 1], out = piece.slice();
+    if (atJoint(a) && !same(a, hp[0])) { const j = hp.findIndex(q => same(q, a)), b = j > 0 ? hp[j - 1] : hp[on(a)]; if (b && !same(b, a)) out.unshift(toward(a, b)); }
+    if (atJoint(z) && !same(z, hp[hp.length - 1])) { const j = hp.findIndex(q => same(q, z)), b = hp[j >= 0 ? j + 1 : on(z) + 1]; if (b && !same(b, z)) out.push(toward(z, b)); }
+    return out;
+  };
+  const withJoins = wide => wide ? [...wide, ...joinCurves] : joinCurves;
   const switches = (j, v, c) => {
     const fanIn = j.junction === 'last', R = 16;
     const P = (a, b) => v ? { x: b, y: a } : { x: a, y: b };      // a: along the line, b: across it
@@ -6884,12 +6901,13 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       const covered = busDrawn.get(key);
       const segs = hp.slice(1).map((q, i) => [hp[i], q]);
       if (covered) {
-        for (const piece of uncoveredPieces(hp, covered)) {
+        for (const own of uncoveredPieces(hp, covered)) {
+          const piece = leadOn(hp, own);
           const first = piece[0] === hp[0] || (Math.abs(piece[0].x - hp[0].x) < 0.5 && Math.abs(piece[0].y - hp[0].y) < 0.5);
           const lastP = piece[piece.length - 1], zl = hp[hp.length - 1];
           const last = Math.abs(lastP.x - zl.x) < 0.5 && Math.abs(lastP.y - zl.y) < 0.5;
           const pm = (last && (e.end || xEnd) ? ` marker-end="url(#${endId(e, pfx)})"` : '') + (first && e.start ? ` marker-start="url(#${headId(e, pfx)}s)"` : '');
-          body.push(`<path class="${cls.join(' ')}" d="${roundPath(piece, 7, null, rm.joins, wide)}"${pm}/>`);
+          body.push(`<path class="${cls.join(' ')}" d="${roundPath(piece, 7, null, null, withJoins(wide))}"${pm}/>`);
         }
         covered.push(...segs);
         drawn = true;
@@ -6901,9 +6919,9 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     else if (hub && z.x >= hub.x - 3 && z.x <= hub.x + hub.w + 3 && z.y >= hub.y - 3 && z.y <= hub.y + hub.h + 3) {
       const hops = hopsOf(r);
       const rmk = (e.start ? ` marker-end="url(#${headId(e, pfx)})"` : '') + (e.end || xEnd ? ` marker-start="url(#${endId(e, pfx)}${xEnd ? '' : 's'})"` : '');
-      body.push(`<path class="${cls.join(' ')}" d="${roundPath([...hp].reverse(), 7, hops && hops.map(h => [...h].reverse()).reverse(), rm.joins, wide)}"${rmk}/>`);
+      body.push(`<path class="${cls.join(' ')}" d="${roundPath([...hp].reverse(), 7, hops && hops.map(h => [...h].reverse()).reverse(), null, withJoins(wide))}"${rmk}/>`);
     } else
-    body.push(`<path class="${cls.join(' ')}" d="${roundPath(hp, 7, hopsOf(r), r.merged ? rm.joins : null, wide)}"${mk}/>`);
+    body.push(`<path class="${cls.join(' ')}" d="${roundPath(hp, 7, hopsOf(r), null, r.merged ? withJoins(wide) : wide)}"${mk}/>`);
     // (a curve's marks stand square to the table's side, along the row: the links into one key, each arriving at its
     // own angle, then share one mark there)
     const square = (p, id) => { const n = rm.nodes.find(m => m.id === id); return n && Math.abs(p.x - n.x) < 1.5 ? { x: p.x - 12, y: p.y } : { x: p.x + 12, y: p.y }; };
@@ -6945,7 +6963,6 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     }
   }
   for (const rl of rm.rails || []) for (const d of rl.dots || []) body.push(`<circle class="dot" cx="${r1(d.x)}" cy="${r1(d.y)}" r="2.6"/>`);
-  for (const d of rm.joins || []) body.push(`<circle class="dot" cx="${r1(d.x)}" cy="${r1(d.y)}" r="2.6"/>`);
   for (const n of rm.nodes) body.push(nodeSVG(n));
   body.push(...late, ...labels, ...noteTop);
 
