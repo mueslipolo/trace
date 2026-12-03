@@ -71,7 +71,7 @@ body.actual .canvas svg { max-width: none; max-height: none; }
 <div class="app">
   <nav class="side" aria-label="Cases">
     <h1>Trace showcase</h1>
-    <p class="lede">Real diagrams, each drawn twice from its Trace source: <b>Simple</b> lists nodes, links and frames and lets the layout decide; <b>Full</b> adds the commands for when you want to decide. Keys <kbd>←</kbd> <kbd>→</kbd> go to the previous and next case, <kbd>S</kbd> and <kbd>F</kbd> switch between simple and full.</p>
+    <p class="lede">Real diagrams, each drawn twice from its Trace source: <b>Simple</b> lists nodes, links and frames and lets the layout decide; <b>Full</b> adds the commands for when you want to decide. Keys <kbd>←</kbd> <kbd>→</kbd> go to the previous and next case, <kbd>S</kbd> and <kbd>F</kbd> switch between simple and full. The Hand-drawn toggle draws any case as a sketch.</p>
     <ol class="toc" id="toc">@@NAV@@</ol>
   </nav>
   <main class="view">
@@ -82,6 +82,10 @@ body.actual .canvas svg { max-width: none; max-height: none; }
       <span class="seg" role="group" aria-label="Variant">
         <button id="v-simple" data-variant="simple" aria-pressed="false">Simple</button>
         <button id="v-trace" data-variant="trace" aria-pressed="true">Full</button>
+      </span>
+      <span class="seg" role="group" aria-label="Style">
+        <button data-look="" aria-pressed="true">Plain</button>
+        <button data-look="style hand" aria-pressed="false">Hand-drawn</button>
       </span>
       <span class="seg" role="group" aria-label="Drawing size">
         <button data-size="fit" aria-pressed="true">Fit</button>
@@ -120,17 +124,19 @@ body.actual .canvas svg { max-width: none; max-height: none; }
   // laid out the same here as in npm run tune and the docs
   const measure = measureText;
   const $ = id => document.getElementById(id);
-  const drawn = new Map();          // case index + variant -> svg, drawn once
-  let cur = 0, variant = 'trace', token = 0;
+  const drawn = new Map();          // case index + variant + style -> svg, drawn once
+  let cur = 0, variant = 'trace', token = 0, look = '';
+  // plain or hand-drawn: the line the toggle puts above the case's source
+  const source = () => (look ? look + '\n' : '') + CASES[cur][variant];
 
   async function draw() {
-    const c = CASES[cur], key = cur + variant, mine = ++token;
+    const key = cur + variant + look, mine = ++token;
     const slot = $('canvas');
     if (typeof ELK === 'undefined') { slot.innerHTML = '<div class="wait">The layout engine didn’t load. Reload the page to try again.</div>'; return; }
     if (!drawn.has(key)) {
       slot.innerHTML = '<div class="wait">Drawing…</div>';
       try {
-        const r = await compile(c[variant], measure, ELK, { idPrefix: 'c' + cur + variant });
+        const r = await compile(source(), measure, ELK, { idPrefix: 'c' + cur + variant + drawn.size });
         drawn.set(key, r.errors.length ? `<div class="wait">Line ${r.errors[0].line}: ${r.errors[0].msg}</div>` : r.svg);
       } catch (e) {
         drawn.set(key, '<div class="wait">The layout engine couldn’t place this one.</div>');
@@ -147,7 +153,7 @@ body.actual .canvas svg { max-width: none; max-height: none; }
     $('adds').innerHTML = '<b>Full adds:</b> ' + c.addsText;
     $('uses').innerHTML = '<b>What the full version uses.</b> ' + c.usesHtml;
     $('gap').innerHTML = '<b>Still missing.</b> ' + c.gapHtml;
-    $('source').textContent = c[variant];
+    $('source').textContent = source();
     $('pick').value = c.id;
     document.querySelectorAll('#toc a').forEach((a, k) => a.setAttribute('aria-current', String(k === cur)));
     const active = document.querySelector('#toc a[aria-current="true"]');
@@ -159,9 +165,14 @@ body.actual .canvas svg { max-width: none; max-height: none; }
   function setVariant(v) {
     variant = v;
     document.querySelectorAll('button[data-variant]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.variant === v)));
-    $('source').textContent = CASES[cur][variant];
+    $('source').textContent = source();
     draw();
   }
+  document.querySelectorAll('button[data-look]').forEach(b => b.addEventListener('click', () => {
+    look = b.dataset.look;
+    document.querySelectorAll('button[data-look]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    $('source').textContent = source(); draw();
+  }));
   function showFromHash() {
     const id = location.hash ? decodeURIComponent(location.hash.slice(1)) : '';
     const i = CASES.findIndex(c => c.id === id);

@@ -166,6 +166,55 @@ rounded corners, arrowheads that stop short of the box, hops where two links cro
 and dark: the style is built in. The full language is in the [manual](docs/manual.md); twenty real diagrams with
 their notes are on the showcase page (`dist/showcase.html`).
 
+## On a sheet, or by hand
+
+Every drawing sits on a sheet, like a drafting plan: a light border round it, and in its corner a title block with
+the title, the caption and any keys you like (author, date, version). It goes bottom right unless you name another
+corner, and the sheet grows rather than cover the drawing; `sheet off` leaves the border out.
+
+One line, `style hand`, draws the same diagram as if sketched with a pen, as Excalidraw does: wobbly lines,
+outlines gone round twice, hatched zones, hand lettering (Kalam, or another such as `style hand "Caveat"`). The
+layout does not move, the icons stay crisp, and the same text always gives the same sketch. Handy for a proposal
+you want people to argue with.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/sketch.dark.png">
+  <img src="docs/images/sketch.png" alt="A checkout sketch drawn by hand by Trace: customers, a storefront and a checkout API in a hatched Shop zone, a fraud check with a question mark, payments and an orders database, on a sheet with a title block in the bottom right corner holding the title, a caption and author, date and status." width="420">
+</picture>
+
+<!-- source examples/playground/sketch.trace "The Trace source of this sketch" -->
+<details><summary>The Trace source of this sketch</summary>
+
+```
+style hand
+direction down
+title "Checkout, first sketch"
+caption "To discuss on Monday: where does the fraud check go?"
+title-block {
+  author: Yves
+  date: 2026-12-03
+  status: draft
+}
+
+pill users [user]: Customers
+frame app "Shop" [blue] {
+  web [app-window react]: Storefront
+  api [server]: Checkout API
+}
+ask fraud [shield]: Fraud check?
+store db [database postgresql]: Orders DB
+pay [credit-card stripe]: Payments
+
+users -> web : 443/tcp
+web -> api
+api -> fraud
+api -> db : 5432/tcp
+api -> pay : 443/tcp, mTLS
+```
+
+</details>
+<!-- /source -->
+
 ## Use it
 
 ```

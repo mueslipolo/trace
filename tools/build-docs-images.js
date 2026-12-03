@@ -16,6 +16,7 @@ const outDir = path.join(root, 'docs/images');
 // README: [name, source]
 const readme = [
   ['online-shop', 'examples/playground/online-shop.trace'],
+  ['sketch', 'examples/playground/sketch.trace'],
 ];
 // the manual's part 2: feature pairs, before and after; a name ending in ! has its "after" only
 const guidePairs = ['direction', 'across', 'lanes', 'bridge', 'span', 'side', 'samewidth!', 'align!', 'bus!', 'join!'];

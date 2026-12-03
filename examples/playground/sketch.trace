@@ -1,0 +1,24 @@
+style hand
+direction down
+title "Checkout, first sketch"
+caption "To discuss on Monday: where does the fraud check go?"
+title-block {
+  author: Yves
+  date: 2026-12-03
+  status: draft
+}
+
+pill users [user]: Customers
+frame app "Shop" [blue] {
+  web [app-window react]: Storefront
+  api [server]: Checkout API
+}
+ask fraud [shield]: Fraud check?
+store db [database postgresql]: Orders DB
+pay [credit-card stripe]: Payments
+
+users -> web : 443/tcp
+web -> api
+api -> fraud
+api -> db : 5432/tcp
+api -> pay : 443/tcp, mTLS

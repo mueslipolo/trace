@@ -92,13 +92,17 @@ body:not(.fit) .canvas.tr svg { max-width: none; max-height: none; }
 <body class="fit">
 <main>
   <h1>Trace features, and what each does to the layout</h1>
-  <p class="lede">Every feature of the language, drawn twice from a small source: once without it and once with it. The layout is automatic; these are the words you add when you want to decide, plus the tidy-ups the engine does by itself (the last section, which you can see switched off and on). The source of both is under each drawing, so you can paste it into the playground (<code>dist/playground.html</code>).</p>
+  <p class="lede">Every feature of the language, drawn twice from a small source: once without it and once with it. The layout is automatic; these are the words you add when you want to decide, plus the tidy-ups the engine does by itself (the last section, which you can see switched off and on). The source of both is under each drawing, so you can paste it into the playground (<code>dist/playground.html</code>). The Hand-drawn toggle draws every example as a sketch.</p>
 
   <div class="toolbar">
     <ul class="toc">@@NAV@@</ul>
     <span class="seg" role="group" aria-label="Trace drawing size">
       <button data-size="fit" aria-pressed="true">Fit the box</button>
       <button data-size="actual" aria-pressed="false">Actual size</button>
+    </span>
+    <span class="seg" role="group" aria-label="Style of every drawing">
+      <button data-look="" aria-pressed="true">Plain</button>
+      <button data-look="style hand" aria-pressed="false">Hand-drawn</button>
     </span>
     <span class="seg" role="group" aria-label="Show or hide the features">
       <button id="collapse-all" type="button">Collapse all</button>
@@ -136,16 +140,25 @@ body:not(.fit) .canvas.tr svg { max-width: none; max-height: none; }
     document.body.classList.toggle('fit', b.dataset.size === 'fit');
     document.querySelectorAll('button[data-size]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   }));
+  // every drawing plain or hand-drawn: the line the toggle puts above each source
+  let look = '', pass = 0;
+  document.querySelectorAll('button[data-look]').forEach(b => b.addEventListener('click', () => {
+    look = b.dataset.look;
+    document.querySelectorAll('button[data-look]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    drawAll();
+  }));
   async function drawAll() {
+    const mine = ++pass, pre = look ? look + '\n' : '';
     const slots = document.querySelectorAll('.canvas.tr');
     if (typeof ELK === 'undefined') {
       slots.forEach(s => { s.innerHTML = '<div class="wait">The layout engine didn’t load. Reload the page to try again.</div>'; });
       return;
     }
     for (const slot of slots) {
+      if (mine !== pass) return;
       const c = FEATURES[+slot.dataset.case], variant = slot.dataset.variant || 'after';
       try {
-        const r = await compile(c[variant], measure, ELK, { idPrefix: 'f' + slot.dataset.case + variant, off: c[variant + 'Off'] || [] });
+        const r = await compile(pre + c[variant], measure, ELK, { idPrefix: 'f' + slot.dataset.case + variant + mine, off: c[variant + 'Off'] || [] });
         if (r.errors.length) { slot.innerHTML = '<div class="wait"></div>'; slot.firstChild.textContent = 'Line ' + r.errors[0].line + ': ' + r.errors[0].msg; continue; }
         slot.innerHTML = r.svg;
       } catch (e) {
