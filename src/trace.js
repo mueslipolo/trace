@@ -71,7 +71,7 @@ async function loadIcon(name, loader) {
 // Returns null when the line is not a node line (links, blocks, keys), so the caller can say so.
 function withIcon(line, name) {
   const c = firstColon(line);
-  if (c < 0 || ARROWS.test(line.slice(0, c)) || /^\s*(frame|column|row|key|title|caption|title-block|direction|spacing|gather)\b/.test(line)) return null;
+  if (c < 0 || ARROWS.test(line.slice(0, c)) || /^\s*(frame|column|row|key|title|caption|title-block|sheet|style|direction|spacing|gather)\b/.test(line)) return null;
   const lhs = line.slice(0, c), rest = line.slice(c);
   const m = lhs.match(/^(.*?)\s*\[([^\]]*)\]\s*$/);
   if (!m) return lhs.trimEnd() + ` [${name}]` + rest;
@@ -492,7 +492,7 @@ function splitLabel(text) {
 
 function parse(src) {
   const model = {
-    direction: 'RIGHT', spacing: 1, gather: 5, parseNotes: [], annotations: [], noteStyle: 'auto', title: '', caption: [], titleBlock: [], marks: [],
+    direction: 'RIGHT', spacing: 1, gather: 5, parseNotes: [], annotations: [], noteStyle: 'auto', title: '', caption: [], titleBlock: [], titleBlockCorner: 'bottom-right', sheet: true, style: 'plain', marks: [],
     nodes: new Map(), frames: new Map(), rails: new Map(), groups: [], edges: [], keys: [], aligns: [], sameSize: [], events: [], mode: 'flow', errors: [],
   };
   const root = { type: 'root', id: '', items: [], parent: null };
@@ -524,15 +524,20 @@ function parse(src) {
   let inTitleBlock = false;
   function handle(line, ln) {
     if (inTitleBlock) {
-      // title-block { author: Yves ... }: free key: value lines, drawn as a small table at the bottom right
+      // title-block { author: Yves ... }: free key: value lines, drawn with the title and caption in the title block,
+      // in a corner of the sheet (bottom right unless the author names another)
       if (line === '}') { inTitleBlock = false; return; }
       const c = line.indexOf(':');
       if (c <= 0) throw new TraceError('A title-block line reads  key: value  (author: Yves, date: 2026-11-25, version: 1.2)');
       model.titleBlock.push({ key: line.slice(0, c).trim(), value: unquote(line.slice(c + 1).trim()) });
       return;
     }
-    if (/^title-block\s*\{$/i.test(line)) {
+    if (/^title-block\b/i.test(line)) {
+      const tb = line.match(/^title-block(?:\s+(top|bottom)[-\s]?(left|right))?\s*\{$/i);
+      if (!tb) inTitleBlock = true;
+      if (!tb) throw new TraceError('A title-block opens with  title-block {  and sits bottom right; to choose its corner write  title-block top-right {  (or top-left, bottom-left, bottom-right)');
       if (stack.length > 1) throw new TraceError('A title-block goes at the top level, outside every block');
+      if (tb[1]) model.titleBlockCorner = `${tb[1].toLowerCase()}-${tb[2].toLowerCase()}`;
       inTitleBlock = true;
       return;
     }
@@ -618,6 +623,26 @@ function parse(src) {
     }
     if ((m = line.match(/^title\s+(.+)$/i))) { model.title = unquote(m[1]); return; }
     if ((m = line.match(/^caption\s+(.+)$/i))) { model.caption.push(unquote(m[1])); return; }
+    if (/^style\b/i.test(line)) {
+      // the look of the whole drawing: plain (the default) or drawn by hand
+      // style hand "Caveat": another of the hand fonts
+      if (!(m = line.match(/^style\s+(hand|plain)(?:\s+(?:"([^"]+)"|(.+)))?$/i)) || (m[1].toLowerCase() === 'plain' && (m[2] || m[3])))
+        throw new TraceError('Write  style hand  for a drawing that looks drawn by hand (or  style plain, the default); for another font, style hand "Caveat"');
+      model.style = m[1].toLowerCase();
+      const want = (m[2] || m[3] || '').trim();
+      if (want) {
+        const font = Object.keys(HAND_FONTS).find(f => f.toLowerCase() === want.toLowerCase());
+        if (!font) throw new TraceError(`There is no hand font "${want}": write one of ${Object.keys(HAND_FONTS).map(f => `"${f}"`).join(', ')}`);
+        model.handFont = font;
+      }
+      return;
+    }
+    if (/^sheet\b/i.test(line)) {
+      // the sheet's border round the drawing: on unless the author writes  sheet off
+      if (!(m = line.match(/^sheet\s+(on|off)$/i))) throw new TraceError('Write  sheet off  to draw without the border round the drawing (or  sheet on, the default)');
+      model.sheet = m[1].toLowerCase() === 'on';
+      return;
+    }
     if ((m = line.match(/^same-(width|height)\s+(.+)$/i))) {
       // same-width a b c: make them as wide as the widest (nodes, or frames; not a mix)
       const ids = m[2].trim().split(/[\s,]+/).filter(Boolean);
@@ -859,7 +884,7 @@ function parse(src) {
     if (model.tuned.spacing && !model.spacingSet) model.spacing = model.tuned.spacing;
     applyTunedStructure(model);
   }
-  if (inTitleBlock) model.errors.push({ line: src.split('\n').findIndex(l => /^\s*title-block\s*\{\s*$/i.test(l)) + 1, msg: 'The title-block is never closed with }' });
+  if (inTitleBlock) model.errors.push({ line: src.split('\n').findIndex(l => /^\s*title-block\b[^{]*\{\s*$/i.test(l)) + 1, msg: 'The title-block is never closed with }' });
   if (stack.length > 1) {
     const open = stack[stack.length - 1];
     model.errors.push({ line: open.line, msg: `This ${open.type === 'frame' ? 'frame' : open.axis === 'v' ? 'column' : 'row'} is never closed with }` });
@@ -5908,6 +5933,34 @@ const PALETTE = {
 
 function diagramCSS(p, scope) {
   const s = scope ? scope + ' ' : '';
+  const css = baseCSS(p, s);
+  // the hand-drawn style (style hand): zones washed lighter under their hachure (its lettering: handCSS)
+  const h = scope ? `${scope}.hand ` : '.hand ';
+  return css + `${h}.zone{fill-opacity:.5}${h}.hach{fill:none;stroke-width:.7;opacity:.4}${h}.sk2{fill:none!important}`;
+}
+// The hand-drawn style's fonts (Google Fonts, all under the SIL Open Font License), each drawn at the size where its
+// words take the room Inter's measures gave them (the widest of a set of labels, regular and bold, at most 98% of
+// Inter's), so the layout is the plain style's whatever the font. Kalam unless the author names another (the owner,
+// December 2026). bold: the font has a bold of its own (else the browser thickens it).
+const HAND_FONTS = {
+  'Kalam': { scale: 1.025, bold: true }, 'Shantell Sans': { scale: 0.816, bold: true }, 'Patrick Hand': { scale: 1.204 },
+  'Architects Daughter': { scale: 0.936 }, 'Gochi Hand': { scale: 1.07 }, 'Caveat': { scale: 1.266, bold: true },
+  'Comic Neue': { scale: 1.06, bold: true }, 'Handlee': { scale: 1.077 }, 'Mali': { scale: 0.887, bold: true },
+  'Indie Flower': { scale: 1.099 }, 'Itim': { scale: 1.008 },
+};
+const handSlug = f => 'hand-' + f.toLowerCase().replace(/\s+/g, '-');
+// a drawing's lettering in its hand font: carried in the drawing itself, scoped to its font, so drawings in different
+// fonts can share a page; the font is asked from Google Fonts (where it cannot load, the system's hand font stands in)
+function handCSS(font) {
+  const f = HAND_FONTS[font], h = `.${handSlug(font)} `;
+  const sized = (baseCSS(PALETTE.light, '').match(/[^{}]+\{[^}]*font-size:[^}]*\}/g) || []).map(rule => {
+    const [sel, body] = rule.split('{'), px = +body.match(/font-size:([\d.]+)px/)[1];
+    return sel.split(',').map(x => h + x.trim()).join(',') + `{font-size:${r1(px * f.scale)}px}`;
+  }).join('');
+  return `@import url('https://fonts.googleapis.com/css2?family=${font.replace(/ /g, '+')}${f.bold ? ':wght@400;700' : ''}&display=swap');` +
+    `${h}text{font-family:'${font}',"Segoe Print","Comic Sans MS",cursive;font-size:${r1(12 * f.scale)}px}` + sized;
+}
+function baseCSS(p, s) {
   const z = Object.entries(p.zones).map(([k, [f, st, ink]]) => `${s}.zone-${k}{fill:${f};stroke:${st}}${s}.mki.ink-${k}{stroke:${ink}}`).join('');
   return `${s}text{font:12px Inter,system-ui,-apple-system,"Segoe UI",sans-serif}` +
     `${s}.fg{fill:${p.fg}}${s}.muted{fill:${p.muted}}` +
@@ -5928,6 +5981,7 @@ function diagramCSS(p, scope) {
     `${s}.nnote:hover .npin,${s}.nnote:focus .npin{transform:scale(2)}${s}.nnote:hover .nnumg,${s}.nnote:focus .nnumg{transform:scale(1.35)}` +
     `${s}.nnote:hover .ntext{fill:${p.fg}}` +
     `@media (prefers-reduced-motion:reduce){${s}.nnote *{transition:none}}` +
+    `${s}.sheet{fill:none;stroke:${p.soft};stroke-width:1.1}${s}.sheeto{fill:none;stroke:${p.soft};stroke-width:0.6;opacity:.6}${s}.tbcell{fill:${p.panel};stroke:${p.soft};stroke-width:0.8}` +
     `${s}.card{fill:none;stroke:${p.line};stroke-width:1.2}${s}.cardo{fill:${p.panel};stroke:${p.line};stroke-width:1.2}` +
     `${s}.thead{fill:${p.engine}}${s}.tsep{fill:none;stroke:${p.soft};stroke-width:1}${s}.tframe{fill:none;stroke:${p.line};stroke-width:1.2}` +
     `${s}.tframe.ok{stroke:${p.ok};stroke-width:1.6}${s}.tframe.bad{stroke:${p.bad};stroke-width:1.6}${s}.tframe.muted{stroke:${p.soft}}` +
@@ -5951,10 +6005,82 @@ function standaloneCSS(theme) {
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const r1 = v => Math.round(v * 10) / 10;
 
+// The hand-drawn style (style hand, the owner, December 2026): every box, zone, rule and link redrawn as by a pen,
+// as Excalidraw draws: each straight stretch bowed a little, a box's and a zone's outline drawn twice, a little apart,
+// zones hatched. Drawn only: the layout is the same as the plain style's. The wobble is seeded from each shape's
+// place, so the same diagram is drawn the same every time. Icons and logos stay crisp (the owner chose it, December
+// 2026, after seeing them drawn by hand too).
+function handRand(key) {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+// a path's straight stretches bowed (by up to 2% of their length, 2px at most), its curves and arcs as they are; with
+// jitter, the corners of a closed outline move by up to 0.8px too (a link keeps its ends on its boxes)
+function sketchD(d, rand, jitter = 0) {
+  const out = [];
+  let cx = 0, cy = 0, sx = 0, sy = 0;
+  const j = () => (rand() - 0.5) * 2 * jitter;
+  const line = (x, y) => {
+    const len = Math.hypot(x - cx, y - cy);
+    if (len < 6) { out.push(`L${r1(x)} ${r1(y)}`); cx = x; cy = y; return; }
+    const bow = (rand() - 0.5) * 2 * Math.min(len * 0.02, 2), nx = -(y - cy) / len, ny = (x - cx) / len;
+    out.push(`Q${r1((cx + x) / 2 + nx * bow * 2)} ${r1((cy + y) / 2 + ny * bow * 2)} ${r1(x)} ${r1(y)}`);
+    cx = x; cy = y;
+  };
+  for (const [, c, args] of d.matchAll(/([MLHVQCAZ])([^MLHVQCAZ]*)/g)) {
+    const n = (args.match(/-?[\d.]+(?:e-?\d+)?/g) || []).map(Number);
+    if (c === 'M') { cx = sx = n[0] + j(); cy = sy = n[1] + j(); out.push(`M${r1(cx)} ${r1(cy)}`); }
+    else if (c === 'L') for (let i = 0; i + 1 < n.length; i += 2) line(n[i] + j(), n[i + 1] + j());
+    else if (c === 'H') line(n[0], cy);
+    else if (c === 'V') line(cx, n[0]);
+    else if (c === 'Z') { line(sx, sy); out.push('Z'); }
+    else { out.push(c + args.trim()); cx = n[n.length - 2]; cy = n[n.length - 1]; }
+  }
+  return out.join(' ');
+}
+const rectD = (x, y, w, h, r) => {
+  r = Math.min(r, w / 2, h / 2);
+  if (!r) return `M${x} ${y} L${x + w} ${y} L${x + w} ${y + h} L${x} ${y + h} Z`;
+  return `M${x + r} ${y} L${x + w - r} ${y} Q${x + w} ${y} ${x + w} ${y + r} L${x + w} ${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} L${x + r} ${y + h} Q${x} ${y + h} ${x} ${y + h - r} L${x} ${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+};
+// hatching across a zone, 8px apart at -40 degrees, kept 3px inside its border
+function hachure(x, y, w, h, cls, rand) {
+  const out = [], k = Math.tan(40 * Math.PI / 180), gap = 8, x0 = x + 3, y0 = y + 3, x1 = x + w - 3, y1 = y + h - 3;
+  if (x1 - x0 < 8 || y1 - y0 < 8) return '';
+  // lines y = c - k x, for c from the top left to the bottom right corner
+  for (let c = y0 + k * x0 + gap / 2; c < y1 + k * x1; c += gap / Math.cos(40 * Math.PI / 180)) {
+    const pts = [];
+    for (const xx of [x0, x1]) { const yy = c - k * xx; if (yy >= y0 && yy <= y1) pts.push([xx, yy]); }
+    for (const yy of [y0, y1]) { const xx = (c - yy) / k; if (xx > x0 && xx < x1) pts.push([xx, yy]); }
+    if (pts.length < 2) continue;
+    const [a, b] = pts.sort((u, v) => u[0] - v[0]);
+    out.push(`M${r1(a[0])} ${r1(a[1] + (rand() - 0.5))} L${r1(b[0])} ${r1(b[1] + (rand() - 0.5))}`);
+  }
+  return out.length ? `<path class="hach ${cls}" d="${out.join(' ')}"/>` : '';
+}
+const HAND_RECTS = /<rect class="((?:box|zone|card|cardo|sheet|sheeto|tbcell|tframe)\b[^"]*)"([^>]*?)\/>/g;
+function sketchSVG(svg) {
+  const attr = (a, k) => { const m = a.match(new RegExp(`\\b${k}="([-\\d.]+)"`)); return m ? +m[1] : 0; };
+  svg = svg.replace(HAND_RECTS, (all, cls, a) => {
+    const x = attr(a, 'x'), y = attr(a, 'y'), w = attr(a, 'width'), h = attr(a, 'height'), r = attr(a, 'rx');
+    if (!w || !h) return all;
+    const rest = a.replace(/\s(x|y|width|height|rx|ry)="[^"]*"/g, ''), rand = handRand(`${cls}|${x}|${y}|${w}|${h}`), d = rectD(x, y, w, h, r);
+    const zone = /\bzone\b/.test(cls), zc = (cls.match(/\bzone-\w+/) || [''])[0];
+    // the outline twice (the second without fill), as a pen goes round a shape twice
+    return `<path class="${cls}"${rest} d="${sketchD(d, rand, 0.8)}"/>` + (zone ? hachure(x, y, w, h, zc, rand) : '') +
+      `<path class="${cls} sk2"${rest} d="${sketchD(d, rand, 0.8)}"/>`;
+  });
+  return svg.replace(/<path class="(arrow\b[^"]*)" d="([^"]*)"/g, (all, cls, d) => `<path class="${cls}" d="${sketchD(d, handRand(d))}"`);
+}
+
 // hops: for each stretch of the original points, the x positions where it hops over another link (in the order
 // it meets them); only horizontal stretches have any. sharp: points where a corner stays square (where links of a
 // bus split, so the line through the junction stays straight)
-function roundPath(pts, r = 7, hops = null, sharp = null, wide = null) {
+// heads: how far the arrowhead at each end reaches back along the line ({ a, z }, in px): the corner next to it is
+// rounded only on the straight the head leaves free, so a head never sits on a curve (the owner, December 2026:
+// "this cannot happen, never"); on a straight shorter than the head, the corner is sharp
+function roundPath(pts, r = 7, hops = null, sharp = null, wide = null, heads = null) {
   const p = [], seg = [];
   pts.forEach((q, k) => {
     const l = p[p.length - 1];
@@ -5974,7 +6100,9 @@ function roundPath(pts, r = 7, hops = null, sharp = null, wide = null) {
     const a = p[i - 1], b = p[i], c = p[i + 1];
     const l1 = Math.hypot(b.x - a.x, b.y - a.y), l2 = Math.hypot(c.x - b.x, c.y - b.y);
     const w = wide && wide.find(q => Math.abs(q.x - b.x) < 0.6 && Math.abs(q.y - b.y) < 0.6);
-    const rr = sharp && sharp.some(q => Math.abs(q.x - b.x) < 0.6 && Math.abs(q.y - b.y) < 0.6) ? 0 : w ? Math.min(w.r, l1, l2) : Math.min(r, l1 / 2, l2 / 2);
+    let rr = sharp && sharp.some(q => Math.abs(q.x - b.x) < 0.6 && Math.abs(q.y - b.y) < 0.6) ? 0 : w ? Math.min(w.r, l1, l2) : Math.min(r, l1 / 2, l2 / 2);
+    if (heads && heads.a && i === 1) rr = Math.max(0, Math.min(rr, l1 - heads.a));
+    if (heads && heads.z && i === p.length - 2) rr = Math.max(0, Math.min(rr, l2 - heads.z));
     if (!rr) { d += run(i - 1, b.x, b.y); continue; }
     const p1 = { x: b.x - (b.x - a.x) / l1 * rr, y: b.y - (b.y - a.y) / l1 * rr };
     const p2 = { x: b.x + (c.x - b.x) / l2 * rr, y: b.y + (c.y - b.y) / l2 * rr };
@@ -6144,25 +6272,55 @@ function headId(e, pfx) {
 }
 // the marker at a link's target end: its arrowhead, or the cross of a refused link
 const endId = (e, pfx) => e.tags.includes('refused') ? headId(e, pfx).replace(/M?$/, 'X') : headId(e, pfx);
+// how far a link's marker reaches back from where its line ends, with 1px to spare: an arrowhead is 9/10 of its
+// marker, 7 stroke widths (1.2px) or 11px on a main link; a refused link's cross reaches 14px back
+const headBack = (e, atStart) => atStart ? (e.start ? (e.tags.includes('main') ? 11 : 8.6) : 0)
+  : e.tags.includes('refused') ? 15 : e.end ? (e.tags.includes('main') ? 11 : 8.6) : 0;
 
-// The title, the caption (wrapped to the drawing's width) and the title block, measured once for the renderer.
+// The title block, laid out once for the renderer: like the title block of a drafting sheet, a table of cells
+// sharing the sheet's rules in one of its corners. The title on top, then the caption, both as they are, with no
+// label (the owner, December 2026); then the author's keys, each a cell with its key small above its value, three
+// to a row. The block is as wide as its title on one line, and at least 240px.
+const TB_PAD = 10, TB_TITLE_H = 40, TB_KEY_H = 34, TB_CAP_LINE = 16;
 function measureHead(model, rm, measure) {
-  const head = { title: null, caption: [], cart: null };
-  if (model.title) head.title = { text: model.title, w: measure(model.title, FONT_HEAD) };
-  const maxW = Math.max(rm.width - 32, 320);
-  for (const c of model.caption) {
-    let line = '';
-    for (const word of c.split(/\s+/)) {
-      const t = line ? line + ' ' + word : word;
-      if (line && measure(t, FONT_CAP) > maxW) { head.caption.push({ text: line, w: measure(line, FONT_CAP) }); line = word; } else line = t;
+  const head = { corner: model.titleBlockCorner || 'bottom-right', sheet: model.sheet !== false, cart: null };
+  if (!model.title && !model.caption.length && !model.titleBlock.length) return head;
+  const keys = model.titleBlock.map(r => ({ ...r, kw: measure(r.key, FONT_CK), vw: measure(r.value, FONT_CV) }));
+  const cellW = k => Math.ceil(Math.max(k.kw, k.vw)) + 2 * TB_PAD;
+  const widest = keys.length ? Math.max(...keys.map(cellW)) : 0;
+  let w = Math.max(240, model.title ? Math.ceil(measure(model.title, FONT_HEAD)) + 2 * TB_PAD : 0);
+  // three keys to a row, fewer when they would make the block wider than 420px
+  let per = Math.min(3, keys.length);
+  while (per > 1 && per * widest > Math.max(w, 420)) per--;
+  w = Math.max(w, per * widest);
+  // a long caption widens the block up to 360px before it wraps
+  const capW = model.caption.length ? Math.max(...model.caption.map(c => measure(c, FONT_CAP))) : 0;
+  w = Math.max(w, Math.min(360, Math.ceil(capW) + 2 * TB_PAD));
+  const cells = [];
+  let y = 0;
+  if (model.title) { cells.push({ x: 0, y, w, h: TB_TITLE_H, lines: [{ text: model.title, cls: 'dtitle fg', dy: 26 }] }); y += TB_TITLE_H; }
+  if (model.caption.length) {
+    const lines = [];
+    for (const c of model.caption) {
+      const run = [];
+      let line = '';
+      for (const word of c.split(/\s+/)) {
+        const t = line ? line + ' ' + word : word;
+        if (line && measure(t, FONT_CAP) > w - 2 * TB_PAD) { run.push(line); line = word; } else line = t;
+      }
+      if (line) run.push(line);
+      lines.push(...balanceRuns(run));
     }
-    if (line) head.caption.push({ text: line, w: measure(line, FONT_CAP) });
+    const h = lines.length * TB_CAP_LINE + 14;
+    cells.push({ x: 0, y, w, h, lines: lines.map((text, i) => ({ text, cls: 'cap muted', dy: 20 + i * TB_CAP_LINE })) });
+    y += h;
   }
-  balanceRuns(head.caption.map(c => c.text)).forEach((t, k) => { head.caption[k].text = t; head.caption[k].w = measure(t, FONT_CAP); });
-  if (model.titleBlock.length) {
-    const rows = model.titleBlock.map(r => ({ ...r, kw: measure(r.key, FONT_CK), vw: measure(r.value, FONT_CV) }));
-    head.cart = { rows, kw: Math.max(...rows.map(r => r.kw)), vw: Math.max(...rows.map(r => r.vw)) };
+  for (let i = 0; i < keys.length; i += per) {
+    const row = keys.slice(i, i + per), cw = w / row.length;
+    row.forEach((k, j) => cells.push({ x: j * cw, y, w: cw, h: TB_KEY_H, lines: [{ text: k.key, cls: 'ck muted', dy: 13 }, { text: k.value, cls: 'cv fg', dy: 27 }] }));
+    y += TB_KEY_H;
   }
+  head.cart = { w, h: y, cells };
   return head;
 }
 
@@ -6907,7 +7065,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
           const lastP = piece[piece.length - 1], zl = hp[hp.length - 1];
           const last = Math.abs(lastP.x - zl.x) < 0.5 && Math.abs(lastP.y - zl.y) < 0.5;
           const pm = (last && (e.end || xEnd) ? ` marker-end="url(#${endId(e, pfx)})"` : '') + (first && e.start ? ` marker-start="url(#${headId(e, pfx)}s)"` : '');
-          body.push(`<path class="${cls.join(' ')}" d="${roundPath(piece, 7, null, null, withJoins(wide))}"${pm}/>`);
+          body.push(`<path class="${cls.join(' ')}" d="${roundPath(piece, 7, null, null, withJoins(wide), { a: first ? headBack(e, true) : 0, z: last ? headBack(e, false) : 0 })}"${pm}/>`);
         }
         covered.push(...segs);
         drawn = true;
@@ -6919,9 +7077,9 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     else if (hub && z.x >= hub.x - 3 && z.x <= hub.x + hub.w + 3 && z.y >= hub.y - 3 && z.y <= hub.y + hub.h + 3) {
       const hops = hopsOf(r);
       const rmk = (e.start ? ` marker-end="url(#${headId(e, pfx)})"` : '') + (e.end || xEnd ? ` marker-start="url(#${endId(e, pfx)}${xEnd ? '' : 's'})"` : '');
-      body.push(`<path class="${cls.join(' ')}" d="${roundPath([...hp].reverse(), 7, hops && hops.map(h => [...h].reverse()).reverse(), null, withJoins(wide))}"${rmk}/>`);
+      body.push(`<path class="${cls.join(' ')}" d="${roundPath([...hp].reverse(), 7, hops && hops.map(h => [...h].reverse()).reverse(), null, withJoins(wide), { a: headBack(e, false), z: headBack(e, true) })}"${rmk}/>`);
     } else
-    body.push(`<path class="${cls.join(' ')}" d="${roundPath(hp, 7, hopsOf(r), null, r.merged ? withJoins(wide) : wide)}"${mk}/>`);
+    body.push(`<path class="${cls.join(' ')}" d="${roundPath(hp, 7, hopsOf(r), null, r.merged ? withJoins(wide) : wide, card ? null : { a: headBack(e, true), z: headBack(e, false) })}"${mk}/>`);
     // (a curve's marks stand square to the table's side, along the row: the links into one key, each arriving at its
     // own angle, then share one mark there)
     const square = (p, id) => { const n = rm.nodes.find(m => m.id === id); return n && Math.abs(p.x - n.x) < 1.5 ? { x: p.x - 12, y: p.y } : { x: p.x + 12, y: p.y }; };
@@ -6968,8 +7126,8 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
 
   // legend
   const marks = model.marks || [];
-  const bodyH = H;                       // the drawing's own bottom, before the legend
   let legendTop = null, legendRight = 0;
+  const below = [];                      // what is drawn under the drawing (the legend, the numbered notes), as boxes
   if (model.keys.length || marks.length) {
     let x = 16, y = H + 2;
     legendTop = y;
@@ -6991,12 +7149,14 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     }
     body.push(...items);
     H = y + rowH + 10;
+    below.push({ x0: 16, y0: legendTop, x1: legendRight, y1: H });
   }
 
   // numbered notes: listed under the drawing (and its legend), the number in bold, the text muted; then the labels
   // drawn as numbers on their links, numbered on from the notes
   if ((ann && ann.items.some(it => it.style === 'numbered')) || numberedLabs.length) {
     let y = H + 8;
+    const notesTop = H;
     body.push(`<path class="nrule" d="M16 ${r1(y)} H${r1(Math.max(W, 340) - 16)}"/>`);
     y += 8;
     for (const it of ann ? ann.items.filter(it => it.style === 'numbered') : []) {
@@ -7009,6 +7169,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       y += 26;
     }
     H = y + 8;
+    below.push({ x0: 0, y0: notesTop, x1: Infinity, y1: H });
   }
   for (const [, ps] of parts) body.push(`<g class="nnote">${ps.join('')}</g>`);
   const uses = t => rm.edges.some(r => r.e.tags.includes(t)) || model.keys.some(k => k.tags.includes(t));
@@ -7025,48 +7186,59 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       // the cross of a refused link, a few pixels short of the box (symmetric, so one marker serves both ends)
       (!usesX ? '' : `<marker id="${pfx}${id}X" viewBox="0 0 20 10" refX="19" refY="5" markerWidth="20" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M5 1 L13 9 M13 1 L5 9" class="xm ${c}"/></marker>`);
   }).join('');
-  // the title and caption above the drawing, the title block at the bottom right
-  const head = rm.head || { title: null, caption: [], cart: null };
-  let hh = 0;
-  const top = [];
-  if (head.title || head.caption.length) {
-    let y = 14;
-    if (head.title) { top.push(`<text class="dtitle fg" x="16" y="${y + 15}">${esc(head.title.text)}</text>`); y += 24; W = Math.max(W, Math.ceil(head.title.w) + 32); }
-    for (const c of head.caption) { top.push(`<text class="cap muted" x="16" y="${y + 12}">${esc(c.text)}</text>`); y += 17; W = Math.max(W, Math.ceil(c.w) + 32); }
-    hh = y + 8;
+  // the sheet (the owner, December 2026): a light border round the whole drawing, two fine rules as on a drafting
+  // sheet, and the title block in one of its corners (bottom right unless the author names another), sharing its
+  // rules. Where the drawing reaches into that corner, the sheet grows (at the bottom, or the drawing moves down) so
+  // that the block never covers anything.
+  const head = rm.head || { corner: 'bottom-right', sheet: true, cart: null };
+  const c = head.cart;
+  const RULE = 18, INSET = 4, ORIGIN = RULE + INSET;      // the frame 18px in from the edge, the drawing 4px inside it
+  let shift = 0;
+  if (c) {
+    W = Math.max(W, c.w - 2 * INSET + 32);
+    const cTop = head.corner.startsWith('top'), cLeft = head.corner.endsWith('left');
+    // the block's side of the frame, in the drawing's own coordinates, and what stands in that strip: boxes, zones,
+    // links, labels, and the legend and numbered notes under the drawing
+    const x0 = cLeft ? -INSET : W + INSET - c.w, x1 = x0 + c.w;
+    const rects = [
+      ...rm.nodes.filter(n => n.x !== undefined).map(n => [n.x, n.y, n.x + n.w, n.y + n.h]),
+      ...rm.frames.map(f => [f.x, f.y, f.x + f.w, f.y + f.h]),
+      ...rm.edges.flatMap(r => (r.pts || []).slice(1).map((p, i) => { const q = r.pts[i]; return [Math.min(p.x, q.x), Math.min(p.y, q.y), Math.max(p.x, q.x), Math.max(p.y, q.y)]; })),
+      ...rm.edges.filter(r => r.lab && r.e.lab).map(r => { const b = labelBox(r); return [b.x, b.y, b.x + b.w, b.y + b.h]; }),
+      ...below.map(b => [b.x0, b.y0, b.x1, b.y1]),
+    ].filter(([a, , b]) => a < x1 + 12 && b > x0 - 12);
+    if (cTop) {
+      const occ = Math.min(Infinity, ...rects.map(r => r[1]));
+      shift = Math.max(0, Math.ceil(c.h - INSET + 12 - occ));
+    } else {
+      const occ = Math.max(-Infinity, ...rects.map(r => r[3]));
+      H = Math.max(H, Math.ceil(occ + 12 + c.h - INSET));
+    }
   }
-  const shifted = hh ? [`<g transform="translate(0,${hh})">`, ...body, '</g>'] : body.slice();
-  H += hh;
-  if (head.cart) {
-    const c = head.cart, rowH = 18, cw = Math.ceil(10 + c.kw + 16 + c.vw + 10), ch = c.rows.length * rowH + 10;
-    W = Math.max(W, cw + 32);
-    const x = W - cw - 16;
-    // like the title block of an engineering drawing: in the drawing's bottom right corner when nothing is there,
-    // else to the right of the legend when there is room, else on a band of its own below
-    const hit = (x0, y0, x1, y1) => rm.nodes.some(n => n.x !== undefined && n.x < x1 && n.x + n.w > x0 && n.y < y1 && n.y + n.h > y0) ||
-      rm.frames.some(f => f.x < x1 && f.x + f.w > x0 && f.y < y1 && f.y + f.h > y0) ||
-      rm.edges.some(r => (r.pts || []).some((p, i) => i && Math.min(p.x, r.pts[i - 1].x) < x1 && Math.max(p.x, r.pts[i - 1].x) > x0 && Math.min(p.y, r.pts[i - 1].y) < y1 && Math.max(p.y, r.pts[i - 1].y) > y0) ||
-        (r.lab && r.e.lab && (() => { const b = labelBox(r); return b.x < x1 && b.x + b.w > x0 && b.y < y1 && b.y + b.h > y0; })()));
-    const cornerY = bodyH - ch - 8;
-    let y;
-    if (cornerY > 0 && !hit(x - 12, cornerY - 12, x + cw + 12, bodyH)) y = cornerY + hh;
-    else if (legendTop !== null && legendRight + 24 <= x) y = legendTop + hh;
-    else y = H + 4;
-    const rows = [`<rect class="card" x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4"/>`];
-    c.rows.forEach((r, i) => {
-      const by = y + 5 + i * rowH + 13;
-      rows.push(`<text class="ck muted" x="${x + 10}" y="${by}">${esc(r.key)}</text><text class="cv fg" x="${x + 10 + Math.ceil(c.kw) + 16}" y="${by}">${esc(r.value)}</text>`);
-      if (i) rows.push(`<path class="tsep" d="M${x} ${y + 5 + i * rowH} H${x + cw}"/>`);
-    });
-    shifted.push(...rows);
-    H = Math.max(H, y + ch + 14);
+  H += shift;
+  // (with  sheet off  and no title block the drawing is as it was, with no border and no margin round it)
+  const bare = !head.sheet && !c, fw = W + 2 * INSET, fh = H + 2 * INSET;
+  if (!bare) { W += 2 * ORIGIN; H += 2 * ORIGIN; }
+  const shifted = bare ? body.slice() : [`<g transform="translate(${ORIGIN},${ORIGIN + shift})">`, ...body, '</g>'];
+  const sheet = [];
+  if (head.sheet) sheet.push(`<rect class="sheeto" x="${RULE - INSET}" y="${RULE - INSET}" width="${fw + 2 * INSET}" height="${fh + 2 * INSET}"/>`,
+    `<rect class="sheet" x="${RULE}" y="${RULE}" width="${fw}" height="${fh}"/>`);
+  if (c) {
+    const bx = head.corner.endsWith('left') ? RULE : RULE + fw - c.w, by = head.corner.startsWith('top') ? RULE : RULE + fh - c.h;
+    for (const cl of c.cells) {
+      sheet.push(`<rect class="tbcell" x="${r1(bx + cl.x)}" y="${by + cl.y}" width="${r1(cl.w)}" height="${cl.h}"/>`);
+      for (const l of cl.lines) sheet.push(`<text class="${l.cls}" x="${r1(bx + cl.x + TB_PAD)}" y="${by + cl.y + l.dy}">${esc(l.text)}</text>`);
+    }
+    sheet.push(`<rect class="sheet" x="${bx}" y="${by}" width="${c.w}" height="${c.h}"/>`);
   }
-  body.length = 0; body.push(...top, ...shifted);
+  body.length = 0; body.push(...shifted, ...sheet);
   const aria = esc(model.title || describe(model));
-  const style = standalone ? `<style>${standaloneCSS(theme)}</style>` : '';
+  const hand = model.style === 'hand', font = model.handFont || 'Kalam';
+  const style = (hand ? `<style>${handCSS(font)}</style>` : '') + (standalone ? `<style>${standaloneCSS(theme)}</style>` : '');
   // a fixed theme has its own ground, so the file reads the same on any background
   const ground = standalone && theme ? `<rect width="${W}" height="${H}" fill="${PALETTE[theme].panel}"/>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="dg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${aria}">${style}<defs>${defs}</defs>${ground}${body.join('')}</svg>`;
+  const drawn = hand ? sketchSVG(body.join('')) : body.join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="dg${hand ? ` hand ${handSlug(font)}` : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${aria}">${style}<defs>${defs}</defs>${ground}${drawn}</svg>`;
 }
 
 function keySVG(k, x, y, pfx) {

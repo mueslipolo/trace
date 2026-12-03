@@ -1,6 +1,6 @@
 // SVG to PNG with @resvg/resvg-js (optional). Text is drawn with the real Inter files when the font
 // devDependency is installed (the same font the layout measures), otherwise the PNG has shapes and no text.
-const { fontFile, monoFile } = require('./measure.js');
+const { fontFile, monoFile, handFile } = require('./measure.js');
 let Resvg = null;
 try { ({ Resvg } = require('@resvg/resvg-js')); } catch (e) { /* PNGs are optional */ }
 
@@ -18,7 +18,12 @@ function toPng(svg, { zoom = 1.25, dark = false, crop = null } = {}) {
   const mono = own ? own[0] : [['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', 'DejaVu Sans Mono'], ['/System/Library/Fonts/Menlo.ttc', 'Menlo'],
     ['C:\\Windows\\Fonts\\consola.ttf', 'Consolas']].find(([f]) => require('fs').existsSync(f));
   if (mono) clean = clean.replace(/font-family="ui-monospace[^"]*"/g, `font-family="${mono[1]}"`);
-  const files = [...[400, 500, 600, 700].flatMap(w => [fontFile(w), fontFile(w, true)]), ...(own ? own.map(o => o[0]) : [mono && mono[0]])].filter(Boolean);
+  // the hand-drawn style's lettering: Kalam from the font devDependency, named alone (resvg takes one family), and no
+  // @import (resvg fetches nothing)
+  clean = clean.replace(/@import url\([^)]*\);/g, '');
+  // (the other hand fonts are not installed: their PNGs are lettered in Inter, at the hand font's size)
+  if (handFile(400)) clean = clean.replace(/font-family:'Kalam',[^;}]*/g, 'font-family:Kalam');
+  const files = [...[400, 500, 600, 700].flatMap(w => [fontFile(w), fontFile(w, true)]), ...(own ? own.map(o => o[0]) : [mono && mono[0]]), handFile(400), handFile(700)].filter(Boolean);
   const font = files.length ? { loadSystemFonts: false, fontFiles: files, defaultFontFamily: 'Inter' } : undefined;
   const img = new Resvg(clean, { background: dark ? '#181b21' : 'white', fitTo: { mode: 'zoom', value: zoom }, font }).render();
   if (!crop) return img.asPng();

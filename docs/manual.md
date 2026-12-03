@@ -16,23 +16,36 @@ One statement per line. `#` starts a comment (outside quotes, at line start or a
 direction down        # right (also lr) or down (also td, tb); without it Trace chooses
 spacing 1.3           # multiplies layout spacing, 0.5 to 3
 gather 4              # alike links into one node drawn as one bus: 5 by default, 2 up, or off
-title "Job states"    # drawn above the diagram; also the SVG's aria-label and the download file name
-caption "Production, eu-west-1. Dashed links are optional."   # a muted line under the title, wrapped
-title-block {         # a small table at the bottom right: free key: value lines
+title "Job states"    # the title block's first cell; also the SVG's aria-label and the download file name
+caption "Production, eu-west-1. Dashed links are optional."   # a muted cell under the title, wrapped
+title-block {         # more cells: free key: value lines; bottom right, or title-block top-left { ...
   author: Yves
   date: 2026-11-25
   version: 1.2
 }
+sheet off             # no border round the drawing
+style hand            # the whole drawing as if drawn by hand; style hand "Caveat" for another font
 ```
 
 All of these are optional. `gather` sets how many links with the same label and style, into or out of one
 node, are drawn as one bus (or meet one line inside a zone when they come from its members): five by default,
 `gather 3` for fewer, `gather off` for never. `[gather]` on a node, or on the links themselves, asks for it from two links whatever the setting.
 
-The title and the caption sit above the drawing, which moves down to make room; a
-long caption wraps to the drawing's width, and several `caption` lines make several paragraphs. The
-title block is the small table in the corner of an engineering drawing (who made it, when, which version): any keys
-you like, in the order you write them.
+Every drawing is drawn on a sheet, as on a drafting table: a light border of two fine rules round it (`sheet off`
+leaves it out). The title, the caption and the `title-block` lines make the sheet's title block, the table in the
+corner of an engineering drawing: the title on top, the caption under it (wrapped, several `caption` lines make
+several paragraphs), then a cell for each key, its name small above its value (who made it, when, which version: any
+keys you like, in the order you write them). The block sits in the bottom right corner, sharing the border's rules;
+`title-block top-left {` (or `top-right`, `bottom-left`, `bottom-right`) puts it in another. Where the drawing
+reaches into that corner, the sheet grows to make room: the block never covers the drawing.
+
+`style hand` draws the diagram as by hand, as Excalidraw does: every box, zone, link and rule with a slightly wobbly
+pen, outlines gone round twice, zones hatched, the words in a hand font: Kalam, or another named after it
+(`style hand "Architects Daughter"`): Shantell Sans, Patrick Hand, Architects Daughter, Gochi Hand, Caveat, Comic Neue,
+Handlee, Mali, Indie Flower or Itim. Each is drawn at the size where its words take the room the plain style gives
+them, so the layout never changes. The drawing loads its font from Google Fonts; where it cannot, the system's hand
+font stands in (PNGs are lettered in Kalam, or in Inter for the others). Icons and logos stay crisp. The wobble is
+seeded from the drawing, so the same text gives the same picture.
 
 ### Layout is automatic
 

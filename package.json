@@ -32,6 +32,7 @@
   "devDependencies": {
     "@expo-google-fonts/inter": "0.4.2",
     "@expo-google-fonts/jetbrains-mono": "0.4.1",
+    "@expo-google-fonts/kalam": "0.4.1",
     "lucide-static": "1.79.0",
     "opentype.js": "2.0.0",
     "simple-icons": "16.37.0"

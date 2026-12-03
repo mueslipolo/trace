@@ -670,27 +670,69 @@ test('links to a zone are refused with side zones, and the message names a way o
   assert.strictEqual(m.errors[0].line, 9);
 });
 
-test('title, caption and title block are drawn: the title and caption above, the title block at the bottom right', async () => {
+test('style hand: the whole drawing as by hand, the layout exactly the plain one, the same picture every time', async () => {
+  const src = 'title "Orders"\nframe z "Zone" [blue] {\n  a [server]: A\n  b: B\n}\nc [database]: C\na -> b : 443/tcp\nb -> c';
+  const plain = await compile(src, measure, ELK, {}), hand = await compile('style hand\n' + src, measure, ELK, {});
+  assert.deepStrictEqual(hand.errors, []);
+  const place = r => r.rm.nodes.map(n => [n.id, n.x, n.y, n.w, n.h]).concat(r.rm.edges.map(e => e.pts.map(p => [p.x, p.y])));
+  assert.deepStrictEqual(place(hand), place(plain), 'the same layout');
+  assert.match(hand.svg, /class="dg hand /);
+  assert.doesNotMatch(hand.svg, /<rect class="(box|zone|sheet|tbcell)/, 'every box, zone and rule is drawn by hand');
+  assert.match(hand.svg, /class="hach zone-blue"/, 'zones are hatched');
+  assert.ok((hand.svg.match(/class="box[^"]* sk2"/g) || []).length >= 3, 'outlines gone round twice');
+  for (const [, d] of hand.svg.matchAll(/<path class="arrow[^"]*" d="([^"]*)"/g)) assert.match(d, /Q/, 'links are bowed');
+  const ico = s => (s.match(/class="ico"[^>]*>/g) || []).join('');
+  assert.strictEqual(ico(hand.svg), ico(plain.svg), 'icons stay as they are');
+  const again = await compile('style hand\n' + src, measure, ELK, {});
+  assert.strictEqual(again.svg, hand.svg, 'seeded: the same text gives the same picture');
+  assert.match(require('../src/trace.js').parse('style sketchy\na: A').errors[0].msg, /style hand/);
+  // Kalam unless another hand font is named; any of them gives the same layout
+  assert.match(hand.svg, /class="dg hand hand-kalam"/);
+  assert.match(hand.svg, /family=Kalam/);
+  const caveat = await compile('style hand "Caveat"\n' + src, measure, ELK, {});
+  assert.deepStrictEqual(caveat.errors, []);
+  assert.match(caveat.svg, /class="dg hand hand-caveat"/);
+  assert.match(caveat.svg, /\.hand-caveat text\{font-family:'Caveat'/);
+  assert.deepStrictEqual(place(caveat), place(plain), 'the same layout in another font');
+  assert.match(require('../src/trace.js').parse('style hand "Papyrus"\na: A').errors[0].msg, /"Architects Daughter"/);
+});
+
+test('the sheet: a border round the drawing, and the title, caption and title block in one of its corners, bottom right by default, never over the drawing', async () => {
   const src = 'title "Orders"\ncaption "Production. Dashed links are optional."\ntitle-block {\n  author: Yves\n  version: 1.2\n}\na: A\nb: B\na -> b';
   const res = await compile(src, measure, ELK, {});
   assert.deepStrictEqual(res.errors, []);
-  assert.match(res.svg, /<text class="dtitle fg" x="16" y="29">Orders<\/text>/);
+  // the title and caption are cells of the block, with no label; each key has its own cell, its key above its value
+  assert.match(res.svg, /<text class="dtitle fg"[^>]*>Orders<\/text>/);
   assert.match(res.svg, /<text class="cap muted"[^>]*>Production\. Dashed links are optional\.<\/text>/);
-  assert.match(res.svg, /<g transform="translate\(0,\d+\)">/, 'the drawing moves down under the title');
   assert.match(res.svg, /class="ck muted"[^>]*>author<\/text><text class="cv fg"[^>]*>Yves<\/text>/);
-  const vb = +res.svg.match(/viewBox="0 0 [\d.]+ ([\d.]+)"/)[1];
-  assert.ok(vb > res.rm.height + 60, 'the drawing grows by the header and the title block');
+  assert.doesNotMatch(res.svg, />title<\/text>|>caption<\/text>/);
+  const rect = (s, cls, k = 0) => [...s.matchAll(new RegExp(`<rect class="${cls}" x="([\\d.]+)" y="([\\d.]+)" width="([\\d.]+)" height="([\\d.]+)"`, 'g'))][k].slice(1).map(Number);
+  const shift = s => s.match(/<g transform="translate\(([\d.]+),([\d.]+)\)">/).slice(1).map(Number);
+  // the block shares the frame's rules in the corner named, and covers nothing of the drawing
+  for (const corner of ['', ' top-right', ' top-left', ' bottom-right', ' bottom-left']) {
+    const r = await compile(src.replace('title-block {', `title-block${corner} {`) + '\nkey -> : calls\nkey box [dashed] : optional', measure, ELK, {});
+    assert.deepStrictEqual(r.errors, [], corner);
+    const [fx, fy, fw, fh] = rect(r.svg, 'sheet', 0), [x, y, w, h] = rect(r.svg, 'sheet', 1), [ox, oy] = shift(r.svg);
+    const right = !corner.includes('left'), bottom = !corner.includes('top');
+    assert.strictEqual(right ? fx + fw - x - w : x - fx, 0, `${corner || 'default'}: on the frame's side`);
+    assert.strictEqual(bottom ? fy + fh - y - h : y - fy, 0, `${corner || 'default'}: on the frame's top or bottom`);
+    for (const n of r.rm.nodes) assert.ok(n.x + ox + n.w < x || n.x + ox > x + w || n.y + oy + n.h < y || n.y + oy > y + h, `${corner || 'default'}: ${n.id} is clear of the block`);
+  }
   // a long caption wraps
   const long = await compile('caption "' + 'word '.repeat(120).trim() + '"\na: A', measure, ELK, {});
   assert.ok((long.svg.match(/class="cap muted"/g) || []).length > 2, 'a long caption is several lines');
-  // without them nothing moves
+  // with no title: the border alone; with  sheet off  the drawing as it is
   const bare = await compile('a: A\nb: B\na -> b', measure, ELK, {});
-  assert.doesNotMatch(bare.svg, /dtitle|translate\(0,/);
+  assert.doesNotMatch(bare.svg, /dtitle|tbcell/);
+  assert.match(bare.svg, /class="sheet"/);
+  const off = await compile('sheet off\na: A\nb: B\na -> b', measure, ELK, {});
+  assert.doesNotMatch(off.svg, /class="sheeto?"|translate\(/);
   // a title block left open is an error with its line
   const { parse } = require('../src/trace.js');
   const m = parse('a: A\ntitle-block {\n  author: Yves');
   assert.strictEqual(m.errors[0].line, 2);
   assert.match(parse('title-block {\n  just text\n}').errors[0].msg, /key: value/);
+  assert.match(parse('title-block middle {\n  a: b\n}').errors[0].msg, /title-block top-right \{/);
 });
 
 test('layout blocks hold even when every straight way into a frame member is blocked; the router takes the link round', async () => {
