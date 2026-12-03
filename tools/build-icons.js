@@ -15,7 +15,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const pkg = path.join(root, 'node_modules/lucide-static');
 const dir = path.join(pkg, 'icons');
-// the Lucide icons behind the names in ICON_ALIASES (src/trace.js) and the names that equal Lucide's
+// the Lucide icons behind the names in ICON_ALIASES (src/engine/assets.mjs) and the names that equal Lucide's
 const CORE = ['database', 'server', 'user', 'cloud', 'app-window', 'list-end', 'brick-wall-fire', 'archive', 'graph-hub',
   'container', 'webhook', 'lock', 'smartphone', 'globe', 'router', 'ethernet-port', 'wifi', 'shield-check', 'network',
   'shield', 'laptop', 'monitor', 'printer', 'cctv', 'zap', 'square-function', 'clock', 'file-text', 'bell', 'chart-column',

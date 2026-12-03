@@ -20,7 +20,7 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
    own, `alignTierColumns` sliding a box into a zone it touched or leaving a link turning at a box, `simplifyPts`
    leaving a slanted stretch, a 10px stretch read as 9.99999. Left for step 12: seed 215 (a link slanted where zones
    laid out apart are put together, widened by `resolveOverlaps`); and some diagrams of 18 boxes take 50 to 85s.
-4. `src/trace.js` split into modules (parser, model, layout, one file per tidy-up step, router, score, renderer,
+4. Done (December 2026). `src/trace.js` split into modules (parser, model, layout, one file per tidy-up step, router, score, renderer,
    sheet, hand style), bundled into one script for the pages; output byte-identical.
 5. JSDoc types for the model and the drawing, and a linter, in `npm test`.
 6. The renderer as shapes, printed as SVG; the hand style works on shapes, not on SVG text.
@@ -119,8 +119,6 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
   alignJogs helps the held-out set (38) and hurts the examples (33), perhaps
   against their rows and columns.
 
-- Split `src/trace.js` into modules (parse, measure, layout, tidy-up, render), keeping both the CommonJS and the
-  inline-in-a-page builds.
 - Simplify the layouts: make the per-zone layout as good as the flat one where both are valid, then drop the flat
   layout and `straightenSpans`.
 - Speed on large diagrams: the full GitLab component diagram (about 80 links) took over four minutes in Node; the

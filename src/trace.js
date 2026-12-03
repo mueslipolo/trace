@@ -1,3 +1,4 @@
+// Made by tools/build-engine.js from src/engine/*.mjs: edit those, then npm run build:engine.
 // Trace — a small diagram language that draws in the "redrawn docs" style.
 // Parser → model → ELK layout (with hand-stacked column/row groups) → SVG.
 
@@ -22,7 +23,8 @@ const ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 // `lucide/name` skips the aliases (needed for `lucide/bridge`, since `bridge` is a Trace tag).
 // The drawings of the named icons ship with the engine; any other icon is fetched when a diagram
 // first uses it (see loadIcons). Every name is known up front, so mistakes are caught while parsing.
-const IN_NODE = typeof module !== 'undefined';
+// (in Node, where the data files are required; in a page they are globals inlined before the engine)
+const IN_NODE = typeof process !== 'undefined' && !!(process.versions && process.versions.node) && typeof require === 'function';
 const ICON_CORE = IN_NODE ? require('./lucide-core.js') : LUCIDE_CORE;
 const ICON_NAMES = new Set(IN_NODE ? require('./lucide-names.js') : LUCIDE_NAMES);
 const ICON_LOADED = new Map();
@@ -2542,21 +2544,6 @@ function placeTrunk(rm, hub, cs, trunkC, vert, planRs) {
 // 12px. Only a stretch in the middle of a link moves (the one that has a bend at each end), by sliding
 // sideways; the stretches before and after it follow. Nothing moves when it would run into a node or leave
 // a stub shorter than 8px. Merged buses stay as they are.
-// the crossings of one link with all the others (two links that share an end do not count)
-function crossingsOf(rm, r) {
-  const X = (a, b, c, d) => {
-    const h1 = Math.abs(a.y - b.y) < 0.5, h2 = Math.abs(c.y - d.y) < 0.5;
-    if (h1 === h2) return false;
-    const [H0, H1, V0, V1] = h1 ? [a, b, c, d] : [c, d, a, b];
-    return Math.min(H0.x, H1.x) + 0.5 < V0.x && V0.x < Math.max(H0.x, H1.x) - 0.5 && Math.min(V0.y, V1.y) + 0.5 < H0.y && H0.y < Math.max(V0.y, V1.y) - 0.5;
-  };
-  let c = 0;
-  for (const o of rm.edges) {
-    if (o === r || !o.pts || o.e.a === r.e.a || o.e.a === r.e.b || o.e.b === r.e.a || o.e.b === r.e.b) continue;
-    for (let i = 1; i < r.pts.length; i++) for (let j = 1; j < o.pts.length; j++) if (X(r.pts[i - 1], r.pts[i], o.pts[j - 1], o.pts[j])) c++;
-  }
-  return c;
-}
 
 function separateParallels(rm) {
   const NEAR = 8, GOAL = 12, MINSTUB = 10;     // (10px: a turn closer to a box reads as part of it)

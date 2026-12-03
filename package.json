@@ -17,6 +17,7 @@
     "build:pages": "node tools/build-pages.js",
     "build": "npm run build:playground && npm run build:showcase && npm run build:features && npm run build:compare",
     "test": "node --test",
+    "build:engine": "node tools/build-engine.js",
     "build:icons": "node tools/build-icons.js && node tools/build-metrics.js",
     "simplify": "node tools/simplify.js",
     "metrics": "node tools/metrics.js",
@@ -36,6 +37,8 @@
     "@expo-google-fonts/inter": "0.4.2",
     "@expo-google-fonts/jetbrains-mono": "0.4.1",
     "@expo-google-fonts/kalam": "0.4.1",
+    "acorn": "8.14.0",
+    "acorn-walk": "8.3.4",
     "lucide-static": "1.79.0",
     "opentype.js": "2.0.0",
     "simple-icons": "16.37.0"
