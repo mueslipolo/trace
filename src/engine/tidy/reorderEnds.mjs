@@ -5,6 +5,7 @@ import { turnsAtBox } from '../score.mjs';
 // Links that leave (or reach) one side of a node are put in the order that crosses least: the places where
 // they meet the side are shared out again among them, trying every order (up to five links), and the best one
 // is kept when it has fewer crossings. A straight link that has to move gets a short step near the node.
+/** @param {import('../types').Drawing} rm */
 function reorderEnds(rm) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   const X = (a, b, c, d) => {                     // proper crossing of two orthogonal segments

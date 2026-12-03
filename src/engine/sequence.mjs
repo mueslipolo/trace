@@ -49,7 +49,7 @@ async function layoutSequence(model, measure) {
   for (let i = 1; i < k; i++) cx.push(cx[i - 1] + d[i - 1]);
   const X = id => cx[idx.get(id)];
 
-  const edges = [], nodes = [...parts], frames = [], texts = [];
+  const edges = [], nodes = [...parts], frames = [];
   const open = [];       // groups being filled
   const closed = [];
   let y = TOP + H + 26, minX = 0, maxX = cx[k - 1] + parts[k - 1].w / 2, noteN = 0;

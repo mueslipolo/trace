@@ -8,6 +8,7 @@ import { canGrowForTurn, growForTurn, turnedSpot } from '../title-spots.mjs';
 // has room, a zone too short for its turned title growing taller where that room is free; else the way that suits
 // the most zones, the others taking their best place in that orientation, and a zone with no place at all in it
 // the other orientation when that gives it one
+/** @param {import('../types').Drawing} rm */
 function sameTitleCorners(rm) {
   const list = rm.frames.filter(f => f.f.title);
   for (const f of list) { delete f.titleCorner; delete f.titleSide; delete f.titleTurn; delete f.titleLevel; delete f.titleEdge; }

@@ -10,6 +10,7 @@ import { TB_PAD } from './sheet.mjs';
 import { titleOnNode, titleSpot } from './title-spots.mjs';
 
 
+/** @param {import('./types').Drawing} rm */
 function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {}) {
   const pfx = idPrefix + '-';
   const model = rm.model;
@@ -212,7 +213,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     const placed = [];
     // the hairline from the subject to a note at box n: out of the subject's side that faces it, then one turn
     const hairline = (B, n) => {
-      const cx = Math.max(B.x, Math.min(B.x + B.w, n.x + n.w / 2)), cy = Math.max(B.y, Math.min(B.y + B.h, n.y + 7));
+      const cx = Math.max(B.x, Math.min(B.x + B.w, n.x + n.w / 2));
       if (n.x >= B.x + B.w) return [{ x: B.x + B.w, y: Math.max(B.y + 4, Math.min(B.y + B.h - 4, n.y + 7)) }, { x: n.x - 3, y: n.y + 7 }];
       if (n.x + n.w <= B.x) return [{ x: B.x, y: Math.max(B.y + 4, Math.min(B.y + B.h - 4, n.y + 7)) }, { x: n.x + n.w + 3, y: n.y + 7 }];
       if (n.y >= B.y + B.h) return [{ x: cx, y: B.y + B.h }, { x: cx, y: n.y - 3 }];
@@ -598,5 +599,6 @@ function describe(model) {
   return `Diagram of ${names.length} parts: ${names.slice(0, 12).join(', ')}${names.length > 12 ? ', and more' : ''}.`;
 }
 
+/** @param {import('./types').Drawing} rm */
 function render(rm, opts) { return richSVG(renderSVG(rm, opts)); }
 export { render };

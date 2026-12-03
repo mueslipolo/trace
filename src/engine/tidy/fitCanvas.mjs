@@ -3,6 +3,7 @@ import { labelBox } from '../labels.mjs';
 
 // The drawing is as big as what it holds, plus its 16px margin: a tidy-up that moved things (align, a zone pulled
 // in) leaves nothing past the left or top edge and no blank band at the right or the bottom.
+/** @param {import('../types').Drawing} rm */
 function fitCanvas(rm) {
   // 16px from the left and top edges (8px for a label), no more and no less: everything shifts right or down when it
   // is too close, left or up when a blank band was left

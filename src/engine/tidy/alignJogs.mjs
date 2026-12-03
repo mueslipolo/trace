@@ -1,5 +1,6 @@
 import { simplifyPts } from '../geometry.mjs';
 
+/** @param {import('../types').Drawing} rm */
 function alignJogs(rm) {
   const simp = simplifyPts;
   const eq = (a, b) => Math.abs(a - b) < 0.5;

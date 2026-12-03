@@ -159,7 +159,7 @@ test('publish in push mode without a push url says what to set', () => {
 const PUBLIC_HOSTS = ['docker.io', 'github.com', 'gitlab.com', 'example.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com'];
 function noOwnHosts(files) {
   for (const f of files)
-    for (const m of f.matchAll(/https?:\/\/([^\/\s:"'$)]+)/g))
+    for (const m of f.matchAll(/https?:\/\/([^/\s:"'$)]+)/g))
       assert.ok(PUBLIC_HOSTS.includes(m[1]), `host ${m[1]} is not a public one`);
 }
 

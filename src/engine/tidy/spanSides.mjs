@@ -1,5 +1,9 @@
 
 
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ */
 function spanSides(rm, model) {
   const allSides = [...model.frames.values()].filter(f => f.side);
   const zones = allSides;
@@ -11,7 +15,7 @@ function spanSides(rm, model) {
   const nbox = id => rm.nodes.find(n => n.id === id);
   const leaves = c => { const out = []; (function w(x) { for (const i of x.items || []) { if (i.type === 'node') out.push(i.id); else w(i); } })(c); return out; };
   const mainItem = id => {
-    let p = model.nodes.get(id);
+    let p = /** @type {any} */ (model.nodes.get(id));
     while (p && p.parent !== model.mainLane) p = p.parent;
     return p || null;
   };
@@ -107,7 +111,7 @@ function spanSides(rm, model) {
           const m1 = down ? u[A] + u[S] : u[A], m2 = down ? v[A] : v[A] + v[S];
           // a node between them in the way: go round by the far side of the zone
           const between = inner.some(w => w !== u && w !== v && w[A] < Math.max(m1, m2) && Math.min(m1, m2) < w[A] + w[S] && (ov1 > ov0 + 8 ? w[C] < (ov0 + ov1) / 2 + 2 && (ov0 + ov1) / 2 - 2 < w[C] + w[CS] : false));
-          if (between) { const far = FB[C] + FB[CS] - 10, c1 = u[C] + u[CS] / 2, c2 = v[C] + v[CS] / 2, a1 = u[A] + u[S] / 2, a2 = v[A] + v[S] / 2; r.pts = [Q(a1, u[C] + u[CS]), Q(a1, far), Q(a2, far), Q(a2, v[C] + v[CS])]; }
+          if (between) { const far = FB[C] + FB[CS] - 10, a1 = u[A] + u[S] / 2, a2 = v[A] + v[S] / 2; r.pts = [Q(a1, u[C] + u[CS]), Q(a1, far), Q(a2, far), Q(a2, v[C] + v[CS])]; }
           else if (ov1 > ov0 + 8) { const cc = (ov0 + ov1) / 2; r.pts = [Q(m1, cc), Q(m2, cc)]; }
           else { const c1 = u[C] + u[CS] / 2, c2 = v[C] + v[CS] / 2, mid = (m1 + m2) / 2; r.pts = [Q(m1, c1), Q(mid, c1), Q(mid, c2), Q(m2, c2)]; }
         }

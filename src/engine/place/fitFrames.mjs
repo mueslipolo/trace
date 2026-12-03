@@ -5,6 +5,11 @@ import { bridgeZone, leafItems } from './compactBridges.mjs';
 
 // Frames hug their content (ELK leaves room for routing that reads as empty space),
 // then [bridge] nodes are set on the border between their frame and the one linking in.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ * @param {boolean} flowH
+ */
 function fitFrames(rm, model, flowH) {
   const box = new Map(rm.frames.map(fr => [fr.f.id, fr]));
   const PAD = 18;

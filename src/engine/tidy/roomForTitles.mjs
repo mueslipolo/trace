@@ -8,6 +8,7 @@ import { titleSpot } from '../title-spots.mjs';
 // grows into is empty (no node, no other zone, no label, no link running along it): by a title band below its
 // contents, else above them, else wide enough to hold the title beside the links that cross its top, to the right
 // or to the left. The zones round it grow with it where they would no longer hold it.
+/** @param {import('../types').Drawing} rm */
 function roomForTitles(rm) {
   const B = 18;
   const contains = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;

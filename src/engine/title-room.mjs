@@ -5,6 +5,7 @@ import { turnsAtBox } from './score.mjs';
 
 // Where a zone's title goes: the first corner where it clears every node, link and label, then the first free
 // place along the top edge, then the bottom edge, nearest the right. null when there is none.
+/** @param {import('./types').Drawing} rm */
 function slideOffTitle(rm, fr, tw) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   const top = fr.y + 9, bot = fr.y + 23;          // the strip under the top edge where the title goes
@@ -69,6 +70,7 @@ const cornerSpots = fr => [
 // a title at sp covers no node, label or link, and keeps room round it (the owner: a title squeezed against a box or a
 // line reads badly): 8px from boxes and links, 6px from labels, 14px from a box standing on a zone border (a bridge,
 // which takes the band round that border)
+/** @param {import('./types').Drawing} rm */
 function titleClear(rm, fr, sp, tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5, tight = false) {
   const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 11, H = 14;
   // tight: only clear, with no room round it (when no place has room, a tight one beats one across a link)

@@ -4,8 +4,10 @@ import { crossSeg, crossingsWith, overlapSeg, overlapsLinks, simplifyPts } from 
 import { drawingCost, drawingFaults, restoreDrawing, snapshotDrawing, turnsAtBox } from './score.mjs';
 
 
+/** @param {import('./types').Drawing} rm */
 function rerouteBlocked(rm, force, siblingsOnly) {
   const M = 8;                                             // the route keeps this far from every node
+  /** @type {any[]} */
   const boxes = rm.nodes.filter(n => n.x !== undefined && n.kind !== 'start');
   const inside = (b, x, y, m) => x > b.x - m + 0.01 && x < b.x + b.w + m - 0.01 && y > b.y - m + 0.01 && y < b.y + b.h + m - 0.01;
   const segHits = (a, p, b, m) => Math.min(a.x, p.x) < b.x + b.w + m - 0.5 && b.x - m + 0.5 < Math.max(a.x, p.x) && Math.min(a.y, p.y) < b.y + b.h + m - 0.5 && b.y - m + 0.5 < Math.max(a.y, p.y);
@@ -15,6 +17,7 @@ function rerouteBlocked(rm, force, siblingsOnly) {
     // a link may end on a zone: its box is the end (the route stops at its border, so what is inside stays in the
     // way of a route that would cut through)
     const zoneBox = id => { const fr = rm.frames.find(f => f.f.id === id); return fr ? { id, x: fr.x, y: fr.y, w: fr.w, h: fr.h, zone: fr.f } : null; };
+    /** @type {any} */
     let S = boxes.find(n => n.id === e.a) || zoneBox(e.a), T = boxes.find(n => n.id === e.b) || zoneBox(e.b);
     if (!S || !T) continue;
     // the points may run either way round (a link written with <-): S is the node at the first point
@@ -256,6 +259,7 @@ function rerouteBlocked(rm, force, siblingsOnly) {
 // more, 120) is given that route, and the links lying on it are routed again around it; the swap is kept only when the
 // drawing is clearer by its own cost and breaks no rule of the drawing (drawingFaults), else everything is put back.
 // The worst detours first, six at most.
+/** @param {import('./types').Drawing} rm */
 function ripUpReroute(rm) {
   const len = q => q.reduce((t, p, i) => i ? t + Math.abs(p.x - q[i - 1].x) + Math.abs(p.y - q[i - 1].y) : 0, 0);
   const price = q => { const s = simplifyPts(q); return len(s) + 60 * Math.max(0, s.length - 2); };

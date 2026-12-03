@@ -6,8 +6,13 @@ import { frameOfItem } from '../zones.mjs';
 // that is free, so the links drop straight; links crossing the slid frame's edge get a jog.
 // ELK lesson: with INCLUDE_CHILDREN, ELK keeps compound nodes roughly centred on each other, which can leave a node
 // offset from what it links to in another frame: hence this, and the per-zone layout (one ELK run per zone).
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ * @param {boolean} flowH
+ */
 function straightenSpans(rm, model, flowH) {
-  const X = flowH ? 'y' : 'x', Y = flowH ? 'x' : 'y', W = flowH ? 'h' : 'w';
+  const X = flowH ? 'y' : 'x', Y = flowH ? 'x' : 'y';
   const within = (a, b) => { for (let p = a; p; p = p.parent) if (p === b) return true; return false; };
   for (const n of model.nodes.values()) {
     if (!n.span || n.x === undefined) continue;
@@ -71,6 +76,7 @@ function straightenSpans(rm, model, flowH) {
       const a = fromN ? r.pts[0] : r.pts[r.pts.length - 1];
       const b = fromN ? r.pts[r.pts.length - 1] : r.pts[0];
       const a2 = { ...a, [X]: a[X] + d };
+      /** @type {any[]} */
       let path = [a2, b];
       if (Math.abs(a2[X] - b[X]) > 0.5) {
         const mid = (a2[Y] + b[Y]) / 2;

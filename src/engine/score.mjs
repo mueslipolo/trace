@@ -23,6 +23,7 @@ function placementHinted(model) {
 
 // a link's label box crossed by a link (its own too: a label lying on its own line cannot be read), over a box or
 // across a zone's border
+/** @param {import('./types').Drawing} rm */
 function labelBlocked(rm, r) {
   if (!r.lab || !r.e.lab) return false;
   const lb = labelBox(r), b = { x: lb.x + 1, y: lb.y + 1, w: lb.w - 2, h: lb.h - 2 };
@@ -43,6 +44,7 @@ function labelBlocked(rm, r) {
 // stretch of a link horizontal or vertical. A count of each (the same tests as test/layout.test.js).
 // How many stretches of links run along a zone border, closer than 8px for more than 12px, in the middle of their links
 // (the first and last stretch stay on their boxes): a link there reads as part of the border
+/** @param {import('./types').Drawing} rm */
 function alongBorders(rm) {
   let n = 0;
   for (const r of rm.edges) {
@@ -60,6 +62,7 @@ function alongBorders(rm) {
 }
 // Whether link r, drawn along pts, turns right against its box: its first or last stretch under 10px reads as touching
 // it. A table, a span box and a junction place their links themselves, and the branches of a bus start on its line
+/** @param {import('./types').Drawing} rm */
 function turnsAtBox(rm, r, pts) {
   if (!pts || r.bez || r.merged || r.e.a === r.e.b || r.e.rail || r.e.lifeline || r.e.divider) return false;
   const q = simplifyPts(pts), L = q.length, len = (u, v) => Math.abs(u.x - v.x) + Math.abs(u.y - v.y);
@@ -68,6 +71,7 @@ function turnsAtBox(rm, r, pts) {
   // (10px exactly is far enough: a step placed 10px out can come to 9.99999 in floating point)
   return (len(q[0], q[1]) < 10 - 1e-6 && !fixed(r.e.a)) || (len(q[L - 2], q[L - 1]) < 10 - 1e-6 && !fixed(r.e.b));
 }
+/** @param {import('./types').Drawing} rm */
 function drawingFaults(rm) {
   const out = { boxes: 0, zoneOverBox: 0, zones: 0, through: 0, slanted: 0, hug: 0 };
   const ov = (a, b, m) => a.x < b.x + b.w - m && b.x < a.x + a.w - m && a.y < b.y + b.h - m && b.y < a.y + a.h - m;
@@ -96,6 +100,10 @@ function drawingFaults(rm) {
 // What a tidy-up step may change, kept to put back: boxes (the model's), zones, links and their labels, buses, the
 // drawing's size, the rails
 const FRAME_KEYS = ['x', 'y', 'w', 'h', 'titleCorner', 'titleSide', 'titleTurn', 'titleLevel', 'titleEdge', 'titleFit', 'titleBottom', 'titleLeft'];
+/**
+ * @param {import('./types').Drawing} rm
+ * @param {import('./types').Model} model
+ */
 function snapshotDrawing(rm, model) {
   return {
     rm, width: rm.width, height: rm.height, joins: rm.joins && rm.joins.map(p => ({ ...p })),
@@ -120,6 +128,7 @@ function restoreDrawing(s) {
 
 // The drawing's cost: every fault adds to it, the lowest wins. Explained term by term in docs/how-scoring-works.md:
 // a change here changes that page too
+/** @param {import('./types').Drawing} rm */
 function drawingCost(rm) {
   const E = rm.edges.filter(r => r.pts && r.pts.length > 1 && !r.e.rail && r.e.a !== r.e.b);
   const eq = (a, b) => Math.abs(a - b) < 0.5;
@@ -156,8 +165,9 @@ function drawingCost(rm) {
   }
   // two links leaving or entering one box at the same point read as one line (not the branches of a bus, nor a
   // table row's links meeting on purpose)
+  /** @type {{ p: import('./types').Point, id: string, col?: string }[]} */
   const endsAt = [];
-  for (const r of E) if (!r.merged) for (const [p, id] of [[r.pts[0], r.e.a], [r.pts[r.pts.length - 1], r.e.b]]) endsAt.push({ p, id, col: id === r.e.a ? r.e.aCol : r.e.bCol });
+  for (const r of E) if (!r.merged) for (const [p, id] of /** @type {[import('./types').Point, string][]} */ ([[r.pts[0], r.e.a], [r.pts[r.pts.length - 1], r.e.b]])) endsAt.push({ p, id, col: id === r.e.a ? r.e.aCol : r.e.bCol });
   for (let i = 0; i < endsAt.length; i++) for (let j = i + 1; j < endsAt.length; j++) {
     const u = endsAt[i], v = endsAt[j];
     if (u.id === v.id && !u.col && !v.col && Math.abs(u.p.x - v.p.x) + Math.abs(u.p.y - v.p.y) < 4) cost += 5;

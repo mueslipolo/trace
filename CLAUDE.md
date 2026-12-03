@@ -71,6 +71,8 @@ the code they concern ("ELK lesson").
   `router`, `labels`, `geometry`, `zones`, `junctions`, `sequence`), one file per tidy-up step in `tidy/` and per
   zone step of `layoutOnce` in `place/`, the drawing (`render`, `draw`, `sheet`, `style`, `hand`, the title helpers),
   `score` (`drawingCost`, `drawingFaults`) and `compile`; `index.mjs` exports the API. They share no top-level name.
+  `types.d.ts` describes the model, the drawing and what `compile` returns; the modules name them in JSDoc
+  (`@param {import('../types').Drawing} rm`) and `npm run types` (TypeScript, `tsconfig.json`) checks them.
 - `src/trace.js`: the engine in one script, made from the modules by `npm run build:engine` (`tools/build-engine.js`:
   each module in the order it lists, without its import and export lines): never edit it by hand. Node requires it
   (CommonJS export at the bottom) and the pages inline it (plain globals); a test fails when it is out of date, and
@@ -132,7 +134,8 @@ the code they concern ("ELK lesson").
 - `test/`: `layout.test.js` (every example lays out with no errors, no overlapping nodes, no frame covering a node
   that isn't its own, no link through a node, no two links on top of each other, no slanted link), `features.test.js`
   (a test per feature and engine rule; `test/fixtures/` holds the scenarios that are not examples), `svg-paths.js` (the
-  drawn links read back from the SVG, for the checks of what the eye sees), `tools.test.js` (bench and diff), `fuzz.test.js`, `pages.test.js`
+  drawn links read back from the SVG, for the checks of what the eye sees), `tools.test.js` (bench and diff), `fuzz.test.js`, `lint.test.js` (`npm run lint`, ESLint with
+  `eslint.config.js`, and `npm run types`), `pages.test.js`
   (the pages, the docs and their pictures, the simple forms). `npm test` runs the files in parallel; `helpers.js`
   compiles each example once per run (`compileFile`) for every test that reads it.
 - Palette and classes are fixed in `PALETTE` and `diagramCSS()`; output must work in light and

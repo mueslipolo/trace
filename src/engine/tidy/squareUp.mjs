@@ -3,6 +3,7 @@
 // A stretch that is almost straight (up to 2px off, left by rounding in a tidy-up) is made straight: the end that
 // is on a node stays, and the run of points on the other side moves with it, so the stretches next to it keep their
 // direction.
+/** @param {import('../types').Drawing} rm */
 function squareUp(rm) {
   for (const r of rm.edges) {
     const P = r.pts;

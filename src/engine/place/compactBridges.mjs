@@ -42,6 +42,11 @@ function contentEnd(fr, flowH) {
   }
   return m;
 }
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ * @param {boolean} flowH
+ */
 function compactBridges(rm, model, flowH) {
   const A = flowH ? 'x' : 'y', SZ = flowH ? 'w' : 'h';
   const strips = [];

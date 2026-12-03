@@ -3,6 +3,10 @@ import { turnsAtBox } from '../score.mjs';
 
 // A node whose links all reach it with a short last step (a run along the flow, then a jog of under 80px to its
 // side or end) slides across the flow, when that room is free, so the runs end straight on its side.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {boolean} flowH
+ */
 function slideToStraighten(rm, flowH) {
   const A = flowH ? 'y' : 'x', B = flowH ? 'x' : 'y', S = flowH ? 'h' : 'w', L = flowH ? 'w' : 'h';
   const eq = (a, b) => Math.abs(a - b) < 0.5;

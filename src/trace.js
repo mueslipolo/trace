@@ -25,12 +25,14 @@ const ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 // first uses it (see loadIcons). Every name is known up front, so mistakes are caught while parsing.
 // (in Node, where the data files are required; in a page they are globals inlined before the engine)
 const IN_NODE = typeof process !== 'undefined' && !!(process.versions && process.versions.node) && typeof require === 'function';
-const ICON_CORE = IN_NODE ? require('./lucide-core.js') : LUCIDE_CORE;
-const ICON_NAMES = new Set(IN_NODE ? require('./lucide-names.js') : LUCIDE_NAMES);
+// (Node's require, under a name of its own: the files are read beside src/trace.js, not beside this module)
+const nodeRequire = IN_NODE ? require : null;
+const ICON_CORE = IN_NODE ? nodeRequire('./lucide-core.js') : LUCIDE_CORE;
+const ICON_NAMES = new Set(IN_NODE ? nodeRequire('./lucide-names.js') : LUCIDE_NAMES);
 const ICON_LOADED = new Map();
 // Text is measured with one table of Inter's advance widths (src/inter-metrics.js, generated from the font), in Node
 // and in every page alike: one file gives the same boxes, and the same drawing, whatever fonts the reader has
-const METRICS = IN_NODE ? require('./inter-metrics.js') : INTER_METRICS;
+const METRICS = IN_NODE ? nodeRequire('./inter-metrics.js') : INTER_METRICS;
 const METRIC_INDEX = new Map([...METRICS.chars].map((ch, i) => [ch, i]));
 function measureText(text, font) {
   const m = /(\d+)\s+([\d.]+)px/.exec(font);
@@ -92,15 +94,15 @@ async function loadIcons(model, loader) {
   return failed;
 }
 async function defaultIconLoader(name) {
-  if (IN_NODE) { const all = require('./lucide.js'); return all[name] ? `<svg>${all[name]}</svg>` : null; }
+  if (IN_NODE) { const all = nodeRequire('./lucide.js'); return all[name] ? `<svg>${all[name]}</svg>` : null; }
   const r = await fetch(ICON_CDN + name + '.svg');
   return r.ok ? r.text() : null;
 }
 // Technology logos (Simple Icons, CC0; trademarks of their owners), written like icons: [postgresql].
 // A name that is also a Lucide icon or a Trace tag keeps that meaning; `logo/name` always means the logo.
 // The common ones ship with the engine; any other is taken from simple-icons in Node, fetched in a page.
-const LOGO_CORE = IN_NODE ? require('./logo-core.js') : LOGO_CORE_DATA;
-const LOGO_NAMES = new Set(IN_NODE ? require('./logo-names.js') : LOGO_NAME_LIST);
+const LOGO_CORE = IN_NODE ? nodeRequire('./logo-core.js') : LOGO_CORE_DATA;
+const LOGO_NAMES = new Set(IN_NODE ? nodeRequire('./logo-names.js') : LOGO_NAME_LIST);
 const LOGO_LOADED = new Map();
 const LOGO_ALIASES = {
   kafka: 'apachekafka', postgres: 'postgresql', k8s: 'kubernetes', node: 'nodedotjs', nodejs: 'nodedotjs', vue: 'vuedotjs',
@@ -121,7 +123,7 @@ async function loadLogo(name) {
   if (LOGO_CORE[l] || LOGO_LOADED.has(l)) return logoData(name);
   let t = null, d = null;
   if (IN_NODE) {
-    try { const x = Object.values(require('simple-icons')).find(i => i && i.slug === l); if (x) { t = x.title; d = x.path; } } catch (e) { /* not installed */ }
+    try { const x = Object.values(nodeRequire('simple-icons')).find(i => i && i.slug === l); if (x) { t = x.title; d = x.path; } } catch (e) { /* not installed */ }
   } else {
     const r = await fetch(LOGO_CDN + l + '.svg');
     if (r.ok) { const svg = await r.text(); t = (/<title>([^<]*)<\/title>/.exec(svg) || [])[1] || l; d = (/<path[^>]* d="([^"]+)"/.exec(svg) || [])[1]; }
@@ -499,6 +501,7 @@ function parse(src) {
   };
   const root = { type: 'root', id: '', items: [], parent: null };
   model.root = root;
+  /** @type {any[]} */
   const stack = [root];
   let fcount = 0, gcount = 0;
   const cur = () => stack[stack.length - 1];
@@ -1121,7 +1124,6 @@ function wrap(text, font, maxW, measure, balanced = false) {
 const even = v => Math.ceil(v / 2) * 2;
 
 const FONT_COL = '400 12px Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
-const MARK_TEXT = { pk: 'PK', fk: 'FK', unique: 'UQ' };
 function sizeTable(n, measure) {
   n.nameLines = []; n.noteLines = []; n.textH = 0; n.padX = 14;
   n.iconMarkup = n.icon ? iconSvg(n.icon) : null;
@@ -1232,7 +1234,7 @@ async function layoutSequence(model, measure) {
   for (let i = 1; i < k; i++) cx.push(cx[i - 1] + d[i - 1]);
   const X = id => cx[idx.get(id)];
 
-  const edges = [], nodes = [...parts], frames = [], texts = [];
+  const edges = [], nodes = [...parts], frames = [];
   const open = [];       // groups being filled
   const closed = [];
   let y = TOP + H + 26, minX = 0, maxX = cx[k - 1] + parts[k - 1].w / 2, noteN = 0;
@@ -1309,6 +1311,7 @@ async function layoutSequence(model, measure) {
 // A link that goes across, down, across, down, across (or down, across, down, across, down) has one step more
 // than it needs: ELK's channel assignment put two runs side by side where one would do. When one run in the
 // gap, at the place farthest from frame borders, is clear of nodes and other links, the link takes that.
+/** @param {import('../types').Drawing} rm */
 function simplifySnakes(rm) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   for (const r of rm.edges) {
@@ -1318,7 +1321,7 @@ function simplifySnakes(rm) {
     const vertical = eq(q[0].x, q[1].x) && eq(q[1].y, q[2].y) && eq(q[2].x, q[3].x) && eq(q[3].y, q[4].y) && eq(q[4].x, q[5].x);
     const horizontal = eq(q[0].y, q[1].y) && eq(q[1].x, q[2].x) && eq(q[2].y, q[3].y) && eq(q[3].x, q[4].x) && eq(q[4].y, q[5].y);
     if (vertical === horizontal) continue;
-    const A = vertical ? 'y' : 'x', B = vertical ? 'x' : 'y';       // A runs along the link's direction, B across
+    const A = vertical ? 'y' : 'x';       // A runs along the link's direction
     const a0 = q[0][A], a5 = q[5][A], dir = Math.sign(a5 - a0);
     if (!dir) continue;
     // the two runs across, and a few places between them
@@ -1388,6 +1391,10 @@ function alongCurve(pts) {
   return out;
 }
 
+/**
+ * @param {import('./types').Drawing} rm
+ * @param {import('./types').Measure} measure
+ */
 function placeLabels(rm, measure) {
   // a box for a label (its own size unless another shape is given)
   const boxOf = (lab, e, shape) => {
@@ -1723,6 +1730,7 @@ function assignDeep(dst, src) {
 
 // Whether point p, on a side of box b, sits on (or closer than 8px to) a zone border that crosses that box (a bridge
 // stands on one): a link leaving or reaching b there sets off along the border
+/** @param {import('./types').Drawing} rm */
 function endOnBorder(rm, b, p) {
   const lr = Math.abs(p.x - b.x) < 2 || Math.abs(p.x - b.x - b.w) < 2, tb = Math.abs(p.y - b.y) < 2 || Math.abs(p.y - b.y - b.h) < 2;
   return rm.frames.some(f => {
@@ -1732,8 +1740,10 @@ function endOnBorder(rm, b, p) {
   });
 }
 
+/** @param {import('./types').Drawing} rm */
 function rerouteBlocked(rm, force, siblingsOnly) {
   const M = 8;                                             // the route keeps this far from every node
+  /** @type {any[]} */
   const boxes = rm.nodes.filter(n => n.x !== undefined && n.kind !== 'start');
   const inside = (b, x, y, m) => x > b.x - m + 0.01 && x < b.x + b.w + m - 0.01 && y > b.y - m + 0.01 && y < b.y + b.h + m - 0.01;
   const segHits = (a, p, b, m) => Math.min(a.x, p.x) < b.x + b.w + m - 0.5 && b.x - m + 0.5 < Math.max(a.x, p.x) && Math.min(a.y, p.y) < b.y + b.h + m - 0.5 && b.y - m + 0.5 < Math.max(a.y, p.y);
@@ -1743,6 +1753,7 @@ function rerouteBlocked(rm, force, siblingsOnly) {
     // a link may end on a zone: its box is the end (the route stops at its border, so what is inside stays in the
     // way of a route that would cut through)
     const zoneBox = id => { const fr = rm.frames.find(f => f.f.id === id); return fr ? { id, x: fr.x, y: fr.y, w: fr.w, h: fr.h, zone: fr.f } : null; };
+    /** @type {any} */
     let S = boxes.find(n => n.id === e.a) || zoneBox(e.a), T = boxes.find(n => n.id === e.b) || zoneBox(e.b);
     if (!S || !T) continue;
     // the points may run either way round (a link written with <-): S is the node at the first point
@@ -1984,6 +1995,7 @@ function rerouteBlocked(rm, force, siblingsOnly) {
 // more, 120) is given that route, and the links lying on it are routed again around it; the swap is kept only when the
 // drawing is clearer by its own cost and breaks no rule of the drawing (drawingFaults), else everything is put back.
 // The worst detours first, six at most.
+/** @param {import('./types').Drawing} rm */
 function ripUpReroute(rm) {
   const len = q => q.reduce((t, p, i) => i ? t + Math.abs(p.x - q[i - 1].x) + Math.abs(p.y - q[i - 1].y) : 0, 0);
   const price = q => { const s = simplifyPts(q); return len(s) + 60 * Math.max(0, s.length - 2); };
@@ -2014,6 +2026,7 @@ function ripUpReroute(rm) {
 // Links that leave (or reach) one side of a node are put in the order that crosses least: the places where
 // they meet the side are shared out again among them, trying every order (up to five links), and the best one
 // is kept when it has fewer crossings. A straight link that has to move gets a short step near the node.
+/** @param {import('../types').Drawing} rm */
 function reorderEnds(rm) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   const X = (a, b, c, d) => {                     // proper crossing of two orthogonal segments
@@ -2109,6 +2122,7 @@ function reorderEnds(rm) {
 
 // Last: two links that still lie on top of each other (not two links of one bus) are pulled apart by routing
 // one of them again: the one that is not part of a bus, with the more bends.
+/** @param {import('../types').Drawing} rm */
 function resolveOverlaps(rm) {
   const E = rm.edges.filter(r => r.pts && r.pts.length > 1 && !r.e.rail && !r.e.lifeline && !r.e.divider && r.e.a !== r.e.b);
   for (let round = 0; round < 3; round++) {
@@ -2129,6 +2143,7 @@ function resolveOverlaps(rm) {
 
 // A link with one small step (12px or less) is made straight, by sliding its end along the side of its
 // target (or its start along its source), when that side has room and no other link ends there.
+/** @param {import('../types').Drawing} rm */
 function straightenSmallJogs(rm) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   for (const r of rm.edges) {
@@ -2164,14 +2179,12 @@ function straightenSmallJogs(rm) {
 // where a branch meets the line in the middle of it). The text is written once. A hand would draw it so;
 // ten parallel lines into one box are hard to follow. Needs MIN links; a link that cannot reach the bus
 // without crossing a node stays as it was.
+/** @param {import('../types').Drawing} rm */
 function mergeHubs(rm, MIN = 5) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
-  const T = 8, TRUNK = 36;
+  const T = 8;
   // (a tree's buses, drawn before, have their joints already)
   rm.joins = rm.joins || [];
-  const nodeAt = (p) => rm.nodes.find(n => n.x !== undefined && !n.cols && !n.span && (
-    (Math.abs(p.y - n.y) <= T || Math.abs(p.y - n.y - n.h) <= T) && p.x >= n.x && p.x <= n.x + n.w ||
-    (Math.abs(p.x - n.x) <= T || Math.abs(p.x - n.x - n.w) <= T) && p.y >= n.y && p.y <= n.y + n.h));
   const groups = new Map();
   for (const r of rm.edges) {
     const e = r.e;
@@ -2200,8 +2213,8 @@ function mergeHubs(rm, MIN = 5) {
     // every link seen as running toward the hub
     const items = list.map(r => ({ r, P: (rev ? [...r.pts].reverse() : r.pts).map(p => ({ ...p })) }));
     const sideOf = p => {
-      const d = [['top', Math.abs(p.y - hub.y), p.x >= hub.x && p.x <= hub.x + hub.w], ['bottom', Math.abs(p.y - hub.y - hub.h), p.x >= hub.x && p.x <= hub.x + hub.w],
-        ['left', Math.abs(p.x - hub.x), p.y >= hub.y && p.y <= hub.y + hub.h], ['right', Math.abs(p.x - hub.x - hub.w), p.y >= hub.y && p.y <= hub.y + hub.h]]
+      const d = /** @type {[string, number, boolean][]} */ ([['top', Math.abs(p.y - hub.y), p.x >= hub.x && p.x <= hub.x + hub.w], ['bottom', Math.abs(p.y - hub.y - hub.h), p.x >= hub.x && p.x <= hub.x + hub.w],
+        ['left', Math.abs(p.x - hub.x), p.y >= hub.y && p.y <= hub.y + hub.h], ['right', Math.abs(p.x - hub.x - hub.w), p.y >= hub.y && p.y <= hub.y + hub.h]])
         .filter(x => x[1] <= T && x[2]).sort((a, b) => a[1] - b[1]);
       return d.length ? d[0][0] : null;
     };
@@ -2450,6 +2463,7 @@ function mergeHubs(rm, MIN = 5) {
 // boxes and other zones: midway in the gap beyond the border, at most 12px out. A member whose stub is blocked, or
 // lands within 14px of another's, joins the bus on its own. A plan per side where two or more zones have two or
 // more members: { clusters: [{ c: the line, m0: where it starts, members: [{ it, a0: the stub's start, m }] }] }.
+/** @param {import('../types').Drawing} rm */
 function zoneJoinPlans(rm, hub, ok, rev, vert, dir, M, C, mk) {
   const inside = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
   const holdsF = (f, n) => f.x <= n.x + 0.5 && f.y <= n.y + 0.5 && f.x + f.w >= n.x + n.w - 0.5 && f.y + f.h >= n.y + n.h - 0.5;
@@ -2509,6 +2523,7 @@ function zoneJoinPlans(rm, hub, ok, rev, vert, dir, M, C, mk) {
 // on the hub's side; if no such place is on the side, the hub slides across to one (only when all its links are
 // in this bus and the room is free); failing that, the trunk lines up with the branch. Returns { t: the trunk's
 // coordinate across, d: how far the hub moves }.
+/** @param {import('../types').Drawing} rm */
 function placeTrunk(rm, hub, cs, trunkC, vert, planRs) {
   const NEAR = 14, R = 10, MAXMOVE = 60;
   if (!cs.some(c => Math.abs(c - trunkC) > 0.5 && Math.abs(c - trunkC) < NEAR)) return { t: trunkC, d: 0 };
@@ -2545,6 +2560,7 @@ function placeTrunk(rm, hub, cs, trunkC, vert, planRs) {
 // sideways; the stretches before and after it follow. Nothing moves when it would run into a node or leave
 // a stub shorter than 8px. Merged buses stay as they are.
 
+/** @param {import('../types').Drawing} rm */
 function separateParallels(rm) {
   const NEAR = 8, GOAL = 12, MINSTUB = 10;     // (10px: a turn closer to a box reads as part of it)
   const eq = (a, b) => Math.abs(a - b) < 0.5;
@@ -2564,7 +2580,7 @@ function separateParallels(rm) {
     for (const r of rm.edges) {
       if (r.merged || r.e.rail || r.e.lifeline || r.e.divider || !r.pts || r.pts.length < 3) continue;
       const q = r.pts, n = q.length;
-      for (const [i, at] of [[0, q[0]], [n - 2, q[n - 1]]]) {
+      for (const [i, at] of /** @type {[number, import('../types').Point][]} */ ([[0, q[0]], [n - 2, q[n - 1]]])) {
         const node = nodeAt(at);
         if (!node || node.cols || node.span) continue;
         const a = q[i], b = q[i + 1];
@@ -2612,7 +2628,6 @@ function separateParallels(rm) {
         if (lenBefore < MINSTUB || lenAfter < MINSTUB) continue;
         // the ends of the link must not be this stretch's neighbours' ports: the first and last stretch stay
         if (hitsNode(p0, na) && !(s.i - 1 === 0) || hitsNode(na, nb) || hitsNode(nb, p3) && !(s.i + 2 === q.length - 1)) continue;
-        if (s.i - 1 === 0 && hitsNodeBeyond(p0, na)) continue;
         // and not onto a frame border
         if (rm.frames.some(f => s.v
           ? (Math.min(s.hi, f.y + f.h) > Math.max(s.lo, f.y) && (Math.abs(want - f.x) < 9 || Math.abs(want - f.x - f.w) < 9))
@@ -2627,11 +2642,10 @@ function separateParallels(rm) {
     }
     if (!moved) break;
   }
-  function hitsNodeBeyond() { return false; }
   // a first or last stretch that lies on another link's: slide it, with the point where it meets its node,
   // along that node's side
   function slideEnd(s) {
-    const q = s.r.pts, n = q.length, node = s.node;
+    const q = s.r.pts, node = s.node;
     const others = allSegs().filter(o => o.r !== s.r && o.v === s.v && Math.min(s.hi, o.hi) - Math.max(s.lo, o.lo) > 6 && Math.abs(o.c - s.c) < NEAR);
     if (!others.length) return false;
     const o = others.sort((x, y) => Math.abs(x.c - s.c) - Math.abs(y.c - s.c))[0];
@@ -2665,6 +2679,7 @@ function separateParallels(rm) {
 // keep their places.
 // (14px apart: the step had moved nothing for a while, a clearance bug, and the drawings settled without it;
 // it now parts ends that bunch up, as two links on one point, without reshaping the rest)
+/** @param {import('../types').Drawing} rm */
 function spreadEnds(rm, gap0 = 20) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   const T = 8;
@@ -2789,6 +2804,10 @@ function spreadEnds(rm, gap0 = 20) {
 // follow along their own stretch, which only gets shorter (the step comes after the routing, before the labels). A
 // box grows only if every such stretch is long enough, it then comes within 6px of no other box and 4px of no other
 // link, and it stays 8px inside its zone. Tables, dots, junctions and span boxes keep their size.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ */
 function sameSizeLines(rm, model) {
   const zoneOf = n => { const m = model.nodes.get(n.id); for (let p = m && m.parent; p; p = p.parent) if (p.type === 'frame') return p; return null; };
   const boxes = rm.nodes.filter(n => n.x !== undefined && !n.cols && !n.span && !['junction', 'start', 'final', 'end', 'table'].includes(n.kind) && !(n.tags || []).includes('span'));
@@ -2849,6 +2868,10 @@ function sameSizeLines(rm, model) {
 // next (zones side by side inside a zone shift their members by their paddings and the gap between them). The box in
 // the roomier zone moves; it keeps its order in its row, 20px from its neighbours, and stays inside its zone. The
 // links at a moved box follow along their end stretches; the routing steps after it clean up.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ */
 function alignTierColumns(rm, model) {
   const flowH = model.direction === 'RIGHT';
   const A = flowH ? 'x' : 'y', AS = flowH ? 'w' : 'h', C = flowH ? 'y' : 'x', CS = flowH ? 'h' : 'w';
@@ -2893,11 +2916,12 @@ function alignTierColumns(rm, model) {
     if (fz && !(to.x >= fz.x + 10 && to.y >= fz.y + 10 && to.x + to.w <= fz.x + fz.w - 10 && to.y + to.h <= fz.y + fz.h - 10)) continue;
     // no frame of another zone in the way (one it already stands in, a bridge on its border, excepted: a box that only
     // touches a border, by less than a pixel as drawingFaults counts, is not in it)
-    if (rm.frames.some(f => f !== fz && !(fz && (function inner(g) { for (let p = g; p; p = p.parent) if (p === z) return true; return false; })(f.f)) && to.x < f.x + f.w && f.x < to.x + to.w && to.y < f.y + f.h && f.y < to.y + to.h && !(n.x < f.x + f.w - 1 && f.x < n.x + n.w - 1 && n.y < f.y + f.h - 1 && f.y < n.y + n.h - 1))) continue;
+    if (rm.frames.some(f => f !== fz && !(fz && (function inner(g) { for (let p = /** @type {any} */ (g); p; p = p.parent) if (p === z) return true; return false; })(f.f)) && to.x < f.x + f.w && f.x < to.x + to.w && to.y < f.y + f.h && f.y < to.y + to.h && !(n.x < f.x + f.w - 1 && f.x < n.x + n.w - 1 && n.y < f.y + f.h - 1 && f.y < n.y + n.h - 1))) continue;
     const dv = best.d;
     // (its links as they were: the move is taken back when one of them comes to turn within 10px of a box, at either
     // end, as a stretch that follows the box gets shorter)
     const mine = rm.edges.filter(r => r.pts && r.pts.length > 1 && (r.e.a === n.id || r.e.b === n.id));
+    /** @type {[import('../types').DrawnLink, import('../types').Point[], boolean][]} */
     const was = mine.map(r => [r, r.pts.map(p => ({ ...p })), turnsAtBox(rm, r, r.pts)]);
     const n0 = n[C];
     n[C] += dv;
@@ -2919,7 +2943,7 @@ function alignTierColumns(rm, model) {
         if (far && far[C] + 8 <= c0 + dv && c0 + dv <= far[C] + far[CS] - 8) { for (const pt of q) pt[C] = c0 + dv; continue; }
         const p0 = q[i], pn = q[atEnd ? 0 : last], mA = (p0[A] + pn[A]) / 2;
         p0[C] = c0 + dv;
-        r.pts = atEnd ? [pn, { [A]: mA, [C]: pn[C] }, { [A]: mA, [C]: p0[C] }, p0] : [p0, { [A]: mA, [C]: p0[C] }, { [A]: mA, [C]: pn[C] }, pn];
+        r.pts = /** @type {any[]} */ (atEnd ? [pn, { [A]: mA, [C]: pn[C] }, { [A]: mA, [C]: p0[C] }, p0] : [p0, { [A]: mA, [C]: p0[C] }, { [A]: mA, [C]: pn[C] }, pn]);
       }
     }
     if (was.some(([r, , hugged]) => !hugged && turnsAtBox(rm, r, r.pts))) { for (const [r, pts] of was) r.pts = pts; n[C] = n0; continue; }
@@ -2927,6 +2951,10 @@ function alignTierColumns(rm, model) {
   } }
 }
 
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ */
 function spanSides(rm, model) {
   const allSides = [...model.frames.values()].filter(f => f.side);
   const zones = allSides;
@@ -2938,7 +2966,7 @@ function spanSides(rm, model) {
   const nbox = id => rm.nodes.find(n => n.id === id);
   const leaves = c => { const out = []; (function w(x) { for (const i of x.items || []) { if (i.type === 'node') out.push(i.id); else w(i); } })(c); return out; };
   const mainItem = id => {
-    let p = model.nodes.get(id);
+    let p = /** @type {any} */ (model.nodes.get(id));
     while (p && p.parent !== model.mainLane) p = p.parent;
     return p || null;
   };
@@ -3034,7 +3062,7 @@ function spanSides(rm, model) {
           const m1 = down ? u[A] + u[S] : u[A], m2 = down ? v[A] : v[A] + v[S];
           // a node between them in the way: go round by the far side of the zone
           const between = inner.some(w => w !== u && w !== v && w[A] < Math.max(m1, m2) && Math.min(m1, m2) < w[A] + w[S] && (ov1 > ov0 + 8 ? w[C] < (ov0 + ov1) / 2 + 2 && (ov0 + ov1) / 2 - 2 < w[C] + w[CS] : false));
-          if (between) { const far = FB[C] + FB[CS] - 10, c1 = u[C] + u[CS] / 2, c2 = v[C] + v[CS] / 2, a1 = u[A] + u[S] / 2, a2 = v[A] + v[S] / 2; r.pts = [Q(a1, u[C] + u[CS]), Q(a1, far), Q(a2, far), Q(a2, v[C] + v[CS])]; }
+          if (between) { const far = FB[C] + FB[CS] - 10, a1 = u[A] + u[S] / 2, a2 = v[A] + v[S] / 2; r.pts = [Q(a1, u[C] + u[CS]), Q(a1, far), Q(a2, far), Q(a2, v[C] + v[CS])]; }
           else if (ov1 > ov0 + 8) { const cc = (ov0 + ov1) / 2; r.pts = [Q(m1, cc), Q(m2, cc)]; }
           else { const c1 = u[C] + u[CS] / 2, c2 = v[C] + v[CS] / 2, mid = (m1 + m2) / 2; r.pts = [Q(m1, c1), Q(mid, c1), Q(mid, c2), Q(m2, c2)]; }
         }
@@ -3062,6 +3090,10 @@ function spanSides(rm, model) {
 
 // A node whose links all reach it with a short last step (a run along the flow, then a jog of under 80px to its
 // side or end) slides across the flow, when that room is free, so the runs end straight on its side.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {boolean} flowH
+ */
 function slideToStraighten(rm, flowH) {
   const A = flowH ? 'y' : 'x', B = flowH ? 'x' : 'y', S = flowH ? 'h' : 'w', L = flowH ? 'w' : 'h';
   const eq = (a, b) => Math.abs(a - b) < 0.5;
@@ -3111,6 +3143,7 @@ function slideToStraighten(rm, flowH) {
 
 // Two links with one step each (out, across, in) that cross twice, each step at the height of the other's legs,
 // swap their step heights when that clears both crossings and touches no node.
+/** @param {import('../types').Drawing} rm */
 function uncrossSteps(rm) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   const steps = [];
@@ -3149,6 +3182,7 @@ function uncrossSteps(rm) {
 // A stretch that is almost straight (up to 2px off, left by rounding in a tidy-up) is made straight: the end that
 // is on a node stays, and the run of points on the other side moves with it, so the stretches next to it keep their
 // direction.
+/** @param {import('../types').Drawing} rm */
 function squareUp(rm) {
   for (const r of rm.edges) {
     const P = r.pts;
@@ -3175,6 +3209,7 @@ function squareUp(rm) {
 
 // The drawing is as big as what it holds, plus its 16px margin: a tidy-up that moved things (align, a zone pulled
 // in) leaves nothing past the left or top edge and no blank band at the right or the bottom.
+/** @param {import('../types').Drawing} rm */
 function fitCanvas(rm) {
   // 16px from the left and top edges (8px for a label), no more and no less: everything shifts right or down when it
   // is too close, left or up when a blank band was left
@@ -3221,6 +3256,7 @@ async function layout(model, measure, ELK, opts) {
   // the tidy-up, step by step, in this order (docs/how-it-works.md draws what each one does; opts.onStage, when
   // given, is called after the layout and after every step with the step's name and the drawing so far)
   const flowH = model.direction === 'RIGHT';
+  /** @type {[string, (rm: import('./types').Drawing) => void][]} */
   const steps = [
     ['centreParents', rm => { if (isTree(model)) centreParents(rm, flowH); }],
     ['placeOnConcentrators', rm => placeOnConcentrators(rm)],
@@ -3452,6 +3488,7 @@ function addJunctions(model) {
 
 // Links on a concentrator: in the order their other ends lie, 14px apart, centred on its one link, each
 // arriving straight; the step of each link stands beside the concentrator, staggered so that none cross.
+/** @param {import('../types').Drawing} rm */
 function placeOnConcentrators(rm) {
   for (const j of rm.nodes.filter(n => n.kind === 'junction' && n.x !== undefined)) {
     const vert = !!j.barV;                    // links arrive on the left or right side
@@ -3465,7 +3502,7 @@ function placeOnConcentrators(rm) {
     const wide = fanIn ? j[B] : j[B] + j[Bs], narrow = fanIn ? j[B] + j[Bs] : j[B];
     const dir = fanIn ? -1 : 1;                    // from the wide side toward the members
     const other = r => rm.nodes.find(n => n.id === (r.e.a === j.id ? r.e.b : r.e.a));
-    const items = many.map(r => ({ r, n: other(r) })).filter(x => x.n && x.n.x !== undefined);
+    const items = /** @type {any[]} */ (many.map(r => ({ r, n: other(r) })).filter(x => x.n && x.n.x !== undefined));
     // a route that passes through no box but the two it joins (and the concentrator)
     const blocksAny = (q, r) => q.some((b, i) => i && rm.nodes.some(m => m.x !== undefined && m !== j && m.id !== r.e.a && m.id !== r.e.b &&
       Math.min(q[i - 1].x, b.x) < m.x + m.w + 4 && m.x - 4 < Math.max(q[i - 1].x, b.x) && Math.min(q[i - 1].y, b.y) < m.y + m.h + 4 && m.y - 4 < Math.max(q[i - 1].y, b.y)));
@@ -3581,6 +3618,10 @@ function placeOnConcentrators(rm) {
 // A decision whose two outcomes leave from the same side (both down, in a flow down) sends the one whose target
 // lies further across the flow out of the side facing it, as an L to the target: yes and no then part at the
 // box, as a flowchart draws them. Only when that L touches no other node.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {boolean} flowH
+ */
 function splitDecisions(rm, flowH) {
   const A = flowH ? 'y' : 'x', B = flowH ? 'x' : 'y', S = flowH ? 'h' : 'w', Bs = flowH ? 'w' : 'h';
   const P = (a, b) => flowH ? { x: b, y: a } : { x: a, y: b };
@@ -3638,6 +3679,10 @@ function isTree(model) {
 // slide touches no other node; then every link is drawn as an org chart draws it: a stem from the middle of the
 // parent, a bar across its children, a drop to the middle of each child. A parent's links share stem and bar,
 // so they are one bus.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {boolean} flowH
+ */
 function centreParents(rm, flowH) {
   rm.joins = rm.joins || [];
   const A = flowH ? 'y' : 'x', S = flowH ? 'h' : 'w', B = flowH ? 'x' : 'y', T = flowH ? 'w' : 'h';
@@ -3798,6 +3843,7 @@ async function chooseLayout(model, measure, ELK, tidy) {
 }
 
 // Crossings between links that do not share a node.
+/** @param {import('./types').Drawing} rm */
 function crossingsOf(rm) {
   const segs = rm.edges.map(({ pts }) => (pts || []).slice(1).map((p, i) => [pts[i], p]));
   const o = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
@@ -3813,6 +3859,7 @@ function crossingsOf(rm) {
 
 // The longest stretch of one link that runs against the direction of flow (leftwards, in a diagram that flows
 // right). A strip has none; every fold adds one, where the row ends and the next begins.
+/** @param {import('./types').Drawing} rm */
 function longestReturn(rm) {
   let max = 0;
   for (const { e, pts } of rm.edges) {
@@ -3825,6 +3872,7 @@ function longestReturn(rm) {
 }
 
 // Link labels with another link running through them (after the labels are placed).
+/** @param {import('./types').Drawing} rm */
 function labelHits(rm) {
   let n = 0;
   for (const r of rm.edges) {
@@ -4176,7 +4224,6 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
   equalNodes(true);
 
   // ---- ports where links leave a group
-  const { IN, OUT } = sidesFor(flowH);
   const portBuckets = new Map();
   // links into one table row that look the same (style and the mark at that end) meet at one point with
   // one mark, as an ER diagram draws them; links that look different keep their own places on the row
@@ -4457,8 +4504,6 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
   // The result is returned in the shape of one hierarchical ELK result, so the read-back above
   // is shared. Returns null when a link cannot reach its member in a straight line.
   async function hierLayout() {
-    // a [bridge] stays inside its frame's run; fitFrames later moves the frame border to its centre
-    const lifted = () => false;
     const effPar = c => c.parent;
     // containers: frames, and lanes (a row or column holding frames), which draw nothing
     const isBox = p => p.type === 'frame' || p.type === 'lane';
@@ -4650,8 +4695,8 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
         });
       }
       const children = [];
-      const here = items.filter(it => !lifted(it));
-      for (const it of items) if (it.type === 'frame') for (const b of it.items) if (lifted(b)) here.push(b);
+      // (a [bridge] stays inside its frame's run; fitFrames later moves the frame border to its centre)
+      const here = items.slice();
       const isLane = Fr && Fr.type === 'lane';
       for (const it of here) {
         const part = isLane ? { 'elk.partitioning.partition': String(items.indexOf(it)) } : {};
@@ -4946,6 +4991,7 @@ const isDataModel = model => model.edges.length > 0 && model.edges.every(e => e.
 // level (the side each end is on says which way), first with a short pull, then a longer one; failing that round the
 // tables in its way, past both corners of each on the side nearer its straight course, in pieces level at every turn.
 // The first that touches no table is kept; when none does, ELK's stays
+/** @param {import('../types').Drawing} rm */
 function rerouteCurves(rm) {
   const boxes = rm.nodes.filter(n => n.x !== undefined && n.kind !== 'junction');
   const hit = (b, r, m = 8) => sampleBez(b, 16).some((p, i, P) => i && boxes.some(n => {
@@ -5153,6 +5199,11 @@ function contentEnd(fr, flowH) {
   }
   return m;
 }
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ * @param {boolean} flowH
+ */
 function compactBridges(rm, model, flowH) {
   const A = flowH ? 'x' : 'y', SZ = flowH ? 'w' : 'h';
   const strips = [];
@@ -5207,6 +5258,10 @@ function compactBridges(rm, model, flowH) {
 // the layers). Slide one stack the last bit, re-route the links that touch it with a small step, and
 // draw the link between the two nodes as a straight line. A pair that cannot be slid without touching
 // a node or crossing a link is left as it is, and said so.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ */
 function alignRows(rm, model, HIER) {
   const within = (a, b) => { for (let q = a; q; q = q.parent) if (q === b) return true; return false; };
   // Slide a region along X by dd: its nodes, the stacks in it, the frames in it; the links with a point in its
@@ -5371,6 +5426,7 @@ function alignRows(rm, model, HIER) {
           // kept only if it adds no crossing
           const crossings = () => { let k = 0; const E = rm.edges.filter(r => r.pts); for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) for (let a = 1; a < E[i].pts.length; a++) for (let c = 1; c < E[j].pts.length; c++) if (crossSeg(E[i].pts[a - 1], E[i].pts[a], E[j].pts[c - 1], E[j].pts[c])) k++; return k; };
           const before = crossings();
+          /** @type {any} */
           const snap = { nodes: b.ms.map(o => [o, o.x, o.y]), stacks: stacks.map(o => [o, o.x, o.y]), frames: frames.map(o => [o, o.x, o.y]), links: rm.edges.map(r => [r, r.pts, r.lab && { ...r.lab }]) };
           if (slide(o => within(o, b.F), box, X, Y, dd, stacks, frames) && crossings() > before) {
             for (const [o, x, y] of [...snap.nodes, ...snap.stacks, ...snap.frames]) { o.x = x; o.y = y; }
@@ -5385,6 +5441,10 @@ function alignRows(rm, model, HIER) {
 // same-width / same-height on frames: a frame takes its size from its contents, so the narrower ones are
 // grown to the size of the widest afterwards, around their centre when that is free, else to the side
 // that is, keeping a gap of 10px from other frames. A frame that cannot grow without covering another frame or node stays as it is, and says so.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ */
 function sameSizeFrames(rm, model) {
   for (const ss of model.sameSize) {
     if (ss.kind !== 'frame') continue;
@@ -5435,6 +5495,11 @@ function sameSizeFrames(rm, model) {
 // Rails: a band along one edge of the diagram with a bus line facing it. Links to the rail (or to a node
 // in it) are kept out of the layout, and drawn here once everything else is placed: each one runs from
 // its node straight to the bus, and the bus feeds the nodes in the rail with an arrow.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ * @param {boolean} flowH
+ */
 function placeRails(rm, model, flowH) {
   rm.rails = [];
   if (!model.rails.size) return;
@@ -5476,18 +5541,17 @@ function placeRails(rm, model, flowH) {
     else if (side === 'right') band = { x: x2 + gap, y: y1, w: T, h: L };
     else if (side === 'top') { shiftAll(0, T + gap); band = { x: x1, y: y1, w: L, h: T }; }
     else { shiftAll(T + gap, 0); band = { x: x1, y: y1, w: T, h: L }; }
-    const diagram = { x: horiz ? band.x : band.x, y: band.y };
     // the bus: along the side of the band that faces the diagram
     const busAt = side === 'bottom' ? band.y + 22 : side === 'top' ? band.y + band.h - 22 : side === 'right' ? band.x + 22 : band.x + band.w - 22;
     const R = { rail, side, horiz, x: band.x, y: band.y, w: band.w, h: band.h, bus: [], dots: [] };
     // the nodes in the rail, along the bus; the title takes the start of the band
-    const titleW = Math.min(band.w / 3, (rail.title.length * 6.6) + 24);
     let pos = horiz ? band.x + band.w - PAD : band.y + band.h - PAD;
     for (const n of sinks.slice().reverse()) {
       if (horiz) { pos -= n.w; n.x = pos; n.y = side === 'bottom' ? busAt + 18 : busAt - 18 - n.h; pos -= 16; }
       else { pos -= n.h; n.y = pos; n.x = side === 'right' ? busAt + 18 : busAt - 18 - n.w; pos -= 16; }
       rm.nodes.push(n);
     }
+    /** @type {any[]} */
     const out = [];
     const sinkLinks = sinks.map(n => {
       const c = horiz ? n.x + n.w / 2 : n.y + n.h / 2;
@@ -5574,8 +5638,13 @@ function placeRails(rm, model, flowH) {
 // that is free, so the links drop straight; links crossing the slid frame's edge get a jog.
 // ELK lesson: with INCLUDE_CHILDREN, ELK keeps compound nodes roughly centred on each other, which can leave a node
 // offset from what it links to in another frame: hence this, and the per-zone layout (one ELK run per zone).
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ * @param {boolean} flowH
+ */
 function straightenSpans(rm, model, flowH) {
-  const X = flowH ? 'y' : 'x', Y = flowH ? 'x' : 'y', W = flowH ? 'h' : 'w';
+  const X = flowH ? 'y' : 'x', Y = flowH ? 'x' : 'y';
   const within = (a, b) => { for (let p = a; p; p = p.parent) if (p === b) return true; return false; };
   for (const n of model.nodes.values()) {
     if (!n.span || n.x === undefined) continue;
@@ -5639,6 +5708,7 @@ function straightenSpans(rm, model, flowH) {
       const a = fromN ? r.pts[0] : r.pts[r.pts.length - 1];
       const b = fromN ? r.pts[r.pts.length - 1] : r.pts[0];
       const a2 = { ...a, [X]: a[X] + d };
+      /** @type {any[]} */
       let path = [a2, b];
       if (Math.abs(a2[X] - b[X]) > 0.5) {
         const mid = (a2[Y] + b[Y]) / 2;
@@ -5675,6 +5745,7 @@ function crossSeg(a, b, c, d) {
   const [H0, H1, V0, V1] = h1 ? [a, b, c, d] : [c, d, a, b];
   return Math.min(H0.x, H1.x) + 0.5 < V0.x && V0.x < Math.max(H0.x, H1.x) - 0.5 && Math.min(V0.y, V1.y) + 0.5 < H0.y && H0.y < Math.max(V0.y, V1.y) - 0.5;
 }
+/** @param {import('./types').Drawing} rm */
 function crossingsWith(rm, path, self) {
   let n = 0;
   for (const o of rm.edges) {
@@ -5685,6 +5756,7 @@ function crossingsWith(rm, path, self) {
   }
   return n;
 }
+/** @param {import('./types').Drawing} rm */
 function overlapsLinks(rm, path, skip, near = 4) {
   for (const o of rm.edges) {
     if (skip.has(o) || !o.pts || o.e.rail || o.e.lifeline || o.e.divider) continue;
@@ -5706,6 +5778,7 @@ function simplifyPts(pts) {
   o.push({ ...pts[pts.length - 1] });
   return o;
 }
+/** @param {import('../types').Drawing} rm */
 function alignJogs(rm) {
   const simp = simplifyPts;
   const eq = (a, b) => Math.abs(a - b) < 0.5;
@@ -5800,6 +5873,11 @@ function alignJogs(rm) {
 
 // Frames hug their content (ELK leaves room for routing that reads as empty space),
 // then [bridge] nodes are set on the border between their frame and the one linking in.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ * @param {boolean} flowH
+ */
 function fitFrames(rm, model, flowH) {
   const box = new Map(rm.frames.map(fr => [fr.f.id, fr]));
   const PAD = 18;
@@ -6390,6 +6468,7 @@ function measureHead(model, rm, measure) {
 // grows into is empty (no node, no other zone, no label, no link running along it): by a title band below its
 // contents, else above them, else wide enough to hold the title beside the links that cross its top, to the right
 // or to the left. The zones round it grow with it where they would no longer hold it.
+/** @param {import('../types').Drawing} rm */
 function roomForTitles(rm) {
   const B = 18;
   const contains = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
@@ -6469,6 +6548,7 @@ function roomForTitles(rm) {
 // Zones side by side in a row (same parent, same top) put their titles on the same edge: when some sit at the
 // bottom (a link crosses their top) the others go to the bottom too, growing by a title band below their contents
 // where that room is free, so the row's titles and bottoms line up; else all stay at the top when they can.
+/** @param {import('../types').Drawing} rm */
 function alignTitleEdges(rm) {
   const B = 18;
   const groups = new Map();
@@ -6513,6 +6593,7 @@ function alignTitleEdges(rm) {
 
 // Where a zone's title goes: the first corner where it clears every node, link and label, then the first free
 // place along the top edge, then the bottom edge, nearest the right. null when there is none.
+/** @param {import('./types').Drawing} rm */
 function slideOffTitle(rm, fr, tw) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   const top = fr.y + 9, bot = fr.y + 23;          // the strip under the top edge where the title goes
@@ -6577,6 +6658,7 @@ const cornerSpots = fr => [
 // a title at sp covers no node, label or link, and keeps room round it (the owner: a title squeezed against a box or a
 // line reads badly): 8px from boxes and links, 6px from labels, 14px from a box standing on a zone border (a bridge,
 // which takes the band round that border)
+/** @param {import('./types').Drawing} rm */
 function titleClear(rm, fr, sp, tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5, tight = false) {
   const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 11, H = 14;
   // tight: only clear, with no room round it (when no place has room, a tight one beats one across a link)
@@ -6600,6 +6682,7 @@ function titleClear(rm, fr, sp, tw = fr.titleFit || fr.f.titleW || fr.f.title.le
 // has room, a zone too short for its turned title growing taller where that room is free; else the way that suits
 // the most zones, the others taking their best place in that orientation, and a zone with no place at all in it
 // the other orientation when that gives it one
+/** @param {import('../types').Drawing} rm */
 function sameTitleCorners(rm) {
   const list = rm.frames.filter(f => f.f.title);
   for (const f of list) { delete f.titleCorner; delete f.titleSide; delete f.titleTurn; delete f.titleLevel; delete f.titleEdge; }
@@ -6646,7 +6729,9 @@ function sameTitleCorners(rm) {
 
 // a zone too short for its title turned up its side grows taller: by a band below it (else above) where no box, other
 // zone or level stretch of a link is, the zones round it growing with it; true when its title then turns there
+/** @param {import('./types').Drawing} rm */
 function canGrowForTurn(rm, fr, side) { return growForTurn(rm, fr, side, true); }
+/** @param {import('./types').Drawing} rm */
 function growForTurn(rm, fr, side, dry = false) {
   const tw = fr.f.titleW || fr.f.title.length * 6.5;
   const need = Math.ceil(tw + 22 - fr.h);
@@ -6685,6 +6770,7 @@ function growForTurn(rm, fr, side, dry = false) {
   return false;
 }
 
+/** @param {import('./types').Drawing} rm */
 function titleClearTight(rm, sp, tw) {
   const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 11;
   const onLabel = rm.edges.some(r => r.lab && r.e.lab && (() => {
@@ -6699,6 +6785,7 @@ function titleClearTight(rm, sp, tw) {
     }));
 }
 
+/** @param {import('./types').Drawing} rm */
 function titleSpot(rm, fr, edge, tightOnly, turn) {
   // A zone's title stands in a corner or turned up a side, never in between: a title along an edge with a link
   // between it and the border reads as that link's label (the owner). The first corner with room round it (edge
@@ -6739,6 +6826,7 @@ function titleSpot(rm, fr, edge, tightOnly, turn) {
 // the border between two stacked zones (a firewall) never reaches: centred in the longest stretch of that side that
 // no box, link, label or other zone comes near, as high as it is clear. Left side first (the right when the touching
 // zones share it); a logo turns with its title. A place { x, y, a: 'up' }: the text's baseline at x, its middle at y.
+/** @param {import('./types').Drawing} rm */
 function turnedSpot(rm, fr, only, loose = false) {
   const tw = fr.f.titleW || fr.f.title.length * 6.5;
   if (tw + 20 > fr.h && !loose) return null;
@@ -6772,12 +6860,14 @@ function turnedSpot(rm, fr, only, loose = false) {
 }
 
 // a title box over a node hides its words: the last resort for a zone title still keeps off every node
+/** @param {import('./types').Drawing} rm */
 function titleOnNode(rm, fr, sp) {
   const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
   const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 13;
   return rm.nodes.some(n => n.x !== undefined && n.x < x0 + tw + 4 && x0 - 4 < n.x + n.w && n.y < y0 + 17 && y0 < n.y + n.h);
 }
 
+/** @param {import('./types').Drawing} rm */
 function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {}) {
   const pfx = idPrefix + '-';
   const model = rm.model;
@@ -6980,7 +7070,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     const placed = [];
     // the hairline from the subject to a note at box n: out of the subject's side that faces it, then one turn
     const hairline = (B, n) => {
-      const cx = Math.max(B.x, Math.min(B.x + B.w, n.x + n.w / 2)), cy = Math.max(B.y, Math.min(B.y + B.h, n.y + 7));
+      const cx = Math.max(B.x, Math.min(B.x + B.w, n.x + n.w / 2));
       if (n.x >= B.x + B.w) return [{ x: B.x + B.w, y: Math.max(B.y + 4, Math.min(B.y + B.h - 4, n.y + 7)) }, { x: n.x - 3, y: n.y + 7 }];
       if (n.x + n.w <= B.x) return [{ x: B.x, y: Math.max(B.y + 4, Math.min(B.y + B.h - 4, n.y + 7)) }, { x: n.x + n.w + 3, y: n.y + 7 }];
       if (n.y >= B.y + B.h) return [{ x: cx, y: B.y + B.h }, { x: cx, y: n.y - 3 }];
@@ -7366,6 +7456,7 @@ function describe(model) {
   return `Diagram of ${names.length} parts: ${names.slice(0, 12).join(', ')}${names.length > 12 ? ', and more' : ''}.`;
 }
 
+/** @param {import('./types').Drawing} rm */
 function render(rm, opts) { return richSVG(renderSVG(rm, opts)); }
 
 // Placement the author asked for: rows or columns, align, equal sizes, rails, a reversed link, a node spanning or
@@ -7386,6 +7477,7 @@ function placementHinted(model) {
 
 // a link's label box crossed by a link (its own too: a label lying on its own line cannot be read), over a box or
 // across a zone's border
+/** @param {import('./types').Drawing} rm */
 function labelBlocked(rm, r) {
   if (!r.lab || !r.e.lab) return false;
   const lb = labelBox(r), b = { x: lb.x + 1, y: lb.y + 1, w: lb.w - 2, h: lb.h - 2 };
@@ -7406,6 +7498,7 @@ function labelBlocked(rm, r) {
 // stretch of a link horizontal or vertical. A count of each (the same tests as test/layout.test.js).
 // How many stretches of links run along a zone border, closer than 8px for more than 12px, in the middle of their links
 // (the first and last stretch stay on their boxes): a link there reads as part of the border
+/** @param {import('./types').Drawing} rm */
 function alongBorders(rm) {
   let n = 0;
   for (const r of rm.edges) {
@@ -7423,6 +7516,7 @@ function alongBorders(rm) {
 }
 // Whether link r, drawn along pts, turns right against its box: its first or last stretch under 10px reads as touching
 // it. A table, a span box and a junction place their links themselves, and the branches of a bus start on its line
+/** @param {import('./types').Drawing} rm */
 function turnsAtBox(rm, r, pts) {
   if (!pts || r.bez || r.merged || r.e.a === r.e.b || r.e.rail || r.e.lifeline || r.e.divider) return false;
   const q = simplifyPts(pts), L = q.length, len = (u, v) => Math.abs(u.x - v.x) + Math.abs(u.y - v.y);
@@ -7431,6 +7525,7 @@ function turnsAtBox(rm, r, pts) {
   // (10px exactly is far enough: a step placed 10px out can come to 9.99999 in floating point)
   return (len(q[0], q[1]) < 10 - 1e-6 && !fixed(r.e.a)) || (len(q[L - 2], q[L - 1]) < 10 - 1e-6 && !fixed(r.e.b));
 }
+/** @param {import('./types').Drawing} rm */
 function drawingFaults(rm) {
   const out = { boxes: 0, zoneOverBox: 0, zones: 0, through: 0, slanted: 0, hug: 0 };
   const ov = (a, b, m) => a.x < b.x + b.w - m && b.x < a.x + a.w - m && a.y < b.y + b.h - m && b.y < a.y + a.h - m;
@@ -7459,6 +7554,10 @@ function drawingFaults(rm) {
 // What a tidy-up step may change, kept to put back: boxes (the model's), zones, links and their labels, buses, the
 // drawing's size, the rails
 const FRAME_KEYS = ['x', 'y', 'w', 'h', 'titleCorner', 'titleSide', 'titleTurn', 'titleLevel', 'titleEdge', 'titleFit', 'titleBottom', 'titleLeft'];
+/**
+ * @param {import('./types').Drawing} rm
+ * @param {import('./types').Model} model
+ */
 function snapshotDrawing(rm, model) {
   return {
     rm, width: rm.width, height: rm.height, joins: rm.joins && rm.joins.map(p => ({ ...p })),
@@ -7483,6 +7582,7 @@ function restoreDrawing(s) {
 
 // The drawing's cost: every fault adds to it, the lowest wins. Explained term by term in docs/how-scoring-works.md:
 // a change here changes that page too
+/** @param {import('./types').Drawing} rm */
 function drawingCost(rm) {
   const E = rm.edges.filter(r => r.pts && r.pts.length > 1 && !r.e.rail && r.e.a !== r.e.b);
   const eq = (a, b) => Math.abs(a - b) < 0.5;
@@ -7519,8 +7619,9 @@ function drawingCost(rm) {
   }
   // two links leaving or entering one box at the same point read as one line (not the branches of a bus, nor a
   // table row's links meeting on purpose)
+  /** @type {{ p: import('./types').Point, id: string, col?: string }[]} */
   const endsAt = [];
-  for (const r of E) if (!r.merged) for (const [p, id] of [[r.pts[0], r.e.a], [r.pts[r.pts.length - 1], r.e.b]]) endsAt.push({ p, id, col: id === r.e.a ? r.e.aCol : r.e.bCol });
+  for (const r of E) if (!r.merged) for (const [p, id] of /** @type {[import('./types').Point, string][]} */ ([[r.pts[0], r.e.a], [r.pts[r.pts.length - 1], r.e.b]])) endsAt.push({ p, id, col: id === r.e.a ? r.e.aCol : r.e.bCol });
   for (let i = 0; i < endsAt.length; i++) for (let j = i + 1; j < endsAt.length; j++) {
     const u = endsAt[i], v = endsAt[j];
     if (u.id === v.id && !u.col && !v.col && Math.abs(u.p.x - v.p.x) + Math.abs(u.p.y - v.p.y) < 4) cost += 5;

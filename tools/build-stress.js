@@ -45,7 +45,7 @@ const MIXED = [
   ['mix-data', 'Mixed: services, events and a data model', 'everything: tables with many references, fan-in, parallel links, labels', [3, 6, 9], n => lines(
     'direction right', 'table orders "Orders" {', '  id uuid pk', '  customer_id uuid fk', '  status text', '}', 'table customers "Customers" {', '  id uuid pk', '  email text', '}',
     ids('t', n).map((t, i) => [`table ${t} "Detail ${i + 1}" {`, '  id uuid pk', '  order_id uuid fk', '  customer_id uuid fk', '}']),
-    'orders.customer_id -> customers.id [n-1] : placed by', ids('t', n).map((t, i) => `${t}.order_id -> orders.id [n-1] : part of`), ids('t', n).filter((_, i) => i % 2 === 0).map((t, i) => `${t}.customer_id -> customers.id [n-1] : for`))],
+    'orders.customer_id -> customers.id [n-1] : placed by', ids('t', n).map(t => `${t}.order_id -> orders.id [n-1] : part of`), ids('t', n).filter((_, i) => i % 2 === 0).map(t => `${t}.customer_id -> customers.id [n-1] : for`))],
 ];
 
 // [key, title, the rules it puts under load, levels, n => source]

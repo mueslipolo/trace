@@ -25,7 +25,9 @@
     "tune": "node tools/tune.js",
     "bench": "node tools/bench.js",
     "diff": "node tools/diff-drawings.js",
-    "fuzz": "node tools/fuzz.js"
+    "fuzz": "node tools/fuzz.js",
+    "lint": "eslint .",
+    "types": "tsc -p ."
   },
   "dependencies": {
     "elkjs": "0.9.3"
@@ -34,13 +36,17 @@
     "@resvg/resvg-js": "2.6.2"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
     "@expo-google-fonts/inter": "0.4.2",
     "@expo-google-fonts/jetbrains-mono": "0.4.1",
     "@expo-google-fonts/kalam": "0.4.1",
     "acorn": "8.14.0",
     "acorn-walk": "8.3.4",
+    "eslint": "9.39.5",
+    "globals": "15.14.0",
     "lucide-static": "1.79.0",
     "opentype.js": "2.0.0",
-    "simple-icons": "16.37.0"
+    "simple-icons": "16.37.0",
+    "typescript": "5.7.2"
   }
 }

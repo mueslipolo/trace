@@ -4,6 +4,7 @@ import { simplifyPts } from '../geometry.mjs';
 // A link that goes across, down, across, down, across (or down, across, down, across, down) has one step more
 // than it needs: ELK's channel assignment put two runs side by side where one would do. When one run in the
 // gap, at the place farthest from frame borders, is clear of nodes and other links, the link takes that.
+/** @param {import('../types').Drawing} rm */
 function simplifySnakes(rm) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   for (const r of rm.edges) {
@@ -13,7 +14,7 @@ function simplifySnakes(rm) {
     const vertical = eq(q[0].x, q[1].x) && eq(q[1].y, q[2].y) && eq(q[2].x, q[3].x) && eq(q[3].y, q[4].y) && eq(q[4].x, q[5].x);
     const horizontal = eq(q[0].y, q[1].y) && eq(q[1].x, q[2].x) && eq(q[2].y, q[3].y) && eq(q[3].x, q[4].x) && eq(q[4].y, q[5].y);
     if (vertical === horizontal) continue;
-    const A = vertical ? 'y' : 'x', B = vertical ? 'x' : 'y';       // A runs along the link's direction, B across
+    const A = vertical ? 'y' : 'x';       // A runs along the link's direction
     const a0 = q[0][A], a5 = q[5][A], dir = Math.sign(a5 - a0);
     if (!dir) continue;
     // the two runs across, and a few places between them

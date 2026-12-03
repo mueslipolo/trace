@@ -4,6 +4,7 @@ import { overlapSeg } from '../geometry.mjs';
 
 // Last: two links that still lie on top of each other (not two links of one bus) are pulled apart by routing
 // one of them again: the one that is not part of a bus, with the more bends.
+/** @param {import('../types').Drawing} rm */
 function resolveOverlaps(rm) {
   const E = rm.edges.filter(r => r.pts && r.pts.length > 1 && !r.e.rail && !r.e.lifeline && !r.e.divider && r.e.a !== r.e.b);
   for (let round = 0; round < 3; round++) {

@@ -118,6 +118,7 @@ async function chooseLayout(model, measure, ELK, tidy) {
 }
 
 // Crossings between links that do not share a node.
+/** @param {import('./types').Drawing} rm */
 function crossingsOf(rm) {
   const segs = rm.edges.map(({ pts }) => (pts || []).slice(1).map((p, i) => [pts[i], p]));
   const o = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
@@ -133,6 +134,7 @@ function crossingsOf(rm) {
 
 // The longest stretch of one link that runs against the direction of flow (leftwards, in a diagram that flows
 // right). A strip has none; every fold adds one, where the row ends and the next begins.
+/** @param {import('./types').Drawing} rm */
 function longestReturn(rm) {
   let max = 0;
   for (const { e, pts } of rm.edges) {
@@ -145,6 +147,7 @@ function longestReturn(rm) {
 }
 
 // Link labels with another link running through them (after the labels are placed).
+/** @param {import('./types').Drawing} rm */
 function labelHits(rm) {
   let n = 0;
   for (const r of rm.edges) {

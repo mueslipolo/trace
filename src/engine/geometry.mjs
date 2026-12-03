@@ -25,6 +25,7 @@ function crossSeg(a, b, c, d) {
   const [H0, H1, V0, V1] = h1 ? [a, b, c, d] : [c, d, a, b];
   return Math.min(H0.x, H1.x) + 0.5 < V0.x && V0.x < Math.max(H0.x, H1.x) - 0.5 && Math.min(V0.y, V1.y) + 0.5 < H0.y && H0.y < Math.max(V0.y, V1.y) - 0.5;
 }
+/** @param {import('./types').Drawing} rm */
 function crossingsWith(rm, path, self) {
   let n = 0;
   for (const o of rm.edges) {
@@ -35,6 +36,7 @@ function crossingsWith(rm, path, self) {
   }
   return n;
 }
+/** @param {import('./types').Drawing} rm */
 function overlapsLinks(rm, path, skip, near = 4) {
   for (const o of rm.edges) {
     if (skip.has(o) || !o.pts || o.e.rail || o.e.lifeline || o.e.divider) continue;

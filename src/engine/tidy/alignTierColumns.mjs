@@ -7,6 +7,10 @@ import { turnsAtBox } from '../score.mjs';
 // next (zones side by side inside a zone shift their members by their paddings and the gap between them). The box in
 // the roomier zone moves; it keeps its order in its row, 20px from its neighbours, and stays inside its zone. The
 // links at a moved box follow along their end stretches; the routing steps after it clean up.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ */
 function alignTierColumns(rm, model) {
   const flowH = model.direction === 'RIGHT';
   const A = flowH ? 'x' : 'y', AS = flowH ? 'w' : 'h', C = flowH ? 'y' : 'x', CS = flowH ? 'h' : 'w';
@@ -51,11 +55,12 @@ function alignTierColumns(rm, model) {
     if (fz && !(to.x >= fz.x + 10 && to.y >= fz.y + 10 && to.x + to.w <= fz.x + fz.w - 10 && to.y + to.h <= fz.y + fz.h - 10)) continue;
     // no frame of another zone in the way (one it already stands in, a bridge on its border, excepted: a box that only
     // touches a border, by less than a pixel as drawingFaults counts, is not in it)
-    if (rm.frames.some(f => f !== fz && !(fz && (function inner(g) { for (let p = g; p; p = p.parent) if (p === z) return true; return false; })(f.f)) && to.x < f.x + f.w && f.x < to.x + to.w && to.y < f.y + f.h && f.y < to.y + to.h && !(n.x < f.x + f.w - 1 && f.x < n.x + n.w - 1 && n.y < f.y + f.h - 1 && f.y < n.y + n.h - 1))) continue;
+    if (rm.frames.some(f => f !== fz && !(fz && (function inner(g) { for (let p = /** @type {any} */ (g); p; p = p.parent) if (p === z) return true; return false; })(f.f)) && to.x < f.x + f.w && f.x < to.x + to.w && to.y < f.y + f.h && f.y < to.y + to.h && !(n.x < f.x + f.w - 1 && f.x < n.x + n.w - 1 && n.y < f.y + f.h - 1 && f.y < n.y + n.h - 1))) continue;
     const dv = best.d;
     // (its links as they were: the move is taken back when one of them comes to turn within 10px of a box, at either
     // end, as a stretch that follows the box gets shorter)
     const mine = rm.edges.filter(r => r.pts && r.pts.length > 1 && (r.e.a === n.id || r.e.b === n.id));
+    /** @type {[import('../types').DrawnLink, import('../types').Point[], boolean][]} */
     const was = mine.map(r => [r, r.pts.map(p => ({ ...p })), turnsAtBox(rm, r, r.pts)]);
     const n0 = n[C];
     n[C] += dv;
@@ -77,7 +82,7 @@ function alignTierColumns(rm, model) {
         if (far && far[C] + 8 <= c0 + dv && c0 + dv <= far[C] + far[CS] - 8) { for (const pt of q) pt[C] = c0 + dv; continue; }
         const p0 = q[i], pn = q[atEnd ? 0 : last], mA = (p0[A] + pn[A]) / 2;
         p0[C] = c0 + dv;
-        r.pts = atEnd ? [pn, { [A]: mA, [C]: pn[C] }, { [A]: mA, [C]: p0[C] }, p0] : [p0, { [A]: mA, [C]: p0[C] }, { [A]: mA, [C]: pn[C] }, pn];
+        r.pts = /** @type {any[]} */ (atEnd ? [pn, { [A]: mA, [C]: pn[C] }, { [A]: mA, [C]: p0[C] }, p0] : [p0, { [A]: mA, [C]: p0[C] }, { [A]: mA, [C]: pn[C] }, pn]);
       }
     }
     if (was.some(([r, , hugged]) => !hugged && turnsAtBox(rm, r, r.pts))) { for (const [r, pts] of was) r.pts = pts; n[C] = n0; continue; }

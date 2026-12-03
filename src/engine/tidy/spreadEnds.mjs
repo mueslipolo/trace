@@ -7,6 +7,7 @@ import { simplifyPts } from '../geometry.mjs';
 // keep their places.
 // (14px apart: the step had moved nothing for a while, a clearance bug, and the drawings settled without it;
 // it now parts ends that bunch up, as two links on one point, without reshaping the rest)
+/** @param {import('../types').Drawing} rm */
 function spreadEnds(rm, gap0 = 20) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   const T = 8;

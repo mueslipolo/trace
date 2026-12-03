@@ -59,7 +59,6 @@ function flowchart(lines, title) {
     }
     return { id, rest: txt.trim().slice(m[0].length) };
   };
-  const EDGE = /^\s*(<?)(--|-\.|==|~~)([-.=>ox]*)(?:\|([^|]*)\|)?/;
   for (let raw of lines) {
     let line = raw.replace(/%%.*$/, '').trim().replace(/;$/, '');
     if (!line) continue;

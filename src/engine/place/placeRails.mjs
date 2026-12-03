@@ -3,6 +3,11 @@
 // Rails: a band along one edge of the diagram with a bus line facing it. Links to the rail (or to a node
 // in it) are kept out of the layout, and drawn here once everything else is placed: each one runs from
 // its node straight to the bus, and the bus feeds the nodes in the rail with an arrow.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ * @param {boolean} flowH
+ */
 function placeRails(rm, model, flowH) {
   rm.rails = [];
   if (!model.rails.size) return;
@@ -44,18 +49,17 @@ function placeRails(rm, model, flowH) {
     else if (side === 'right') band = { x: x2 + gap, y: y1, w: T, h: L };
     else if (side === 'top') { shiftAll(0, T + gap); band = { x: x1, y: y1, w: L, h: T }; }
     else { shiftAll(T + gap, 0); band = { x: x1, y: y1, w: T, h: L }; }
-    const diagram = { x: horiz ? band.x : band.x, y: band.y };
     // the bus: along the side of the band that faces the diagram
     const busAt = side === 'bottom' ? band.y + 22 : side === 'top' ? band.y + band.h - 22 : side === 'right' ? band.x + 22 : band.x + band.w - 22;
     const R = { rail, side, horiz, x: band.x, y: band.y, w: band.w, h: band.h, bus: [], dots: [] };
     // the nodes in the rail, along the bus; the title takes the start of the band
-    const titleW = Math.min(band.w / 3, (rail.title.length * 6.6) + 24);
     let pos = horiz ? band.x + band.w - PAD : band.y + band.h - PAD;
     for (const n of sinks.slice().reverse()) {
       if (horiz) { pos -= n.w; n.x = pos; n.y = side === 'bottom' ? busAt + 18 : busAt - 18 - n.h; pos -= 16; }
       else { pos -= n.h; n.y = pos; n.x = side === 'right' ? busAt + 18 : busAt - 18 - n.w; pos -= 16; }
       rm.nodes.push(n);
     }
+    /** @type {any[]} */
     const out = [];
     const sinkLinks = sinks.map(n => {
       const c = horiz ? n.x + n.w / 2 : n.y + n.h / 2;

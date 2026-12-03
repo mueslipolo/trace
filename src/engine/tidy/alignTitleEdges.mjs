@@ -4,6 +4,7 @@ import { titleSpot } from '../title-spots.mjs';
 // Zones side by side in a row (same parent, same top) put their titles on the same edge: when some sit at the
 // bottom (a link crosses their top) the others go to the bottom too, growing by a title band below their contents
 // where that room is free, so the row's titles and bottoms line up; else all stay at the top when they can.
+/** @param {import('../types').Drawing} rm */
 function alignTitleEdges(rm) {
   const B = 18;
   const groups = new Map();

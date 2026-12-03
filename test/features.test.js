@@ -1,7 +1,7 @@
 // One test per feature or engine rule, on small scenarios (test/fixtures/) or on the cases.
 const test = require('node:test');
 const assert = require('node:assert');
-const { fs, path, ELK, compile, parse, FONT_NOTE, measure, root, files, overlap, owns, readFx, frameBox, within, noOverlap, compileFile, endsOnBorder } = require('./helpers.js');
+const { fs, path, ELK, compile, parse, FONT_NOTE, measure, root, overlap, readFx, frameBox, within, noOverlap, compileFile, endsOnBorder } = require('./helpers.js');
 const { labelBox } = require('../src/trace.js');
 
 test('errors carry line numbers', async () => {
@@ -347,8 +347,8 @@ test('sequence: self messages loop, notes sit where they say, and the errors say
   assert.ok(left.x + left.w < ca && right.x > cb, 'left of and right of sit beside the lifeline');
   assert.ok(res.rm.nodes.every(n => n.x >= 0), 'nothing reaches past the left edge');
   const err = async s => (await compile(s, measure, ELK, {})).errors.map(e => e.msg).join('|');
-  assert.match(await err('a -> b\nnote over a : x'), /put the line  sequence  at the top/);
-  assert.match(await err('a -> b\nloop "x" {\n}'), /put the line  sequence  at the top/);
+  assert.match(await err('a -> b\nnote over a : x'), /put the line {2}sequence {2}at the top/);
+  assert.match(await err('a -> b\nloop "x" {\n}'), /put the line {2}sequence {2}at the top/);
   assert.match(await err('sequence\nframe f {\n}'), /no frames, rows or columns/);
   assert.match(await err('sequence\nnote over a, b, c : x'), /one or two participants/);
 });
@@ -573,7 +573,7 @@ test('a chain much wider than tall folds into rows; a zoned strip is only folded
   // k8s would fold into a page shape, but with a return link of 900px: the strip is kept
   const k8s = await compileFile('examples/cases/k8s.trace');
   assert.ok(k8s.rm.width / k8s.rm.height > 4, 'k8s stays a strip rather than get a link that runs the width of the page');
-  try { } finally { delete process.env.TRACE_NOFOLD; }
+  delete process.env.TRACE_NOFOLD;
 });
 
 test('a side zone stands to the right of the main flow, and spans the zones it is linked to', async () => {
@@ -967,7 +967,7 @@ test('align: the drawing keeps no blank band, and nothing it moves goes past the
   const a = await compile(ent, measure, ELK, {}), b = await compile(ent + '\nalign fulfillment post\n', measure, ELK, {});
   assert.ok(b.rm.height <= a.rm.height + 1, `aligning does not make the drawing taller (${Math.round(a.rm.height)} -> ${Math.round(b.rm.height)})`);
   const con = fs.readFileSync(path.join(root, 'examples/holdout/full/bigbank-container.trace'), 'utf8')
-    .replace(/row \{\n  (pill customer[^\n]*)\n  (engine email[^\n]*)\n\}/, '$1\n$2') + '\nalign customer email\n';
+    .replace(/row \{\n {2}(pill customer[^\n]*)\n {2}(engine email[^\n]*)\n\}/, '$1\n$2') + '\nalign customer email\n';
   const c = await compile(con, measure, ELK, {});
   assert.ok(c.rm.nodes.every(n => n.x === undefined || n.x >= 15.5), 'no node past the left edge');
 });

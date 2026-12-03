@@ -1,5 +1,5 @@
 import { balanceRuns } from './text.mjs';
-import { FONT_CAP, FONT_CK, FONT_CV, FONT_HEAD, wrap } from './size.mjs';
+import { FONT_CAP, FONT_CK, FONT_CV, FONT_HEAD } from './size.mjs';
 
 
 // The title block, laid out once for the renderer: like the title block of a drafting sheet, a table of cells

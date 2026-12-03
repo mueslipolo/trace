@@ -14,6 +14,10 @@
 // follow along their own stretch, which only gets shorter (the step comes after the routing, before the labels). A
 // box grows only if every such stretch is long enough, it then comes within 6px of no other box and 4px of no other
 // link, and it stays 8px inside its zone. Tables, dots, junctions and span boxes keep their size.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ */
 function sameSizeLines(rm, model) {
   const zoneOf = n => { const m = model.nodes.get(n.id); for (let p = m && m.parent; p; p = p.parent) if (p.type === 'frame') return p; return null; };
   const boxes = rm.nodes.filter(n => n.x !== undefined && !n.cols && !n.span && !['junction', 'start', 'final', 'end', 'table'].includes(n.kind) && !(n.tags || []).includes('span'));

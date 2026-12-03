@@ -6,6 +6,10 @@ import { crossSeg } from '../geometry.mjs';
 // the layers). Slide one stack the last bit, re-route the links that touch it with a small step, and
 // draw the link between the two nodes as a straight line. A pair that cannot be slid without touching
 // a node or crossing a link is left as it is, and said so.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ */
 function alignRows(rm, model, HIER) {
   const within = (a, b) => { for (let q = a; q; q = q.parent) if (q === b) return true; return false; };
   // Slide a region along X by dd: its nodes, the stacks in it, the frames in it; the links with a point in its
@@ -170,6 +174,7 @@ function alignRows(rm, model, HIER) {
           // kept only if it adds no crossing
           const crossings = () => { let k = 0; const E = rm.edges.filter(r => r.pts); for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) for (let a = 1; a < E[i].pts.length; a++) for (let c = 1; c < E[j].pts.length; c++) if (crossSeg(E[i].pts[a - 1], E[i].pts[a], E[j].pts[c - 1], E[j].pts[c])) k++; return k; };
           const before = crossings();
+          /** @type {any} */
           const snap = { nodes: b.ms.map(o => [o, o.x, o.y]), stacks: stacks.map(o => [o, o.x, o.y]), frames: frames.map(o => [o, o.x, o.y]), links: rm.edges.map(r => [r, r.pts, r.lab && { ...r.lab }]) };
           if (slide(o => within(o, b.F), box, X, Y, dd, stacks, frames) && crossings() > before) {
             for (const [o, x, y] of [...snap.nodes, ...snap.stacks, ...snap.frames]) { o.x = x; o.y = y; }

@@ -92,7 +92,6 @@ function wrap(text, font, maxW, measure, balanced = false) {
 const even = v => Math.ceil(v / 2) * 2;
 
 const FONT_COL = '400 12px Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
-const MARK_TEXT = { pk: 'PK', fk: 'FK', unique: 'UQ' };
 function sizeTable(n, measure) {
   n.nameLines = []; n.noteLines = []; n.textH = 0; n.padX = 14;
   n.iconMarkup = n.icon ? iconSvg(n.icon) : null;

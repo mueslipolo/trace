@@ -5,6 +5,7 @@ import { CARD_RE } from '../tags.mjs';
 // level (the side each end is on says which way), first with a short pull, then a longer one; failing that round the
 // tables in its way, past both corners of each on the side nearer its straight course, in pieces level at every turn.
 // The first that touches no table is kept; when none does, ELK's stays
+/** @param {import('../types').Drawing} rm */
 function rerouteCurves(rm) {
   const boxes = rm.nodes.filter(n => n.x !== undefined && n.kind !== 'junction');
   const hit = (b, r, m = 8) => sampleBez(b, 16).some((p, i, P) => i && boxes.some(n => {

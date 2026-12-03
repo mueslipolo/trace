@@ -50,6 +50,7 @@ function parse(src) {
   };
   const root = { type: 'root', id: '', items: [], parent: null };
   model.root = root;
+  /** @type {any[]} */
   const stack = [root];
   let fcount = 0, gcount = 0;
   const cur = () => stack[stack.length - 1];

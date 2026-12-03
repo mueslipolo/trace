@@ -119,18 +119,6 @@ function svgOf(rm) {
   return { svg, dy: m ? parseFloat(m[1]) : 0 };
 }
 
-function crop(svg, box, dy = 0) {
-  // links wholly outside the crop are left out: they cannot be seen, and resvg fails on an arrowhead outside the
-  // view box
-  svg = svg.replace(/<path class="arrow[^"]*" d="([^"]*)"[^>]*\/>/g, (m, d) => {
-    const n = (d.match(/-?[\d.]+/g) || []).map(Number), xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2).map(y => y + dy);
-    const out = Math.max(...xs) < box.x || Math.min(...xs) > box.x + box.w || Math.max(...ys) < box.y || Math.min(...ys) > box.y + box.h;
-    return out ? '' : m;
-  });
-  return svg.replace(/viewBox="[^"]*"/, `viewBox="${box.x} ${box.y} ${box.w} ${box.h}"`)
-    .replace(/^(<svg[^>]*?) width="[\d.]+"/, `$1 width="${box.w}"`).replace(/^(<svg[^>]*?) height="[\d.]+"/, `$1 height="${box.h}"`);
-}
-
 function highlight(svg, dy, hi) {
   const r1 = v => Math.round(v * 10) / 10;
   const parts = [];
@@ -158,7 +146,7 @@ function elkPanel(nodes, links, { w = 300, h = 170, dashed = [], cross = [] } = 
   const ink = '#1d2330', soft = '#9aa3b2';
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#fff"/>`,
     `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="${ink}"/></marker></defs>`];
-  links.forEach(([pts, opts = {}], i) => {
+  links.forEach(([pts, opts = {}]) => {
     const d = 'M' + pts.map(p => p.join(' ')).join(' L');
     out.push(`<path d="${d}" fill="none" stroke="${opts.orange ? ORANGE : ink}" stroke-width="${opts.orange ? 2.2 : 1.3}"${opts.dashed ? ' stroke-dasharray="4 3"' : ''} marker-end="url(#a)"/>`);
   });

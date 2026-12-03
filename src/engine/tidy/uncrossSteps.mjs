@@ -3,6 +3,7 @@ import { crossSeg, overlapsLinks, simplifyPts } from '../geometry.mjs';
 
 // Two links with one step each (out, across, in) that cross twice, each step at the height of the other's legs,
 // swap their step heights when that clears both crossings and touches no node.
+/** @param {import('../types').Drawing} rm */
 function uncrossSteps(rm) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   const steps = [];

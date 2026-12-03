@@ -41,6 +41,7 @@ async function layout(model, measure, ELK, opts) {
   // the tidy-up, step by step, in this order (docs/how-it-works.md draws what each one does; opts.onStage, when
   // given, is called after the layout and after every step with the step's name and the drawing so far)
   const flowH = model.direction === 'RIGHT';
+  /** @type {[string, (rm: import('./types').Drawing) => void][]} */
   const steps = [
     ['centreParents', rm => { if (isTree(model)) centreParents(rm, flowH); }],
     ['placeOnConcentrators', rm => placeOnConcentrators(rm)],

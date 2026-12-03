@@ -6,6 +6,7 @@ import { simplifyPts } from '../geometry.mjs';
 // sideways; the stretches before and after it follow. Nothing moves when it would run into a node or leave
 // a stub shorter than 8px. Merged buses stay as they are.
 
+/** @param {import('../types').Drawing} rm */
 function separateParallels(rm) {
   const NEAR = 8, GOAL = 12, MINSTUB = 10;     // (10px: a turn closer to a box reads as part of it)
   const eq = (a, b) => Math.abs(a - b) < 0.5;
@@ -25,7 +26,7 @@ function separateParallels(rm) {
     for (const r of rm.edges) {
       if (r.merged || r.e.rail || r.e.lifeline || r.e.divider || !r.pts || r.pts.length < 3) continue;
       const q = r.pts, n = q.length;
-      for (const [i, at] of [[0, q[0]], [n - 2, q[n - 1]]]) {
+      for (const [i, at] of /** @type {[number, import('../types').Point][]} */ ([[0, q[0]], [n - 2, q[n - 1]]])) {
         const node = nodeAt(at);
         if (!node || node.cols || node.span) continue;
         const a = q[i], b = q[i + 1];
@@ -73,7 +74,6 @@ function separateParallels(rm) {
         if (lenBefore < MINSTUB || lenAfter < MINSTUB) continue;
         // the ends of the link must not be this stretch's neighbours' ports: the first and last stretch stay
         if (hitsNode(p0, na) && !(s.i - 1 === 0) || hitsNode(na, nb) || hitsNode(nb, p3) && !(s.i + 2 === q.length - 1)) continue;
-        if (s.i - 1 === 0 && hitsNodeBeyond(p0, na)) continue;
         // and not onto a frame border
         if (rm.frames.some(f => s.v
           ? (Math.min(s.hi, f.y + f.h) > Math.max(s.lo, f.y) && (Math.abs(want - f.x) < 9 || Math.abs(want - f.x - f.w) < 9))
@@ -88,11 +88,10 @@ function separateParallels(rm) {
     }
     if (!moved) break;
   }
-  function hitsNodeBeyond() { return false; }
   // a first or last stretch that lies on another link's: slide it, with the point where it meets its node,
   // along that node's side
   function slideEnd(s) {
-    const q = s.r.pts, n = q.length, node = s.node;
+    const q = s.r.pts, node = s.node;
     const others = allSegs().filter(o => o.r !== s.r && o.v === s.v && Math.min(s.hi, o.hi) - Math.max(s.lo, o.lo) > 6 && Math.abs(o.c - s.c) < NEAR);
     if (!others.length) return false;
     const o = others.sort((x, y) => Math.abs(x.c - s.c) - Math.abs(y.c - s.c))[0];

@@ -4,7 +4,9 @@ import { TITLE_CORNERS, cornerSpots, titleClear } from './title-room.mjs';
 
 // a zone too short for its title turned up its side grows taller: by a band below it (else above) where no box, other
 // zone or level stretch of a link is, the zones round it growing with it; true when its title then turns there
+/** @param {import('./types').Drawing} rm */
 function canGrowForTurn(rm, fr, side) { return growForTurn(rm, fr, side, true); }
+/** @param {import('./types').Drawing} rm */
 function growForTurn(rm, fr, side, dry = false) {
   const tw = fr.f.titleW || fr.f.title.length * 6.5;
   const need = Math.ceil(tw + 22 - fr.h);
@@ -43,6 +45,7 @@ function growForTurn(rm, fr, side, dry = false) {
   return false;
 }
 
+/** @param {import('./types').Drawing} rm */
 function titleClearTight(rm, sp, tw) {
   const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 11;
   const onLabel = rm.edges.some(r => r.lab && r.e.lab && (() => {
@@ -57,6 +60,7 @@ function titleClearTight(rm, sp, tw) {
     }));
 }
 
+/** @param {import('./types').Drawing} rm */
 function titleSpot(rm, fr, edge, tightOnly, turn) {
   // A zone's title stands in a corner or turned up a side, never in between: a title along an edge with a link
   // between it and the border reads as that link's label (the owner). The first corner with room round it (edge
@@ -97,6 +101,7 @@ function titleSpot(rm, fr, edge, tightOnly, turn) {
 // the border between two stacked zones (a firewall) never reaches: centred in the longest stretch of that side that
 // no box, link, label or other zone comes near, as high as it is clear. Left side first (the right when the touching
 // zones share it); a logo turns with its title. A place { x, y, a: 'up' }: the text's baseline at x, its middle at y.
+/** @param {import('./types').Drawing} rm */
 function turnedSpot(rm, fr, only, loose = false) {
   const tw = fr.f.titleW || fr.f.title.length * 6.5;
   if (tw + 20 > fr.h && !loose) return null;
@@ -130,6 +135,7 @@ function turnedSpot(rm, fr, only, loose = false) {
 }
 
 // a title box over a node hides its words: the last resort for a zone title still keeps off every node
+/** @param {import('./types').Drawing} rm */
 function titleOnNode(rm, fr, sp) {
   const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
   const x0 = sp.a === 'end' ? sp.x - tw : sp.x, y0 = sp.y - 13;

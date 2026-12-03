@@ -3,6 +3,10 @@
 // same-width / same-height on frames: a frame takes its size from its contents, so the narrower ones are
 // grown to the size of the widest afterwards, around their centre when that is free, else to the side
 // that is, keeping a gap of 10px from other frames. A frame that cannot grow without covering another frame or node stays as it is, and says so.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {import('../types').Model} model
+ */
 function sameSizeFrames(rm, model) {
   for (const ss of model.sameSize) {
     if (ss.kind !== 'frame') continue;

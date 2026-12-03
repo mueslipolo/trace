@@ -268,7 +268,6 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
   equalNodes(true);
 
   // ---- ports where links leave a group
-  const { IN, OUT } = sidesFor(flowH);
   const portBuckets = new Map();
   // links into one table row that look the same (style and the mark at that end) meet at one point with
   // one mark, as an ER diagram draws them; links that look different keep their own places on the row
@@ -549,8 +548,6 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
   // The result is returned in the shape of one hierarchical ELK result, so the read-back above
   // is shared. Returns null when a link cannot reach its member in a straight line.
   async function hierLayout() {
-    // a [bridge] stays inside its frame's run; fitFrames later moves the frame border to its centre
-    const lifted = () => false;
     const effPar = c => c.parent;
     // containers: frames, and lanes (a row or column holding frames), which draw nothing
     const isBox = p => p.type === 'frame' || p.type === 'lane';
@@ -742,8 +739,8 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
         });
       }
       const children = [];
-      const here = items.filter(it => !lifted(it));
-      for (const it of items) if (it.type === 'frame') for (const b of it.items) if (lifted(b)) here.push(b);
+      // (a [bridge] stays inside its frame's run; fitFrames later moves the frame border to its centre)
+      const here = items.slice();
       const isLane = Fr && Fr.type === 'lane';
       for (const it of here) {
         const part = isLane ? { 'elk.partitioning.partition': String(items.indexOf(it)) } : {};

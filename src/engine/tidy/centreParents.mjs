@@ -26,6 +26,10 @@ function isTree(model) {
 // slide touches no other node; then every link is drawn as an org chart draws it: a stem from the middle of the
 // parent, a bar across its children, a drop to the middle of each child. A parent's links share stem and bar,
 // so they are one bus.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {boolean} flowH
+ */
 function centreParents(rm, flowH) {
   rm.joins = rm.joins || [];
   const A = flowH ? 'y' : 'x', S = flowH ? 'h' : 'w', B = flowH ? 'x' : 'y', T = flowH ? 'w' : 'h';

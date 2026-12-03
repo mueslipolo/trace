@@ -7,14 +7,12 @@ import { drawingCost } from '../score.mjs';
 // where a branch meets the line in the middle of it). The text is written once. A hand would draw it so;
 // ten parallel lines into one box are hard to follow. Needs MIN links; a link that cannot reach the bus
 // without crossing a node stays as it was.
+/** @param {import('../types').Drawing} rm */
 function mergeHubs(rm, MIN = 5) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
-  const T = 8, TRUNK = 36;
+  const T = 8;
   // (a tree's buses, drawn before, have their joints already)
   rm.joins = rm.joins || [];
-  const nodeAt = (p) => rm.nodes.find(n => n.x !== undefined && !n.cols && !n.span && (
-    (Math.abs(p.y - n.y) <= T || Math.abs(p.y - n.y - n.h) <= T) && p.x >= n.x && p.x <= n.x + n.w ||
-    (Math.abs(p.x - n.x) <= T || Math.abs(p.x - n.x - n.w) <= T) && p.y >= n.y && p.y <= n.y + n.h));
   const groups = new Map();
   for (const r of rm.edges) {
     const e = r.e;
@@ -43,8 +41,8 @@ function mergeHubs(rm, MIN = 5) {
     // every link seen as running toward the hub
     const items = list.map(r => ({ r, P: (rev ? [...r.pts].reverse() : r.pts).map(p => ({ ...p })) }));
     const sideOf = p => {
-      const d = [['top', Math.abs(p.y - hub.y), p.x >= hub.x && p.x <= hub.x + hub.w], ['bottom', Math.abs(p.y - hub.y - hub.h), p.x >= hub.x && p.x <= hub.x + hub.w],
-        ['left', Math.abs(p.x - hub.x), p.y >= hub.y && p.y <= hub.y + hub.h], ['right', Math.abs(p.x - hub.x - hub.w), p.y >= hub.y && p.y <= hub.y + hub.h]]
+      const d = /** @type {[string, number, boolean][]} */ ([['top', Math.abs(p.y - hub.y), p.x >= hub.x && p.x <= hub.x + hub.w], ['bottom', Math.abs(p.y - hub.y - hub.h), p.x >= hub.x && p.x <= hub.x + hub.w],
+        ['left', Math.abs(p.x - hub.x), p.y >= hub.y && p.y <= hub.y + hub.h], ['right', Math.abs(p.x - hub.x - hub.w), p.y >= hub.y && p.y <= hub.y + hub.h]])
         .filter(x => x[1] <= T && x[2]).sort((a, b) => a[1] - b[1]);
       return d.length ? d[0][0] : null;
     };
@@ -293,6 +291,7 @@ function mergeHubs(rm, MIN = 5) {
 // boxes and other zones: midway in the gap beyond the border, at most 12px out. A member whose stub is blocked, or
 // lands within 14px of another's, joins the bus on its own. A plan per side where two or more zones have two or
 // more members: { clusters: [{ c: the line, m0: where it starts, members: [{ it, a0: the stub's start, m }] }] }.
+/** @param {import('../types').Drawing} rm */
 function zoneJoinPlans(rm, hub, ok, rev, vert, dir, M, C, mk) {
   const inside = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
   const holdsF = (f, n) => f.x <= n.x + 0.5 && f.y <= n.y + 0.5 && f.x + f.w >= n.x + n.w - 0.5 && f.y + f.h >= n.y + n.h - 0.5;
@@ -352,6 +351,7 @@ function zoneJoinPlans(rm, hub, ok, rev, vert, dir, M, C, mk) {
 // on the hub's side; if no such place is on the side, the hub slides across to one (only when all its links are
 // in this bus and the room is free); failing that, the trunk lines up with the branch. Returns { t: the trunk's
 // coordinate across, d: how far the hub moves }.
+/** @param {import('../types').Drawing} rm */
 function placeTrunk(rm, hub, cs, trunkC, vert, planRs) {
   const NEAR = 14, R = 10, MAXMOVE = 60;
   if (!cs.some(c => Math.abs(c - trunkC) > 0.5 && Math.abs(c - trunkC) < NEAR)) return { t: trunkC, d: 0 };

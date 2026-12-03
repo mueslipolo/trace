@@ -2,7 +2,7 @@
 // nodes, no frame covering a node from elsewhere, no link through a node, no two links on top of each other, no slanted link.
 const test = require('node:test');
 const assert = require('node:assert');
-const { fs, path, ELK, compile, parse, FONT_NOTE, measure, root, files, overlap, owns, readFx, frameBox, within, noOverlap, compileFile, endsOnBorder } = require('./helpers.js');
+const { fs, path, ELK, compile, measure, root, files, overlap, owns, compileFile, endsOnBorder } = require('./helpers.js');
 const { labelBox, onOwnLink } = require('../src/trace.js');
 
 for (const file of files) {

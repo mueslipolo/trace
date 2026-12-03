@@ -3,6 +3,7 @@ import { simplifyPts } from '../geometry.mjs';
 
 // Links on a concentrator: in the order their other ends lie, 14px apart, centred on its one link, each
 // arriving straight; the step of each link stands beside the concentrator, staggered so that none cross.
+/** @param {import('../types').Drawing} rm */
 function placeOnConcentrators(rm) {
   for (const j of rm.nodes.filter(n => n.kind === 'junction' && n.x !== undefined)) {
     const vert = !!j.barV;                    // links arrive on the left or right side
@@ -16,7 +17,7 @@ function placeOnConcentrators(rm) {
     const wide = fanIn ? j[B] : j[B] + j[Bs], narrow = fanIn ? j[B] + j[Bs] : j[B];
     const dir = fanIn ? -1 : 1;                    // from the wide side toward the members
     const other = r => rm.nodes.find(n => n.id === (r.e.a === j.id ? r.e.b : r.e.a));
-    const items = many.map(r => ({ r, n: other(r) })).filter(x => x.n && x.n.x !== undefined);
+    const items = /** @type {any[]} */ (many.map(r => ({ r, n: other(r) })).filter(x => x.n && x.n.x !== undefined));
     // a route that passes through no box but the two it joins (and the concentrator)
     const blocksAny = (q, r) => q.some((b, i) => i && rm.nodes.some(m => m.x !== undefined && m !== j && m.id !== r.e.a && m.id !== r.e.b &&
       Math.min(q[i - 1].x, b.x) < m.x + m.w + 4 && m.x - 4 < Math.max(q[i - 1].x, b.x) && Math.min(q[i - 1].y, b.y) < m.y + m.h + 4 && m.y - 4 < Math.max(q[i - 1].y, b.y)));

@@ -39,6 +39,10 @@ function alongCurve(pts) {
   return out;
 }
 
+/**
+ * @param {import('./types').Drawing} rm
+ * @param {import('./types').Measure} measure
+ */
 function placeLabels(rm, measure) {
   // a box for a label (its own size unless another shape is given)
   const boxOf = (lab, e, shape) => {

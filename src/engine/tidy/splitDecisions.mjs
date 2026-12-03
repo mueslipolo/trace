@@ -4,6 +4,10 @@ import { crossingsWith, overlapsLinks } from '../geometry.mjs';
 // A decision whose two outcomes leave from the same side (both down, in a flow down) sends the one whose target
 // lies further across the flow out of the side facing it, as an L to the target: yes and no then part at the
 // box, as a flowchart draws them. Only when that L touches no other node.
+/**
+ * @param {import('../types').Drawing} rm
+ * @param {boolean} flowH
+ */
 function splitDecisions(rm, flowH) {
   const A = flowH ? 'y' : 'x', B = flowH ? 'x' : 'y', S = flowH ? 'h' : 'w', Bs = flowH ? 'w' : 'h';
   const P = (a, b) => flowH ? { x: b, y: a } : { x: a, y: b };

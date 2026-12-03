@@ -3,6 +3,7 @@ import { simplifyPts } from '../geometry.mjs';
 
 // A link with one small step (12px or less) is made straight, by sliding its end along the side of its
 // target (or its start along its source), when that side has room and no other link ends there.
+/** @param {import('../types').Drawing} rm */
 function straightenSmallJogs(rm) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   for (const r of rm.edges) {

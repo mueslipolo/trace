@@ -44,8 +44,8 @@ async function draw(src, idPrefix) {
     // the same diagram written with Trace's full features (icons, rows and columns, span, mark, join...), when there is one
     const fullPath = path.join(dir, 'full', id + '.trace');
     const full = fs.existsSync(fullPath) ? fs.readFileSync(fullPath, 'utf8') : '';
-    const title = (trace.match(/^title\s+"([^"]*)"/m) || [, id])[1];
-    const origin = (trace.match(/^#\s*(.*)$/m) || [, ''])[1];
+    const title = (trace.match(/^title\s+"([^"]*)"/m) || [null, id])[1];
+    const origin = (trace.match(/^#\s*(.*)$/m) || [null, ''])[1];
     // the Mermaid files written for this page say so on their first line; the others are the originals
     const written = /^%%\s*Written for comparison/.test(mermaid);
     const converted = /^Converted with/.test(origin);

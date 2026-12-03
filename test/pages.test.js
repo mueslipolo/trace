@@ -1,7 +1,7 @@
 // The pages (playground, showcase, features, comparison), the docs and their pictures, and the simple forms of the cases.
 const test = require('node:test');
 const assert = require('node:assert');
-const { fs, path, ELK, compile, parse, FONT_NOTE, measure, root, files, overlap, owns, readFx, frameBox, within, noOverlap, compileFile } = require('./helpers.js');
+const { fs, path, ELK, compile, measure, root, compileFile } = require('./helpers.js');
 
 test('each simple case is the full case with the advanced commands removed (npm run simplify)', () => {
   const { simplify } = require('../tools/simplify.js');
@@ -98,7 +98,7 @@ test('every diagram in the docs shows its Trace source, up to date', () => {
 
 test('docs/how-it-works.md shows every step of the tidy-up, in the order the engine runs them', async () => {
   const names = [];
-  const res = await compile('a -> b', measure, ELK, { onStage: (n, rm) => names.push(n) });
+  await compile('a -> b', measure, ELK, { onStage: n => names.push(n) });
   const steps = names.slice(names.lastIndexOf('layout') + 1);
   const md = fs.readFileSync(path.join(root, 'docs/how-it-works.md'), 'utf8');
   const shown = [...md.matchAll(/<!-- step: (\w+) -->/g)].map(m => m[1]);

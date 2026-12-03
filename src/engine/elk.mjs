@@ -24,6 +24,7 @@ function assignDeep(dst, src) {
 
 // Whether point p, on a side of box b, sits on (or closer than 8px to) a zone border that crosses that box (a bridge
 // stands on one): a link leaving or reaching b there sets off along the border
+/** @param {import('./types').Drawing} rm */
 function endOnBorder(rm, b, p) {
   const lr = Math.abs(p.x - b.x) < 2 || Math.abs(p.x - b.x - b.w) < 2, tb = Math.abs(p.y - b.y) < 2 || Math.abs(p.y - b.y - b.h) < 2;
   return rm.frames.some(f => {

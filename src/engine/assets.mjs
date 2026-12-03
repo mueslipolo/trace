@@ -8,12 +8,14 @@ import { firstColon } from './parse-helpers.mjs';
 // first uses it (see loadIcons). Every name is known up front, so mistakes are caught while parsing.
 // (in Node, where the data files are required; in a page they are globals inlined before the engine)
 const IN_NODE = typeof process !== 'undefined' && !!(process.versions && process.versions.node) && typeof require === 'function';
-const ICON_CORE = IN_NODE ? require('./lucide-core.js') : LUCIDE_CORE;
-const ICON_NAMES = new Set(IN_NODE ? require('./lucide-names.js') : LUCIDE_NAMES);
+// (Node's require, under a name of its own: the files are read beside src/trace.js, not beside this module)
+const nodeRequire = IN_NODE ? require : null;
+const ICON_CORE = IN_NODE ? nodeRequire('./lucide-core.js') : LUCIDE_CORE;
+const ICON_NAMES = new Set(IN_NODE ? nodeRequire('./lucide-names.js') : LUCIDE_NAMES);
 const ICON_LOADED = new Map();
 // Text is measured with one table of Inter's advance widths (src/inter-metrics.js, generated from the font), in Node
 // and in every page alike: one file gives the same boxes, and the same drawing, whatever fonts the reader has
-const METRICS = IN_NODE ? require('./inter-metrics.js') : INTER_METRICS;
+const METRICS = IN_NODE ? nodeRequire('./inter-metrics.js') : INTER_METRICS;
 const METRIC_INDEX = new Map([...METRICS.chars].map((ch, i) => [ch, i]));
 function measureText(text, font) {
   const m = /(\d+)\s+([\d.]+)px/.exec(font);
@@ -75,15 +77,15 @@ async function loadIcons(model, loader) {
   return failed;
 }
 async function defaultIconLoader(name) {
-  if (IN_NODE) { const all = require('./lucide.js'); return all[name] ? `<svg>${all[name]}</svg>` : null; }
+  if (IN_NODE) { const all = nodeRequire('./lucide.js'); return all[name] ? `<svg>${all[name]}</svg>` : null; }
   const r = await fetch(ICON_CDN + name + '.svg');
   return r.ok ? r.text() : null;
 }
 // Technology logos (Simple Icons, CC0; trademarks of their owners), written like icons: [postgresql].
 // A name that is also a Lucide icon or a Trace tag keeps that meaning; `logo/name` always means the logo.
 // The common ones ship with the engine; any other is taken from simple-icons in Node, fetched in a page.
-const LOGO_CORE = IN_NODE ? require('./logo-core.js') : LOGO_CORE_DATA;
-const LOGO_NAMES = new Set(IN_NODE ? require('./logo-names.js') : LOGO_NAME_LIST);
+const LOGO_CORE = IN_NODE ? nodeRequire('./logo-core.js') : LOGO_CORE_DATA;
+const LOGO_NAMES = new Set(IN_NODE ? nodeRequire('./logo-names.js') : LOGO_NAME_LIST);
 const LOGO_LOADED = new Map();
 const LOGO_ALIASES = {
   kafka: 'apachekafka', postgres: 'postgresql', k8s: 'kubernetes', node: 'nodedotjs', nodejs: 'nodedotjs', vue: 'vuedotjs',
@@ -104,7 +106,7 @@ async function loadLogo(name) {
   if (LOGO_CORE[l] || LOGO_LOADED.has(l)) return logoData(name);
   let t = null, d = null;
   if (IN_NODE) {
-    try { const x = Object.values(require('simple-icons')).find(i => i && i.slug === l); if (x) { t = x.title; d = x.path; } } catch (e) { /* not installed */ }
+    try { const x = Object.values(nodeRequire('simple-icons')).find(i => i && i.slug === l); if (x) { t = x.title; d = x.path; } } catch (e) { /* not installed */ }
   } else {
     const r = await fetch(LOGO_CDN + l + '.svg');
     if (r.ok) { const svg = await r.text(); t = (/<title>([^<]*)<\/title>/.exec(svg) || [])[1] || l; d = (/<path[^>]* d="([^"]+)"/.exec(svg) || [])[1]; }
