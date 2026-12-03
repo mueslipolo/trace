@@ -1,0 +1,16 @@
+# found by tools/fuzz.js, seed 68: alignJogs moved one link of a tree's bar off the shared line (a loose end)
+direction right
+tree
+login0: login0
+metrics1: metrics1
+cache2: cache2
+mail3: mail3
+cart4: cart4
+backup5: backup5
+worker6: worker6 | Kafka topic
+login0 -> metrics1
+metrics1 -> cache2
+login0 -> mail3
+metrics1 -> cart4
+login0 -> backup5
+metrics1 -> worker6

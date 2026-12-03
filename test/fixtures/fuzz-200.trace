@@ -1,0 +1,33 @@
+# found by tools/fuzz.js, seed 200: sameSizeLines grew a box over a zone not its own (the step was undone)
+direction right
+cart0: cart
+stock4: stock
+state web5: web
+gateway6: gateway
+store audit7: audit | S3 bucket
+notify8: notify
+state billing9: billing
+ledger10: ledger | Python, FastAPI
+frame zone1 "gateway zone" [grey] {
+  box export3: export
+}
+frame zone2 "notify zone" [blue] {
+  worker2: worker | Python, FastAPI
+  pill catalog11: catalog
+}
+frame zone3 "backup zone" [purple] {
+  backup1: backup
+}
+cart0 --> backup1 : 8443/tcp, mTLS [gather]
+cart0 ==> worker2 : 80/tcp
+worker2 -- export3 : gRPC 50051/tcp
+cart0 --> stock4 : 443/tcp
+cart0 -- web5 : [label-start]
+backup1 <- gateway6
+gateway6 ==> audit7
+audit7 -- notify8 : 22/tcp
+notify8 --> billing9
+billing9 <-> ledger10
+gateway6 ==> catalog11 : gRPC 50051/tcp
+notify8 -- worker2 : 22/tcp
+ledger10 <- notify8 : 8443/tcp, mTLS [gather]

@@ -1,0 +1,33 @@
+# found by tools/fuzz.js, seed 287: alignTierColumns slid a box so that its link turned within 10px of the box at the other end (the step was undone)
+box gateway1: gateway | nginx, TLS
+state logs7: logs
+queue8: queue
+frame zone0 "audit zone" [purple] {
+  box billing4: billing | Kafka topic
+  api11: api
+}
+frame zone1 "cache zone" [blue] {
+  state report9: report
+}
+frame zone2 "cart zone" [green] {
+  store notify3: notify
+  store orders10: orders
+}
+frame zone3 "cart zone" [grey] {
+  web0: web | Kafka topic
+  audit2: audit | two replicas
+  ledger5: ledger
+  store catalog6: catalog
+}
+web0 -> gateway1 : 5432/tcp
+web0 -> audit2 : 22/tcp
+web0 --> notify3
+web0 -> billing4 : 9092/tcp
+web0 -> ledger5
+ledger5 --> catalog6 : 514/udp
+gateway1 -> logs7
+gateway1 --> queue8 : [bad]
+queue8 --> report9 : 8443/tcp, mTLS
+ledger5 --> orders10
+ledger5 -> api11 : 80/tcp [bad]
+notify3 -x report9

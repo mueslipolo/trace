@@ -117,13 +117,15 @@ the code they concern ("ELK lesson").
   `drawings.js` (draws every example, held-out diagram and fixture in parallel worker processes, with the engine of
   any tree), `diff-drawings.js` (`npm run diff -- [ref]`: every drawing at a git ref and in the working tree, those whose
   geometry or picture differs listed and shown before and after in `dist/diff.html`; `--check` exits 1 on any change),
-  `bench.js` (`npm run bench`: compile time per diagram, against a local baseline in `bench/`, saved with `-- --save`).
+  `bench.js` (`npm run bench`: compile time per diagram, against a local baseline in `bench/`, saved with `-- --save`),
+  `fuzz.js` (`npm run fuzz`: seeded random diagrams through `drawingFaults`, the safety net and the drawing checks;
+  a diagram with a fault becomes `test/fixtures/fuzz-<seed>.trace`, one per cause, once its cause is mended).
 - `ci/`: what a pipeline needs to draw a repository's diagrams and commit them (publish.sh, the image, the GitLab
   component, the GitHub workflow); `docs/ci-integration.md` is the user page.
 - `test/`: `layout.test.js` (every example lays out with no errors, no overlapping nodes, no frame covering a node
   that isn't its own, no link through a node, no two links on top of each other, no slanted link), `features.test.js`
   (a test per feature and engine rule; `test/fixtures/` holds the scenarios that are not examples), `svg-paths.js` (the
-  drawn links read back from the SVG, for the checks of what the eye sees), `tools.test.js` (bench and diff), `pages.test.js`
+  drawn links read back from the SVG, for the checks of what the eye sees), `tools.test.js` (bench and diff), `fuzz.test.js`, `pages.test.js`
   (the pages, the docs and their pictures, the simple forms). `npm test` runs the files in parallel; `helpers.js`
   compiles each example once per run (`compileFile`) for every test that reads it.
 - Palette and classes are fixed in `PALETTE` and `diagramCSS()`; output must work in light and

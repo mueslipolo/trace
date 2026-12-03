@@ -14,7 +14,12 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
 2. Done (December 2026). Visual-defect rules: an arrowhead on a straight at least as long as the head; a merged line
    unbroken at its joints. They found heads on hops and on data-model curves and in the hand style, and the white
    gap at a joint (a tree's bars and a straight-through branch had no joints), all mended.
-3. Fuzzing: seeded random diagrams through `drawingFaults`; each fault found becomes a fixture.
+3. Done (December 2026). Fuzzing (`npm run fuzz`): seeded random diagrams through `drawingFaults`, the safety net and
+   the drawing checks; each cause found has a fixture (`test/fixtures/fuzz-<seed>.trace`). Mended: `alignJogs` moving
+   one link of a tree's bar, joints closer than two switch curves, `sameSizeLines` growing a box over a zone not its
+   own, `alignTierColumns` sliding a box into a zone it touched or leaving a link turning at a box, `simplifyPts`
+   leaving a slanted stretch, a 10px stretch read as 9.99999. Left for step 12: seed 215 (a link slanted where zones
+   laid out apart are put together, widened by `resolveOverlaps`); and some diagrams of 18 boxes take 50 to 85s.
 4. `src/trace.js` split into modules (parser, model, layout, one file per tidy-up step, router, score, renderer,
    sheet, hand style), bundled into one script for the pages; output byte-identical.
 5. JSDoc types for the model and the drawing, and a linter, in `npm test`.
@@ -24,7 +29,8 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
 9. The layout in a Web Worker in the pages.
 10. The held-out set grown to about 60 diagrams.
 11. Tidy-up steps that no longer earn their place proposed for removal (`TRACE_SKIP`), each approved by the owner.
-12. The stress gallery's faults, mended at their source (the white gap at a joint was mended in step 2).
+12. The stress gallery's faults and the fuzzer's seed 215, mended at their source (the white gap at a joint was
+   mended in step 2).
 13. Mermaid's drawings scored with `drawingCost` (Playwright, dev only).
 14. Fonts embedded in standalone SVGs; hand fonts in PNGs; `lineOffset`; the engine version on a `tuned` line.
 15. MIT licence, the npm package and CLI, a Markdown plugin (markdown-it, remark), a VS Code preview.

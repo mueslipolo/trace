@@ -1374,8 +1374,11 @@ test('the drawing checks see a head on a curve and a notch in a merged line', ()
   assert.strictEqual(headsOnCurves(svg('<path class="arrow" d="M0 0 L20 0 Q27 0 27 7 L27 10" marker-end="url(#ta)"/>')).length, 1);
   assert.strictEqual(headsOnCurves(svg('<path class="arrow" d="M0 0 L20 0 A5 5 0 0 1 30 0 L34 0" marker-end="url(#ta)"/>')).length, 1);
   assert.strictEqual(headsOnCurves(svg('<path class="arrow" d="M0 0 L20 0 Q27 0 27 7 L27 17" marker-end="url(#ta)"/>')).length, 0);
-  // at the start, a main link's head (11px) needs more than a plain one's
-  assert.strictEqual(headsOnCurves(svg('<path class="arrow main" d="M0 9 L0 0 L30 0" marker-start="url(#taMs)"/>')).length, 1);
+  // at the start, a main link's head (11px) needs more than a plain one's: 9px before a curve is enough for one only
+  assert.strictEqual(headsOnCurves(svg('<path class="arrow main" d="M0 0 L9 0 Q16 0 16 7 L16 30" marker-start="url(#taMs)"/>')).length, 1);
+  assert.strictEqual(headsOnCurves(svg('<path class="arrow" d="M0 0 L9 0 Q16 0 16 7 L16 30" marker-start="url(#tas)"/>')).length, 0);
+  // a square corner under a head is no curve (on a straight shorter than the head the corner is left sharp)
+  assert.strictEqual(headsOnCurves(svg('<path class="arrow" d="M0 0 L20 0 L20 4" marker-end="url(#taX)"/>')).length, 0);
   // a bus line: the first link turns down at (100, 50) with a rounded corner, the second goes on from the corner
   // itself, so the corner's outside is drawn by neither: a notch
   const box = (x, y) => ({ x, y, w: 40, h: 20 });

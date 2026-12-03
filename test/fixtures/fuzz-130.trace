@@ -1,0 +1,37 @@
+# found by tools/fuzz.js, seed 130: two joints of a tree's bar 14.5px apart: their switch curves overlapped (a loose end)
+tree
+api0: api0
+search1: search1 | cron, nightly
+import2: import2 | S3 bucket
+ship3: ship3 | Python, FastAPI
+auth4: auth4 | Go service
+proxy5: proxy5 | Kafka topic
+login6: login6 | cron, nightly
+metrics7: metrics7 | S3 bucket
+cache8: cache8 | cron, nightly
+mail9: mail9
+cart10: cart10
+backup11: backup11
+worker12: worker12
+export13: export13
+stock14: stock14
+web15: web15
+gateway16: gateway16 | Go service
+audit17: audit17 | nginx, TLS
+api0 -> search1
+search1 -> import2
+search1 -> ship3
+import2 -> auth4
+import2 -> proxy5
+import2 -> login6
+proxy5 -> metrics7
+login6 -> cache8
+api0 -> mail9
+api0 -> cart10
+ship3 -> backup11
+ship3 -> worker12
+backup11 -> export13
+mail9 -> stock14
+api0 -> web15
+auth4 -> gateway16
+gateway16 -> audit17

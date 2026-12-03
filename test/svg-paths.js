@@ -62,18 +62,14 @@ function links(svg) {
 // 1.2px, its tip at 9 of its 10 units), a main link's (11px, the same proportions) and a refused link's cross
 const reach = id => /X$/.test(id) ? 14 : /Ms?$/.test(id) ? 9.9 : 7.56;
 
-// the length of straight line from the end of the path back, until a curve or a turn
+// the length of line from the end of the path back to its first curve or hop (a square corner on the way is no
+// curve: on a straight shorter than the head the corner is left sharp, the owner's rule)
 function straightBack(ps) {
-  let len = 0, dir = null;
+  let len = 0;
   for (let i = ps.length - 1; i >= 0; i--) {
     const s = ps[i];
     if (s.kind !== 'line') break;
-    const l = Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y);
-    if (l < 1e-6) continue;
-    const u = { x: (s.to.x - s.from.x) / l, y: (s.to.y - s.from.y) / l };
-    if (dir && Math.abs(u.x * dir.x + u.y * dir.y - 1) > 1e-3) break;
-    dir = dir || u;
-    len += l;
+    len += Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y);
   }
   return len;
 }

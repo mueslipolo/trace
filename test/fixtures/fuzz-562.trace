@@ -1,0 +1,24 @@
+# found by tools/fuzz.js, seed 562: alignTierColumns slid a box into a zone whose border it touched by half a pixel (the step was undone)
+direction right
+pill login0: login
+stock8: stock
+frame zone0 "api zone" [purple] {
+  pill metrics1: metrics | cron, nightly
+  cache2: cache | Redis 7
+  mail3: mail
+  state cart4: cart
+  backup5: backup
+  state worker6: worker
+  pill export7: export | Kafka topic
+}
+login0 -> metrics1 : 8443/tcp, mTLS
+metrics1 -- cache2 : 5432/tcp
+cache2 -> mail3 : 514/udp [ok gather]
+cache2 <- cart4 : 8443/tcp, mTLS [label-end]
+cache2 -- backup5 : 5432/tcp
+cart4 -> worker6
+cart4 <- export7 : 443/tcp
+login0 --> stock8 : 80/tcp
+export7 <-> mail3 : 6379/tcp [bad]
+login0 --> mail3 : 5432/tcp [dashed]
+export7 -x stock8

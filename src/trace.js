@@ -2828,6 +2828,9 @@ function sameSizeLines(rm, model) {
         if (rm.edges.some(r => r.pts && r.e.a !== n.id && r.e.b !== n.id && r.pts.some((p, i) => i && ov(grown, { x: Math.min(p.x, r.pts[i - 1].x), y: Math.min(p.y, r.pts[i - 1].y), w: Math.abs(p.x - r.pts[i - 1].x), h: Math.abs(p.y - r.pts[i - 1].y) }, 4)))) continue;
         const fb = frameBox(z);
         if (fb && !(grown.x >= fb.x + 8 && grown.y >= fb.y + 8 && grown.x + grown.w <= fb.x + fb.w - 8 && grown.y + grown.h <= fb.y + fb.h - 8)) continue;
+        // and 8px out of every zone it is not in
+        const holds = f => { const m = model.nodes.get(n.id); for (let p = m && m.parent; p; p = p.parent) if (p === f) return true; return false; };
+        if (rm.frames.some(f => !holds(f.f) && ov(grown, f, 8))) continue;
         // the links on the two sides that move: their end slides out along its own stretch
         const moves = [];
         let ok = true;
@@ -2901,9 +2904,16 @@ function alignTierColumns(rm, model) {
     const to = { x: n.x, y: n.y, w: n.w, h: n.h, [C]: n[C] + best.d };
     if (rm.nodes.some(o => o !== n && o.x !== undefined && to.x < o.x + o.w + 20 && o.x - 20 < to.x + to.w && to.y < o.y + o.h + 20 && o.y - 20 < to.y + to.h)) continue;
     if (fz && !(to.x >= fz.x + 10 && to.y >= fz.y + 10 && to.x + to.w <= fz.x + fz.w - 10 && to.y + to.h <= fz.y + fz.h - 10)) continue;
-    // no frame of another zone in the way
-    if (rm.frames.some(f => f !== fz && !(fz && (function inner(g) { for (let p = g; p; p = p.parent) if (p === z) return true; return false; })(f.f)) && to.x < f.x + f.w && f.x < to.x + to.w && to.y < f.y + f.h && f.y < to.y + to.h && !(n.x < f.x + f.w && f.x < n.x + n.w && n.y < f.y + f.h && f.y < n.y + n.h))) continue;
+    // no frame of another zone in the way (one it already stands in, a bridge on its border, excepted: a box that only
+    // touches a border, by less than a pixel as drawingFaults counts, is not in it)
+    if (rm.frames.some(f => f !== fz && !(fz && (function inner(g) { for (let p = g; p; p = p.parent) if (p === z) return true; return false; })(f.f)) && to.x < f.x + f.w && f.x < to.x + to.w && to.y < f.y + f.h && f.y < to.y + to.h && !(n.x < f.x + f.w - 1 && f.x < n.x + n.w - 1 && n.y < f.y + f.h - 1 && f.y < n.y + n.h - 1))) continue;
     const dv = best.d;
+    // (its links as they were: the move is taken back when one of them comes to turn within 10px of a box, at either
+    // end, as a stretch that follows the box gets shorter)
+    const mine = rm.edges.filter(r => r.pts && r.pts.length > 1 && (r.e.a === n.id || r.e.b === n.id));
+    const was = mine.map(r => [r, r.pts.map(p => ({ ...p })), turnsAtBox(rm, r, r.pts)]);
+    const n0 = n[C];
+    n[C] += dv;
     for (const r of rm.edges) {
       if (!r.pts || r.pts.length < 2 || (r.e.a !== n.id && r.e.b !== n.id)) continue;
       if (!r.merged) r.pts = simplifyPts(r.pts);         // (no repeated points: the end stretch is the real one)
@@ -2925,7 +2935,7 @@ function alignTierColumns(rm, model) {
         r.pts = atEnd ? [pn, { [A]: mA, [C]: pn[C] }, { [A]: mA, [C]: p0[C] }, p0] : [p0, { [A]: mA, [C]: p0[C] }, { [A]: mA, [C]: pn[C] }, pn];
       }
     }
-    n[C] += dv;
+    if (was.some(([r, , hugged]) => !hugged && turnsAtBox(rm, r, r.pts))) { for (const [r, pts] of was) r.pts = pts; n[C] = n0; continue; }
     moved = true;
   } }
 }
@@ -5701,7 +5711,9 @@ function simplifyPts(pts) {
   for (let i = 1; i < pts.length - 1; i++) {
     const a = o[o.length - 1], b = pts[i], c = pts[i + 1];
     if (Math.hypot(a.x - b.x, a.y - b.y) < 0.5) continue;
-    if ((Math.abs(a.x - b.x) < 0.5 && Math.abs(b.x - c.x) < 0.5) || (Math.abs(a.y - b.y) < 0.5 && Math.abs(b.y - c.y) < 0.5)) continue;
+    // (a point on a straight run goes, when the run without it is still straight: points drifting a fraction of a
+    // pixel each, 198.2 then 198 then 197.7, would otherwise leave a slanted stretch)
+    if ((Math.abs(a.x - b.x) < 0.5 && Math.abs(b.x - c.x) < 0.5 && Math.abs(a.x - c.x) < 0.5) || (Math.abs(a.y - b.y) < 0.5 && Math.abs(b.y - c.y) < 0.5 && Math.abs(a.y - c.y) < 0.5)) continue;
     o.push({ ...b });
   }
   o.push({ ...pts[pts.length - 1] });
@@ -5713,7 +5725,8 @@ function alignJogs(rm) {
   // single-step links: kind 'v' (vertical, horizontal, vertical: the step has a y) or 'h' (the step has an x)
   const zs = [];
   for (const r of rm.edges) {
-    if (!r.pts || r.pts.length < 2 || r.e.a === r.e.b) continue;
+    // (a merged line, a tree's bar, moves as one: none of its links has a step of its own to align)
+    if (!r.pts || r.pts.length < 2 || r.e.a === r.e.b || r.merged) continue;
     const q = simp(r.pts);
     if (q.length !== 4) continue;
     // the ends must face each other: a link that enters its target from the far side would cut through it
@@ -6866,11 +6879,14 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   // Merged links meet the same way (the owner, December 2026): every turn at a joint of a merged line is a 16px curve,
   // and no dot. Where the shared stretch is drawn once, a link's own piece reaches one curve's length past the joint,
   // so its curve is drawn and a link running straight through stays unbroken.
-  const R_SWITCH = 16, joinCurves = (rm.joins || []).map(p => ({ x: p.x, y: p.y, r: R_SWITCH }));
-  const atJoint = q => joinCurves.some(j => Math.abs(j.x - q.x) < 0.5 && Math.abs(j.y - q.y) < 0.5);
+  // (two joints on one line closer than two curves share the room: each curve takes half of it at most)
+  const R_SWITCH = 16, joinCurves = (rm.joins || []).map(p => ({ x: p.x, y: p.y, r: Math.min(R_SWITCH, ...(rm.joins || [])
+    .filter(q => q !== p && (Math.abs(q.x - p.x) < 0.5 || Math.abs(q.y - p.y) < 0.5)).map(q => Math.hypot(q.x - p.x, q.y - p.y) / 2)) }));
+  const joinAt = q => joinCurves.find(j => Math.abs(j.x - q.x) < 0.5 && Math.abs(j.y - q.y) < 0.5);
+  const atJoint = q => !!joinAt(q);
   const leadOn = (hp, piece) => {
     const same = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
-    const toward = (a, b) => { const l = Math.hypot(b.x - a.x, b.y - a.y), k = Math.min(1, R_SWITCH / (l || 1)); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; };
+    const toward = (a, b) => { const l = Math.hypot(b.x - a.x, b.y - a.y), k = Math.min(1, joinAt(a).r / (l || 1)); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; };
     // the stretch of the route a point lies on (a joint where the route runs straight is not one of its corners)
     const on = q => hp.findIndex((u, j) => j < hp.length - 1 && !same(q, hp[j + 1]) &&
       Math.min(u.x, hp[j + 1].x) - 0.5 <= q.x && q.x <= Math.max(u.x, hp[j + 1].x) + 0.5 && Math.min(u.y, hp[j + 1].y) - 0.5 <= q.y && q.y <= Math.max(u.y, hp[j + 1].y) + 0.5);
@@ -7425,7 +7441,8 @@ function turnsAtBox(rm, r, pts) {
   const q = simplifyPts(pts), L = q.length, len = (u, v) => Math.abs(u.x - v.x) + Math.abs(u.y - v.y);
   if (L < 3) return false;
   const fixed = id => { const n = rm.nodes.find(m => m.id === id && m.x !== undefined); return !n || n.cols || n.span || n.kind === 'junction'; };
-  return (len(q[0], q[1]) < 10 && !fixed(r.e.a)) || (len(q[L - 2], q[L - 1]) < 10 && !fixed(r.e.b));
+  // (10px exactly is far enough: a step placed 10px out can come to 9.99999 in floating point)
+  return (len(q[0], q[1]) < 10 - 1e-6 && !fixed(r.e.a)) || (len(q[L - 2], q[L - 1]) < 10 - 1e-6 && !fixed(r.e.b));
 }
 function drawingFaults(rm) {
   const out = { boxes: 0, zoneOverBox: 0, zones: 0, through: 0, slanted: 0, hug: 0 };
@@ -7656,4 +7673,4 @@ async function compile(src, measure, ELK, opts) {
   return { model, rm, errors: [], warnings: [...iconsFailed.map(n => `Could not load the icon "${n}" (offline?), drawn without it.`), ...(model.parseNotes || []), ...(rm.notes || []), ...(model.alignNotes || []), ...(model.tree && !isTree(model) ? ['tree: this diagram is not a hierarchy (one root, every node with one parent at most, no decision, no reversed or self link, four nodes or more), so it is drawn as usual'] : [])], svg: render(rm, opts), standalone: theme => render(rm, { ...opts, standalone: true, theme: typeof theme === 'string' ? theme : null }) };
 }
 
-if (typeof module !== 'undefined') module.exports = { measureText, drawingCost, labelBox, onOwnLink, anyCross, tuneLayout, withoutTuned, withTuned, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };
+if (typeof module !== 'undefined') module.exports = { measureText, drawingCost, drawingFaults, simplifyPts, labelBox, onOwnLink, anyCross, tuneLayout, withoutTuned, withTuned, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };
