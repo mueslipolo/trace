@@ -1365,3 +1365,36 @@ test('no link leaves or reaches a bridge on the border through it, however many 
     assert.deepStrictEqual(res.rm.undone || [], [], f + ': no step undone');
   }
 });
+
+// the checks of what the eye sees (test/svg-paths.js), on drawings made by hand to have the fault
+const { headsOnCurves, looseEnds } = require('./svg-paths.js');
+test('the drawing checks see a head on a curve and a notch in a merged line', () => {
+  const svg = p => `<svg>${p}</svg>`;
+  // a head 3px after a rounded corner, and one after a hop, against a head on 10px of straight
+  assert.strictEqual(headsOnCurves(svg('<path class="arrow" d="M0 0 L20 0 Q27 0 27 7 L27 10" marker-end="url(#ta)"/>')).length, 1);
+  assert.strictEqual(headsOnCurves(svg('<path class="arrow" d="M0 0 L20 0 A5 5 0 0 1 30 0 L34 0" marker-end="url(#ta)"/>')).length, 1);
+  assert.strictEqual(headsOnCurves(svg('<path class="arrow" d="M0 0 L20 0 Q27 0 27 7 L27 17" marker-end="url(#ta)"/>')).length, 0);
+  // at the start, a main link's head (11px) needs more than a plain one's
+  assert.strictEqual(headsOnCurves(svg('<path class="arrow main" d="M0 9 L0 0 L30 0" marker-start="url(#taMs)"/>')).length, 1);
+  // a bus line: the first link turns down at (100, 50) with a rounded corner, the second goes on from the corner
+  // itself, so the corner's outside is drawn by neither: a notch
+  const box = (x, y) => ({ x, y, w: 40, h: 20 });
+  const rm = { nodes: [box(-20, -20), box(80, 107), box(180, 107)], frames: [] };
+  const notch = '<path class="arrow" d="M0 0 L0 50 L93 50 Q100 50 100 57 L100 105"/><path class="arrow" d="M100 50 L193 50 Q200 50 200 57 L200 105"/>';
+  assert.strictEqual(looseEnds({ svg: svg(notch), rm, model: {} }).length, 1);
+  const joined = '<path class="arrow" d="M0 0 L0 50 L93 50 Q100 50 100 57 L100 105"/><path class="arrow" d="M90 50 L193 50 Q200 50 200 57 L200 105"/>';
+  assert.strictEqual(looseEnds({ svg: svg(joined), rm, model: {} }).length, 0);
+});
+
+test('a tree’s bars part as railway switches: a joint at the stem’s foot and at each drop between the ends, no notch', async () => {
+  const res = await compile('tree\nboss -> a\nboss -> b\nboss -> c\nboss -> d\n', measure, ELK, {});
+  // (laid out down or across, as the engine finds best: A is along the bar, B across it)
+  const [s0, s1] = res.rm.edges[0].pts, down = Math.abs(s0.x - s1.x) < 0.5, A = down ? 'x' : 'y', B = down ? 'y' : 'x', S = down ? 'w' : 'h';
+  const kids = ['a', 'b', 'c', 'd'].map(id => res.rm.nodes.find(n => n.id === id)).sort((p, q) => p[A] - q[A]);
+  // the two inner drops are joints, the two outer ones are the bar's ends, and the stem's foot parts both ways
+  const at = c => res.rm.joins.some(j => Math.abs(j[A] - c) < 0.5 && Math.abs(j[B] - s1[B]) < 0.5);
+  assert.deepStrictEqual(kids.map(k => at(k[A] + k[S] / 2)), [false, true, true, false]);
+  const boss = res.rm.nodes.find(n => n.id === 'boss');
+  assert.ok(at(boss[A] + boss[S] / 2));
+  assert.deepStrictEqual(looseEnds(res), []);
+});

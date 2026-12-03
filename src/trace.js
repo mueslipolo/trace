@@ -2165,7 +2165,8 @@ function straightenSmallJogs(rm) {
 function mergeHubs(rm, MIN = 5) {
   const eq = (a, b) => Math.abs(a - b) < 0.5;
   const T = 8, TRUNK = 36;
-  rm.joins = [];
+  // (a tree's buses, drawn before, have their joints already)
+  rm.joins = rm.joins || [];
   const nodeAt = (p) => rm.nodes.find(n => n.x !== undefined && !n.cols && !n.span && (
     (Math.abs(p.y - n.y) <= T || Math.abs(p.y - n.y - n.h) <= T) && p.x >= n.x && p.x <= n.x + n.w ||
     (Math.abs(p.x - n.x) <= T || Math.abs(p.x - n.x - n.w) <= T) && p.y >= n.y && p.y <= n.y + n.h));
@@ -2403,7 +2404,9 @@ function mergeHubs(rm, MIN = 5) {
         if (x.c > lo + 0.5 && x.c < hi - 0.5 && !eq(x.c, trunkC2)) rm.joins.push(mk(busM, x.c));
         if (i) r.lab = null;
       });
-      if (plan.some(x => x.c < trunkC2 - 0.5) && plan.some(x => x.c > trunkC2 + 0.5)) rm.joins.push(mk(busM, trunkC2));
+      // the trunk's foot is a joint when the line goes on two ways from it: branches to both sides, or one straight
+      // on into the trunk and others beside it
+      if ([plan.some(x => x.c < trunkC2 - 0.5), plan.some(x => x.c > trunkC2 + 0.5), plan.some(x => eq(x.c, trunkC2))].filter(Boolean).length > 1) rm.joins.push(mk(busM, trunkC2));
       const keep = plan[0].it.r;
       // the one label on the trunk, the stretch every link shares: above it when it runs across, beside it when it runs
       // up or down
@@ -3639,6 +3642,7 @@ function isTree(model) {
 // parent, a bar across its children, a drop to the middle of each child. A parent's links share stem and bar,
 // so they are one bus.
 function centreParents(rm, flowH) {
+  rm.joins = rm.joins || [];
   const A = flowH ? 'y' : 'x', S = flowH ? 'h' : 'w', B = flowH ? 'x' : 'y', T = flowH ? 'w' : 'h';
   const P = (a, b) => flowH ? { x: b, y: a } : { x: a, y: b };
   const kids = new Map();
@@ -3667,6 +3671,14 @@ function centreParents(rm, flowH) {
     if (!list.length) continue;
     const pc = p[A] + p[S] / 2, out = p[B] + p[T];
     const mid = out + (Math.min(...list.map(r => N(r.e.b)[B])) - out) / 2;
+    // the joints of the bus, where its line parts (drawn as a railway switch, as every merged line's): the stem's
+    // foot when the line goes on two ways from it, and each drop between the bar's ends
+    const ccs = list.map(r => { const c = N(r.e.b); return c[A] + c[S] / 2; }), lo = Math.min(pc, ...ccs), hi = Math.max(pc, ...ccs);
+    if (list.length > 1) {
+      const ways = [ccs.some(c => c < pc - 0.5), ccs.some(c => c > pc + 0.5), ccs.some(c => Math.abs(c - pc) < 0.5)].filter(Boolean).length;
+      if (ways > 1) rm.joins.push(P(pc, mid));
+      for (const c of ccs) if (c > lo + 0.5 && c < hi - 0.5 && Math.abs(c - pc) >= 0.5) rm.joins.push(P(c, mid));
+    }
     list.forEach((r, i) => {
       const c = N(r.e.b), cc = c[A] + c[S] / 2;
       r.pts = Math.abs(cc - pc) < 0.5 ? [P(pc, out), P(cc, c[B])] : [P(pc, out), P(pc, mid), P(cc, mid), P(cc, c[B])];
@@ -6024,24 +6036,39 @@ function handRand(key) {
   return () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 // a path's straight stretches bowed (by up to 2% of their length, 2px at most), its curves and arcs as they are; with
-// jitter, the corners of a closed outline move by up to 0.8px too (a link keeps its ends on its boxes)
-function sketchD(d, rand, jitter = 0) {
+// jitter, the corners of a closed outline move by up to 0.8px too (a link keeps its ends on its boxes). heads: how far
+// a link's arrowheads reach back from its ends ({ a, z }, in px): that much of its first and last stretch stays
+// straight, so a head never sits on a bow (as in the plain style, roundPath's heads)
+function sketchD(d, rand, jitter = 0, heads = null) {
   const out = [];
   let cx = 0, cy = 0, sx = 0, sy = 0;
   const j = () => (rand() - 0.5) * 2 * jitter;
-  const line = (x, y) => {
+  const cmds = [...d.matchAll(/([MLHVQCAZ])([^MLHVQCAZ]*)/g)];
+  const line = (x, y, keepA = 0, keepZ = 0) => {
     const len = Math.hypot(x - cx, y - cy);
     if (len < 6) { out.push(`L${r1(x)} ${r1(y)}`); cx = x; cy = y; return; }
-    const bow = (rand() - 0.5) * 2 * Math.min(len * 0.02, 2), nx = -(y - cy) / len, ny = (x - cx) / len;
-    out.push(`Q${r1((cx + x) / 2 + nx * bow * 2)} ${r1((cy + y) / 2 + ny * bow * 2)} ${r1(x)} ${r1(y)}`);
+    const bow = (rand() - 0.5) * 2 * Math.min(len * 0.02, 2), ux = (x - cx) / len, uy = (y - cy) / len;
+    // the bowed part, between the straight ends a head needs; too short for a bow, the stretch stays straight
+    const a = Math.min(keepA, len), z = Math.min(keepZ, len - a), bl = len - a - z;
+    const x0 = cx + ux * a, y0 = cy + uy * a, x1 = x - ux * z, y1 = y - uy * z;
+    if (a) out.push(`L${r1(x0)} ${r1(y0)}`);
+    if (bl >= 6) {
+      const b = bow * bl / len;
+      out.push(`Q${r1((x0 + x1) / 2 - uy * b * 2)} ${r1((y0 + y1) / 2 + ux * b * 2)} ${r1(x1)} ${r1(y1)}`);
+    } else if (bl > 0) out.push(`L${r1(x1)} ${r1(y1)}`);
+    if (z) out.push(`L${r1(x)} ${r1(y)}`);
     cx = x; cy = y;
   };
-  for (const [, c, args] of d.matchAll(/([MLHVQCAZ])([^MLHVQCAZ]*)/g)) {
+  // the first stretch is the one after the M, the last the path's last command, when they are straight
+  const lastK = cmds.length - 1;
+  for (let k = 0; k < cmds.length; k++) {
+    const [, c, args] = cmds[k];
     const n = (args.match(/-?[\d.]+(?:e-?\d+)?/g) || []).map(Number);
+    const ka = heads && k === 1 ? heads.a || 0 : 0;
     if (c === 'M') { cx = sx = n[0] + j(); cy = sy = n[1] + j(); out.push(`M${r1(cx)} ${r1(cy)}`); }
-    else if (c === 'L') for (let i = 0; i + 1 < n.length; i += 2) line(n[i] + j(), n[i + 1] + j());
-    else if (c === 'H') line(n[0], cy);
-    else if (c === 'V') line(cx, n[0]);
+    else if (c === 'L') for (let i = 0; i + 1 < n.length; i += 2) line(n[i] + j(), n[i + 1] + j(), i ? 0 : ka, heads && k === lastK && i + 2 >= n.length ? heads.z || 0 : 0);
+    else if (c === 'H') line(n[0], cy, ka, heads && k === lastK ? heads.z || 0 : 0);
+    else if (c === 'V') line(cx, n[0], ka, heads && k === lastK ? heads.z || 0 : 0);
     else if (c === 'Z') { line(sx, sy); out.push('Z'); }
     else if (c === 'C' && n.length % 6 === 0) {
       // a curve (a data model's link) keeps its ends; its control points move by up to 1.5px, so it wavers a little
@@ -6089,7 +6116,12 @@ function sketchSVG(svg) {
   });
   // links, and the other lines drawn with a pen: a table's row rules and crow's feet, a note's leader, the rule over
   // the numbered notes
-  return svg.replace(/<path class="((?:arrow|tsep|card|nline|nrule)\b[^"]*)" d="([^"]*)"/g, (all, cls, d) => `<path class="${cls}" d="${sketchD(d, handRand(d))}"`);
+  // (a link's markers say how far its heads reach back: as headBack, a main link's 11px, a refused link's cross 15px)
+  const reachOf = m => !m ? 0 : /X$/.test(m[1]) ? 15 : /Ms?$/.test(m[1]) ? 11 : 8.6;
+  return svg.replace(/<path class="((?:arrow|tsep|card|nline|nrule)\b[^"]*)" d="([^"]*)"([^>]*)>/g, (all, cls, d, rest) => {
+    const heads = /^arrow/.test(cls) ? { a: reachOf(/marker-start="url\(#([^)]*)\)"/.exec(rest)), z: reachOf(/marker-end="url\(#([^)]*)\)"/.exec(rest)) } : null;
+    return `<path class="${cls}" d="${sketchD(d, handRand(d), 0, heads)}"${rest}>`;
+  });
 }
 
 // hops: for each stretch of the original points, the x positions where it hops over another link (in the order
@@ -6129,6 +6161,9 @@ function roundPath(pts, r = 7, hops = null, sharp = null, wide = null, heads = n
   const z = p[p.length - 1];
   return d + run(p.length - 2, z.x, z.y);
 }
+
+// how far from a table's side a curve with an arrowhead turns level (the head, 7.56px, on the 8.5px between)
+const BEZ_LEVEL = 10;
 
 function shorten(pts, atStart, atEnd, by = 1.5) {
   const p = pts.map(q => ({ ...q }));
@@ -7030,16 +7065,26 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     if (!r.pts || r.e.lifeline || r.e.divider || r.e.rail) continue;
     for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i]; if (Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) > 0.5) verticals.push({ r, x: a.x, y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) }); }
   }
+  // a hop (a half circle 10px wide) stands on the straight its stretch leaves free: clear of the corner at each end
+  // (its radius: 7px, or a railway switch's wider curve), of an arrowhead (its reach, and the 1.5px a link stops
+  // short of its box) and of a joint on the way (where another link's switch curve meets the line), so neither a
+  // head nor a curve ever sits on a hop
+  const HOP = 5;
   const hopsFor = r => {
     if (!r.pts || r.e.lifeline || r.e.divider || r.e.rail) return null;
-    const out = [];
+    const out = [], sw = switched.get(r), corners = withJoins(sw ? sw.wide : null), last = r.pts.length - 1;
+    const roundAt = p => { const w = corners.find(q => Math.abs(q.x - p.x) < 0.6 && Math.abs(q.y - p.y) < 0.6); return w ? w.r : 7; };
+    // what a stretch keeps clear at point k of the route: a corner, or the link's end (a switch's lead makes the
+    // first or last point a corner)
+    const clear = k => (k === 0 && !(sw && sw.pre)) ? headBack(r.e, true) + 1.5 : (k === last && !(sw && !sw.pre)) ? headBack(r.e, false) + 1.5 : roundAt(r.pts[k]);
     for (let i = 1; i < r.pts.length; i++) {
       const a = r.pts[i - 1], b = r.pts[i], xs = [];
       if (Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) > 0.5) {
+        const [lo, hi] = a.x < b.x ? [a.x + clear(i - 1), b.x - clear(i)] : [b.x + clear(i), a.x - clear(i - 1)];
         for (const v of verticals) {
           // (the links of one bus share their lines; two buses that cross hop like any two links)
           if (v.r === r || (r.merged && v.r.merged && r.mergeHub === v.r.mergeHub)) continue;
-          if (v.x > Math.min(a.x, b.x) + 9 && v.x < Math.max(a.x, b.x) - 9 && a.y > v.y0 + 2 && a.y < v.y1 - 2) xs.push(v.x);
+          if (v.x - HOP >= lo && v.x + HOP <= hi && !joinCurves.some(j => Math.abs(j.y - a.y) < 0.5 && Math.abs(j.x - v.x) < j.r + HOP) && v.x > Math.min(a.x, b.x) + 9 && v.x < Math.max(a.x, b.x) - 9 && a.y > v.y0 + 2 && a.y < v.y1 - 2) xs.push(v.x);
         }
       }
       out.push(xs.sort((u, w) => (b.x - a.x) * (u - w)).filter((x, k, arr) => !k || Math.abs(x - arr[k - 1]) > 12));
@@ -7068,12 +7113,13 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     if (r.bez) {
       // (an arrowhead turns with the line where it ends, and ELK's last control point can stand on the end itself,
       // where a curve has no direction: a curve with an arrowhead ends in a short level piece, square to the table's
-      // side and a little short of it, as a right-angled link does)
+      // side and a little short of it, as a right-angled link does; the level piece, from 1.5px off the side to
+      // BEZ_LEVEL, is longer than the head, so the head never sits on the curve)
       const b = r.bez.map(p => ({ ...p })), last = b.length - 1;
       const sideOf = (p, id) => { const n = rm.nodes.find(m => m.id === id); return n && Math.abs(p.x - n.x) < 1.5 ? -1 : 1; };
       const tail = [];
-      if (!card && (e.end || xEnd)) { const o = sideOf(b[last], e.b), z = b[last]; tail.push({ x: z.x + o * 1.5, y: z.y }); b[last] = { x: z.x + o * 8, y: z.y }; if (b[last - 1].x * o < b[last].x * o) b[last - 1] = { x: b[last].x + o * 4, y: z.y }; }
-      if (!card && e.start) { const o = sideOf(b[0], e.a), z = b[0]; b[0] = { x: z.x + o * 8, y: z.y }; if (b[1].x * o < b[0].x * o) b[1] = { x: b[0].x + o * 4, y: z.y }; }
+      if (!card && (e.end || xEnd)) { const o = sideOf(b[last], e.b), z = b[last]; tail.push({ x: z.x + o * 1.5, y: z.y }); b[last] = { x: z.x + o * BEZ_LEVEL, y: z.y }; if (b[last - 1].x * o < b[last].x * o) b[last - 1] = { x: b[last].x + o * 4, y: z.y }; }
+      if (!card && e.start) { const o = sideOf(b[0], e.a), z = b[0]; b[0] = { x: z.x + o * BEZ_LEVEL, y: z.y }; if (b[1].x * o < b[0].x * o) b[1] = { x: b[0].x + o * 4, y: z.y }; }
       let d = !card && e.start ? `M${r1(r.bez[0].x + sideOf(r.bez[0], e.a) * 1.5)} ${r1(r.bez[0].y)} L${r1(b[0].x)} ${r1(b[0].y)}` : `M${r1(b[0].x)} ${r1(b[0].y)}`;
       for (let i = 1; i + 2 < b.length; i += 3) d += ` C${r1(b[i].x)} ${r1(b[i].y)} ${r1(b[i + 1].x)} ${r1(b[i + 1].y)} ${r1(b[i + 2].x)} ${r1(b[i + 2].y)}`;
       for (const p of tail) d += ` L${r1(p.x)} ${r1(p.y)}`;

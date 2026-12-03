@@ -182,3 +182,46 @@ test('no tidy-up step breaks a rule of the drawing: none is ever undone by the s
   }
   assert.deepStrictEqual(undone, []);
 });
+
+// What the eye sees, read back from the drawn SVG (test/svg-paths.js): the faults no rule on the layout catches,
+// because they are made in the drawing (a corner rounded, a hop, a merged line drawn in pieces)
+const { headsOnCurves, looseEnds } = require('./svg-paths.js');
+const everyDrawing = () => {
+  const holdout = fs.readdirSync(path.join(root, 'examples/holdout')).filter(f => f.endsWith('.trace')).map(f => 'examples/holdout/' + f);
+  const fixtures = fs.readdirSync(path.join(root, 'test/fixtures')).filter(f => f.endsWith('.trace')).map(f => 'test/fixtures/' + f);
+  const features = fs.readdirSync(path.join(root, 'examples/features')).filter(f => f.endsWith('.trace')).map(f => 'examples/features/' + f);
+  return [...files, ...holdout, ...fixtures, ...features];
+};
+
+test('no arrowhead sits on a curve or a hop: every head ends a straight at least as long as itself, in every drawing', async () => {
+  // (the owner, December 2026: "this cannot happen, never"; the corner next to a head, a data model's curve and a hop
+  // all keep clear of it)
+  const bad = [];
+  for (const file of everyDrawing()) {
+    const res = await compileFile(file);
+    for (const h of headsOnCurves(res.svg)) bad.push(`${file}: the head at its ${h.at} (${h.point.x}, ${h.point.y}) on ${h.straight}px of straight, needs ${h.reach}`);
+  }
+  assert.deepStrictEqual(bad, []);
+});
+
+test('no arrowhead sits on a curve in the hand-drawn style either: the stretch under a head stays straight', async () => {
+  const playground = fs.readdirSync(path.join(root, 'examples/playground')).filter(f => f.endsWith('.trace'));
+  const bad = [];
+  for (const f of playground) {
+    const res = await compile('style hand\n' + fs.readFileSync(path.join(root, 'examples/playground', f), 'utf8'), measure, ELK, {});
+    for (const h of headsOnCurves(res.svg)) bad.push(`${f}: the head at its ${h.at} (${h.point.x}, ${h.point.y}) on ${h.straight}px of straight`);
+  }
+  assert.deepStrictEqual(bad, []);
+});
+
+test('every merged line is unbroken: each end of a drawn line touches a box, a zone or another line, in every drawing', async () => {
+  // (a bus is drawn in pieces, each link only what is its own: a piece that starts where another's corner is rounded
+  // off leaves a white notch in the line; at a joint both are drawn as a switch's curve, and the piece starts a
+  // curve's length before it)
+  const bad = [];
+  for (const file of everyDrawing()) {
+    const res = await compileFile(file);
+    for (const l of looseEnds(res)) bad.push(`${file}: a line ends in the open at (${l.point.x}, ${l.point.y}): ${l.d.slice(0, 80)}`);
+  }
+  assert.deepStrictEqual(bad, []);
+});

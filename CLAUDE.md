@@ -11,7 +11,9 @@ layout) and add what makes the drawing look good. Two rules follow, and every ch
   change may not raise its total drawing cost (`drawingCost`, which also counts order: boxes on few edge lines,
   evenly spread) nor any hard fault (a diagram that fails, a link through a box, boxes on top of each other, a zone
   over a box not its own, a crossed label); the other counts may trade (two bends for better order) and are
-  reported (the owner, November 2026). `npm run metrics -- --check` applies the rule. When the score itself changes,
+  reported (the owner, November 2026). `npm run metrics -- --check` applies the rule;
+  `npm run diff` lists every drawing a change alters and draws them before and after (`dist/diff.html`), the page
+  the owner reviews, and a change meant to alter nothing passes `npm run diff -- --check`. When the score itself changes,
   the baseline's drawings are scored with the new one (`TRACE_SCORER`), and the owner reviews every drawing the change
   alters, before and after, before it is committed (the owner, November 2026). A hint must never be needed for a
   drawing to be correct.
@@ -111,12 +113,17 @@ the code they concern ("ELK lesson").
   layout parameters, written into the diagram as a `tuned` line), `mermaid-to-trace.js` (Mermaid to Trace, plainly),
   `measure.js` and `png.js` (text widths and PNGs in Node), `render-all.js` (every .trace file under a folder, next to
   itself, with a check mode), `build-stress.js` (`npm run build:stress`: the stress gallery, `dist/stress.html`, each layout
-  rule drawn at growing crowding and in mixed diagrams, with its hard faults counted, to see that it degrades gracefully).
+  rule drawn at growing crowding and in mixed diagrams, with its hard faults counted, to see that it degrades gracefully),
+  `drawings.js` (draws every example, held-out diagram and fixture in parallel worker processes, with the engine of
+  any tree), `diff-drawings.js` (`npm run diff -- [ref]`: every drawing at a git ref and in the working tree, those whose
+  geometry or picture differs listed and shown before and after in `dist/diff.html`; `--check` exits 1 on any change),
+  `bench.js` (`npm run bench`: compile time per diagram, against a local baseline in `bench/`, saved with `-- --save`).
 - `ci/`: what a pipeline needs to draw a repository's diagrams and commit them (publish.sh, the image, the GitLab
   component, the GitHub workflow); `docs/ci-integration.md` is the user page.
 - `test/`: `layout.test.js` (every example lays out with no errors, no overlapping nodes, no frame covering a node
   that isn't its own, no link through a node, no two links on top of each other, no slanted link), `features.test.js`
-  (a test per feature and engine rule; `test/fixtures/` holds the scenarios that are not examples), `pages.test.js`
+  (a test per feature and engine rule; `test/fixtures/` holds the scenarios that are not examples), `svg-paths.js` (the
+  drawn links read back from the SVG, for the checks of what the eye sees), `tools.test.js` (bench and diff), `pages.test.js`
   (the pages, the docs and their pictures, the simple forms). `npm test` runs the files in parallel; `helpers.js`
   compiles each example once per run (`compileFile`) for every test that reads it.
 - Palette and classes are fixed in `PALETTE` and `diagramCSS()`; output must work in light and
@@ -136,7 +143,13 @@ the code they concern ("ELK lesson").
   caption; `title "..." block` puts both in the block (the owner, December 2026).
 - An arrowhead never sits on a curve: the corner next to a head is rounded only on the straight the head leaves free,
   and is sharp when that straight is shorter than the head (`roundPath`'s `heads`; the owner, December 2026). Asking
-  `alignJogs` for the room instead raised the held-out cost and crossed a label (December 2026).
+  `alignJogs` for the room instead raised the held-out cost and crossed a label (December 2026). Likewise a hop keeps
+  clear of a head, of a corner (its own radius) and of a joint; a data model's curve turns level `BEZ_LEVEL` from the
+  table; the hand style keeps the stretch under a head straight. `test/svg-paths.js` reads the drawn SVG back and a
+  test checks every drawing for it.
+- A merged line is unbroken: every point where a bus's line parts is a joint (`rm.joins`, drawn as a railway
+  switch), in a tree's bars as in `mergeHubs`, so no piece starts where another's corner is rounded off (the white
+  notch the owner found, December 2026). A test checks that every end of a drawn line touches a box, a zone or a line.
 - `style hand` draws the same layout as by a pen, as Excalidraw does (`sketchSVG`: bowed stretches, outlines gone
   round twice, hatched zones, seeded by place), lettered in Kalam or another font of `HAND_FONTS`
   (`style hand "Caveat"`), each at the size where it takes Inter's measured room, so the layout never changes; icons

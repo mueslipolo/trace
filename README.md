@@ -226,6 +226,8 @@ npm run build        # dist/playground.html (live editor), dist/showcase.html (t
                      # dist/features.html (every feature with and without), dist/compare.html (Trace beside Mermaid)
 npm run tune -- diagram.trace   # search for a clearer layout, saved as a tuned line in the file
 npm run metrics      # layout quality over the examples and a held-out set of real diagrams
+npm run diff         # what your changes do to every drawing: those that moved, before and after in dist/diff.html
+npm run bench        # how long each diagram takes, against your last saved run (-- --save)
 npm run build:docs   # the pictures in this README and the docs
 ```
 

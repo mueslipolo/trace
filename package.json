@@ -21,7 +21,9 @@
     "simplify": "node tools/simplify.js",
     "metrics": "node tools/metrics.js",
     "build:docs": "node tools/build-docs-images.js && node tools/build-algorithm.js && node tools/build-tuning.js && node tools/build-scoring.js && node tools/doc-sources.js",
-    "tune": "node tools/tune.js"
+    "tune": "node tools/tune.js",
+    "bench": "node tools/bench.js",
+    "diff": "node tools/diff-drawings.js"
   },
   "dependencies": {
     "elkjs": "0.9.3"
