@@ -695,13 +695,19 @@ test('style hand: the whole drawing as by hand, the layout exactly the plain one
   assert.match(caveat.svg, /\.hand-caveat text\{font-family:'Caveat'/);
   assert.deepStrictEqual(place(caveat), place(plain), 'the same layout in another font');
   assert.match(require('../src/trace.js').parse('style hand "Papyrus"\na: A').errors[0].msg, /"Architects Daughter"/);
+  // everything drawn with a line, a data model's too: its curves waver, its row rules are sketched
+  const dm = await compile('style hand\n' + fs.readFileSync(path.join(root, 'examples/playground/data-model.trace'), 'utf8'), measure, ELK, {});
+  const dmPlain = await compile(fs.readFileSync(path.join(root, 'examples/playground/data-model.trace'), 'utf8'), measure, ELK, {});
+  const curves = s => [...s.matchAll(/<path class="arrow[^"]*" d="([^"]*C[^"]*)"/g)].map(m => m[1]);
+  assert.ok(curves(dm.svg).length && curves(dm.svg).every((d, k) => d !== curves(dmPlain.svg)[k]), 'the curves waver');
+  for (const [, d] of dm.svg.matchAll(/<path class="tsep" d="([^"]*)"/g)) assert.match(d, /Q/, 'row rules are sketched');
 });
 
-test('the sheet: a border round the drawing, and the title, caption and title block in one of its corners, bottom right by default, never over the drawing', async () => {
-  const src = 'title "Orders"\ncaption "Production. Dashed links are optional."\ntitle-block {\n  author: Yves\n  version: 1.2\n}\na: A\nb: B\na -> b';
+test('the sheet: a border round the drawing, the title above it (or in the title block), the title block in one of its corners, bottom right by default, never over the drawing', async () => {
+  const src = 'title "Orders" block\ncaption "Production. Dashed links are optional."\ntitle-block {\n  author: Yves\n  version: 1.2\n}\na: A\nb: B\na -> b';
   const res = await compile(src, measure, ELK, {});
   assert.deepStrictEqual(res.errors, []);
-  // the title and caption are cells of the block, with no label; each key has its own cell, its key above its value
+  // with block, the title and caption are cells of the block, with no label; each key has its own cell, its key above its value
   assert.match(res.svg, /<text class="dtitle fg"[^>]*>Orders<\/text>/);
   assert.match(res.svg, /<text class="cap muted"[^>]*>Production\. Dashed links are optional\.<\/text>/);
   assert.match(res.svg, /class="ck muted"[^>]*>author<\/text><text class="cv fg"[^>]*>Yves<\/text>/);
@@ -725,6 +731,19 @@ test('the sheet: a border round the drawing, and the title, caption and title bl
   const bare = await compile('a: A\nb: B\na -> b', measure, ELK, {});
   assert.doesNotMatch(bare.svg, /dtitle|tbcell/);
   assert.match(bare.svg, /class="sheet"/);
+  // or the title above the drawing, left, centred or right, its caption under it; the block keeps the keys
+  // by default the title stands above the drawing, on the left
+  for (const [place, anchor] of [['', null], ['top-left', null], ['top-center', 'middle'], ['top-right', 'end']]) {
+    const r = await compile(src.replace('title "Orders" block', `title "Orders" ${place}`.trim()), measure, ELK, {});
+    assert.deepStrictEqual(r.errors, [], place);
+    const t = r.svg.match(/<text class="dtitle fg" x="[\d.]+" y="(-?[\d.]+)"( text-anchor="(\w+)")?>Orders<\/text>/);
+    assert.ok(t && +t[1] < 0, `${place}: above the drawing, in its group`);
+    assert.strictEqual(t[3] || null, anchor, place);
+    assert.match(r.svg, /<text class="cap muted"[^>]*>Production\. Dashed links are optional\.<\/text>/);
+    assert.doesNotMatch(r.svg, /<text class="dtitle fg" x="[\d.]+" y="[\d.]+"[^>]*>Orders[^]*class="tbcell"/, `${place}: not in the block`);
+    assert.match(r.svg, /class="ck muted"[^>]*>author</);
+  }
+  assert.match(require('../src/trace.js').parse('title "A" middle\na: A').errors[0].msg, /top-center.*block/);
   const off = await compile('sheet off\na: A\nb: B\na -> b', measure, ELK, {});
   assert.doesNotMatch(off.svg, /class="sheeto?"|translate\(/);
   // a title block left open is an error with its line

@@ -168,9 +168,10 @@ their notes are on the showcase page (`dist/showcase.html`).
 
 ## On a sheet, or by hand
 
-Every drawing sits on a sheet, like a drafting plan: a light border round it, and in its corner a title block with
-the title, the caption and any keys you like (author, date, version). It goes bottom right unless you name another
-corner, and the sheet grows rather than cover the drawing; `sheet off` leaves the border out.
+Every drawing sits on a sheet, like a drafting plan: a light border round it, the title on top, and in a corner a
+title block with any keys you like (author, date, version). `title "..." block` puts the title and caption in the
+block too. It goes bottom right unless you name another corner, and the sheet grows rather than cover the drawing;
+`sheet off` leaves the border out.
 
 One line, `style hand`, draws the same diagram as if sketched with a pen, as Excalidraw does: wobbly lines,
 outlines gone round twice, hatched zones, hand lettering (Kalam, or another such as `style hand "Caveat"`). The
@@ -188,7 +189,7 @@ you want people to argue with.
 ```
 style hand
 direction down
-title "Checkout, first sketch"
+title "Checkout, first sketch" block
 caption "To discuss on Monday: where does the fraud check go?"
 title-block {
   author: Yves

@@ -1,6 +1,6 @@
 style hand
 direction down
-title "Checkout, first sketch"
+title "Checkout, first sketch" block
 caption "To discuss on Monday: where does the fraud check go?"
 title-block {
   author: Yves

@@ -16,7 +16,7 @@ One statement per line. `#` starts a comment (outside quotes, at line start or a
 direction down        # right (also lr) or down (also td, tb); without it Trace chooses
 spacing 1.3           # multiplies layout spacing, 0.5 to 3
 gather 4              # alike links into one node drawn as one bus: 5 by default, 2 up, or off
-title "Job states"    # the title block's first cell; also the SVG's aria-label and the download file name
+title "Job states"    # above the drawing, on the left (top-center, top-right; or block: in the title block)
 caption "Production, eu-west-1. Dashed links are optional."   # a muted cell under the title, wrapped
 title-block {         # more cells: free key: value lines; bottom right, or title-block top-left { ...
   author: Yves
@@ -38,6 +38,11 @@ several paragraphs), then a cell for each key, its name small above its value (w
 keys you like, in the order you write them). The block sits in the bottom right corner, sharing the border's rules;
 `title-block top-left {` (or `top-right`, `bottom-left`, `bottom-right`) puts it in another. Where the drawing
 reaches into that corner, the sheet grows to make room: the block never covers the drawing.
+
+The title stands above the drawing, on the left, with its caption under it; `title "Job states" top-center` (or
+`top-right`) moves it. `title "Job states" block` puts the title and caption in the title block instead, as the
+first cells of the cartouche, which then makes the drawing read like a drafting plan. The title is also the SVG's
+aria-label and the name of the downloaded file, wherever it is drawn.
 
 `style hand` draws the diagram as by hand, as Excalidraw does: every box, zone, link and rule with a slightly wobbly
 pen, outlines gone round twice, zones hatched, the words in a hand font: Kalam, or another named after it

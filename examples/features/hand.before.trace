@@ -1,4 +1,4 @@
-title "Request path"
+title "Request path" block
 caption "Production, eu-west-1. Every hop is TLS."
 title-block {
   author: Yves

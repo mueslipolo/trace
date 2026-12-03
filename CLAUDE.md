@@ -132,14 +132,16 @@ the code they concern ("ELK lesson").
 - Every drawing sits on a sheet, as on a drafting table: two fine rules round it (`sheet off` leaves them out), and
   the title, caption and `title-block` keys as one title block sharing those rules in a corner, bottom right unless
   the author names another; the title and caption cells carry no label. The block never covers the drawing: the
-  sheet grows (the owner, December 2026).
+  sheet grows. The title stands above the drawing, on the left (`top-center`, `top-right` move it), with its
+  caption; `title "..." block` puts both in the block (the owner, December 2026).
 - An arrowhead never sits on a curve: the corner next to a head is rounded only on the straight the head leaves free,
   and is sharp when that straight is shorter than the head (`roundPath`'s `heads`; the owner, December 2026). Asking
   `alignJogs` for the room instead raised the held-out cost and crossed a label (December 2026).
 - `style hand` draws the same layout as by a pen, as Excalidraw does (`sketchSVG`: bowed stretches, outlines gone
   round twice, hatched zones, seeded by place), lettered in Kalam or another font of `HAND_FONTS`
   (`style hand "Caveat"`), each at the size where it takes Inter's measured room, so the layout never changes; icons
-  and logos stay crisp (the owner, December 2026).
+  and logos stay crisp (the owner, December 2026). Everything drawn with a line is sketched, data models included
+  (their curves waver, their row rules and crow's feet too).
 
 ## Naming
 

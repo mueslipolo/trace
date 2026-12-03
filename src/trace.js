@@ -492,7 +492,7 @@ function splitLabel(text) {
 
 function parse(src) {
   const model = {
-    direction: 'RIGHT', spacing: 1, gather: 5, parseNotes: [], annotations: [], noteStyle: 'auto', title: '', caption: [], titleBlock: [], titleBlockCorner: 'bottom-right', sheet: true, style: 'plain', marks: [],
+    direction: 'RIGHT', spacing: 1, gather: 5, parseNotes: [], annotations: [], noteStyle: 'auto', title: '', caption: [], titleBlock: [], titleBlockCorner: 'bottom-right', titlePlace: 'top-left', sheet: true, style: 'plain', marks: [],
     nodes: new Map(), frames: new Map(), rails: new Map(), groups: [], edges: [], keys: [], aligns: [], sameSize: [], events: [], mode: 'flow', errors: [],
   };
   const root = { type: 'root', id: '', items: [], parent: null };
@@ -619,6 +619,14 @@ function parse(src) {
     }
     if ((m = line.match(/^tuned\b\s*(.*)$/i))) {
       model.tuned = parseTuned(m[1], ln);
+      return;
+    }
+    // the title stands above the drawing, on the left (the owner, December 2026); title "Orders" top-center or
+    // top-right moves it, title "Orders" block puts it (with its caption) in the title block
+    if ((m = line.match(/^title\s+"([^"]*)"\s+(\S+)$/i))) {
+      const place = m[2].toLowerCase();
+      if (!['top-left', 'top-center', 'top-right', 'block'].includes(place)) throw new TraceError(`A title stands above the drawing on the left: write  title "${m[1]}" top-center  (or top-right, top-left), or  title "${m[1]}" block  to put it in the title block`);
+      model.title = m[1]; model.titlePlace = place;
       return;
     }
     if ((m = line.match(/^title\s+(.+)$/i))) { model.title = unquote(m[1]); return; }
@@ -6035,6 +6043,14 @@ function sketchD(d, rand, jitter = 0) {
     else if (c === 'H') line(n[0], cy);
     else if (c === 'V') line(cx, n[0]);
     else if (c === 'Z') { line(sx, sy); out.push('Z'); }
+    else if (c === 'C' && n.length % 6 === 0) {
+      // a curve (a data model's link) keeps its ends; its control points move by up to 1.5px, so it wavers a little
+      for (let i = 0; i < n.length; i += 6) {
+        const w = () => (rand() - 0.5) * 3;
+        out.push(`C${r1(n[i] + w())} ${r1(n[i + 1] + w())} ${r1(n[i + 2] + w())} ${r1(n[i + 3] + w())} ${r1(n[i + 4])} ${r1(n[i + 5])}`);
+      }
+      cx = n[n.length - 2]; cy = n[n.length - 1];
+    }
     else { out.push(c + args.trim()); cx = n[n.length - 2]; cy = n[n.length - 1]; }
   }
   return out.join(' ');
@@ -6071,7 +6087,9 @@ function sketchSVG(svg) {
     return `<path class="${cls}"${rest} d="${sketchD(d, rand, 0.8)}"/>` + (zone ? hachure(x, y, w, h, zc, rand) : '') +
       `<path class="${cls} sk2"${rest} d="${sketchD(d, rand, 0.8)}"/>`;
   });
-  return svg.replace(/<path class="(arrow\b[^"]*)" d="([^"]*)"/g, (all, cls, d) => `<path class="${cls}" d="${sketchD(d, handRand(d))}"`);
+  // links, and the other lines drawn with a pen: a table's row rules and crow's feet, a note's leader, the rule over
+  // the numbered notes
+  return svg.replace(/<path class="((?:arrow|tsep|card|nline|nrule)\b[^"]*)" d="([^"]*)"/g, (all, cls, d) => `<path class="${cls}" d="${sketchD(d, handRand(d))}"`);
 }
 
 // hops: for each stretch of the original points, the x positions where it hops over another link (in the order
@@ -6283,7 +6301,25 @@ const headBack = (e, atStart) => atStart ? (e.start ? (e.tags.includes('main') ?
 // to a row. The block is as wide as its title on one line, and at least 240px.
 const TB_PAD = 10, TB_TITLE_H = 40, TB_KEY_H = 34, TB_CAP_LINE = 16;
 function measureHead(model, rm, measure) {
-  const head = { corner: model.titleBlockCorner || 'bottom-right', sheet: model.sheet !== false, cart: null };
+  const head = { corner: model.titleBlockCorner || 'bottom-right', sheet: model.sheet !== false, cart: null, top: null };
+  const wrap = (texts, maxW) => texts.flatMap(c => {
+    const run = [];
+    let line = '';
+    for (const word of c.split(/\s+/)) {
+      const t = line ? line + ' ' + word : word;
+      if (line && measure(t, FONT_CAP) > maxW) { run.push(line); line = word; } else line = t;
+    }
+    if (line) run.push(line);
+    return balanceRuns(run);
+  });
+  // a title above the drawing (the default, or top-center, top-right) takes its caption with it, wrapped to the
+  // drawing's width; the title block keeps the keys (title "..." block puts both in the block)
+  const place = model.titlePlace || 'top-left';
+  if (model.title && place !== 'block') {
+    const caption = wrap(model.caption, Math.max(rm.width - 32, 320)).map(text => ({ text, w: measure(text, FONT_CAP) }));
+    head.top = { place, title: { text: model.title, w: measure(model.title, FONT_HEAD) }, caption };
+    model = { ...model, title: '', caption: [] };
+  }
   if (!model.title && !model.caption.length && !model.titleBlock.length) return head;
   const keys = model.titleBlock.map(r => ({ ...r, kw: measure(r.key, FONT_CK), vw: measure(r.value, FONT_CV) }));
   const cellW = k => Math.ceil(Math.max(k.kw, k.vw)) + 2 * TB_PAD;
@@ -6300,17 +6336,7 @@ function measureHead(model, rm, measure) {
   let y = 0;
   if (model.title) { cells.push({ x: 0, y, w, h: TB_TITLE_H, lines: [{ text: model.title, cls: 'dtitle fg', dy: 26 }] }); y += TB_TITLE_H; }
   if (model.caption.length) {
-    const lines = [];
-    for (const c of model.caption) {
-      const run = [];
-      let line = '';
-      for (const word of c.split(/\s+/)) {
-        const t = line ? line + ' ' + word : word;
-        if (line && measure(t, FONT_CAP) > w - 2 * TB_PAD) { run.push(line); line = word; } else line = t;
-      }
-      if (line) run.push(line);
-      lines.push(...balanceRuns(run));
-    }
+    const lines = wrap(model.caption, w - 2 * TB_PAD);
     const h = lines.length * TB_CAP_LINE + 14;
     cells.push({ x: 0, y, w, h, lines: lines.map((text, i) => ({ text, cls: 'cap muted', dy: 20 + i * TB_CAP_LINE })) });
     y += h;
@@ -7190,10 +7216,28 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   // sheet, and the title block in one of its corners (bottom right unless the author names another), sharing its
   // rules. Where the drawing reaches into that corner, the sheet grows (at the bottom, or the drawing moves down) so
   // that the block never covers anything.
-  const head = rm.head || { corner: 'bottom-right', sheet: true, cart: null };
+  const head = rm.head || { corner: 'bottom-right', sheet: true, cart: null, top: null };
   const c = head.cart;
   const RULE = 18, INSET = 4, ORIGIN = RULE + INSET;      // the frame 18px in from the edge, the drawing 4px inside it
+  // a title above the drawing, with its caption: a band over it, the title on the left, in the middle or on the right
+  // (written into the drawing's own group, above its top)
   let shift = 0;
+  const band = [], bandRects = [];
+  if (head.top) {
+    const t = head.top, widest = Math.max(t.title.w, ...t.caption.map(l => l.w));
+    W = Math.max(W, Math.ceil(widest) + 32);
+    const hh = 14 + 24 + t.caption.length * 17 + 8;
+    const anchor = t.place === 'top-center' ? 'middle' : t.place === 'top-right' ? 'end' : 'start';
+    const x = anchor === 'middle' ? W / 2 : anchor === 'end' ? W - 16 : 16;
+    const lines = [{ cls: 'dtitle fg', text: t.title.text, w: t.title.w, y: -hh + 29 }, ...t.caption.map((l, i) => ({ cls: 'cap muted', text: l.text, w: l.w, y: -hh + 38 + 12 + i * 17 }))];
+    for (const l of lines) {
+      band.push(`<text class="${l.cls}" x="${r1(x)}" y="${l.y}"${anchor === 'start' ? '' : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`);
+      const x0 = anchor === 'middle' ? x - l.w / 2 : anchor === 'end' ? x - l.w : x;
+      bandRects.push([x0, l.y - 14, x0 + l.w, l.y + 4]);
+    }
+    shift = hh;
+    body.unshift(...band);
+  }
   if (c) {
     W = Math.max(W, c.w - 2 * INSET + 32);
     const cTop = head.corner.startsWith('top'), cLeft = head.corner.endsWith('left');
@@ -7206,10 +7250,11 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       ...rm.edges.flatMap(r => (r.pts || []).slice(1).map((p, i) => { const q = r.pts[i]; return [Math.min(p.x, q.x), Math.min(p.y, q.y), Math.max(p.x, q.x), Math.max(p.y, q.y)]; })),
       ...rm.edges.filter(r => r.lab && r.e.lab).map(r => { const b = labelBox(r); return [b.x, b.y, b.x + b.w, b.y + b.h]; }),
       ...below.map(b => [b.x0, b.y0, b.x1, b.y1]),
+      ...bandRects,
     ].filter(([a, , b]) => a < x1 + 12 && b > x0 - 12);
     if (cTop) {
       const occ = Math.min(Infinity, ...rects.map(r => r[1]));
-      shift = Math.max(0, Math.ceil(c.h - INSET + 12 - occ));
+      shift = Math.max(shift, Math.ceil(c.h - INSET + 12 - occ));
     } else {
       const occ = Math.max(-Infinity, ...rects.map(r => r[3]));
       H = Math.max(H, Math.ceil(occ + 12 + c.h - INSET));
@@ -7217,7 +7262,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   }
   H += shift;
   // (with  sheet off  and no title block the drawing is as it was, with no border and no margin round it)
-  const bare = !head.sheet && !c, fw = W + 2 * INSET, fh = H + 2 * INSET;
+  const bare = !head.sheet && !c && !head.top, fw = W + 2 * INSET, fh = H + 2 * INSET;
   if (!bare) { W += 2 * ORIGIN; H += 2 * ORIGIN; }
   const shifted = bare ? body.slice() : [`<g transform="translate(${ORIGIN},${ORIGIN + shift})">`, ...body, '</g>'];
   const sheet = [];
