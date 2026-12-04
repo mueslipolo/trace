@@ -1463,3 +1463,15 @@ for (const dir of ['right', 'down']) test(`lanes (${dir}): each step in its own 
   assert.strictEqual((res.svg.match(/class="sbar"/g) || []).length, 3);
   assert.match(res.svg, />Portail<\/text>/);
 });
+
+test('a row of zones redrawn by alignRowTops goes round the zone in between on finite points, even from the last box of the row (no router needed)', { timeout: 120000 }, async () => {
+  // the detour went out to the gap beside the end box, and the last box of a row has no neighbour there: the route
+  // ran to infinity, which only the router hid (with it off, placing the labels never finished)
+  const was = process.env.TRACE_SKIP;
+  process.env.TRACE_SKIP = 'rerouteBlocked,rerouteSiblings,mergeHubs,reorderEnds,resolveOverlaps';
+  try {
+    const res = await compile(fs.readFileSync(path.join(root, 'examples/cases/simple/cqrs.trace'), 'utf8'), measure, ELK, {});
+    assert.deepStrictEqual(res.errors, []);
+    for (const r of res.rm.edges) assert.ok(r.pts.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)), `${r.e.a} -> ${r.e.b}: finite`);
+  } finally { if (was === undefined) delete process.env.TRACE_SKIP; else process.env.TRACE_SKIP = was; }
+});

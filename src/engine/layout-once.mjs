@@ -841,6 +841,8 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
             const gapBeside = (c, right) => {
               const edge = right ? c.x + c.width : c.x;
               const nb = r.children.filter(o => o !== c && (right ? o.x >= edge - 0.5 : o.x + o.width <= edge + 0.5));
+              // the last in the row has no neighbour on that side: the route goes out as far as it goes over the row
+              if (!nb.length) return right ? edge + 14 : edge - 14;
               const near = right ? Math.min(...nb.map(o => o.x)) : Math.max(...nb.map(o => o.x + o.width));
               return (edge + near) / 2;
             };

@@ -17,10 +17,11 @@ function simplifySnakes(rm) {
     const A = vertical ? 'y' : 'x';       // A runs along the link's direction
     const a0 = q[0][A], a5 = q[5][A], dir = Math.sign(a5 - a0);
     if (!dir) continue;
-    // the two runs across, and a few places between them
+    // the two runs across, and a few places between them, each far enough from both ends for a link to turn (10px, as
+    // drawingFaults asks)
     const m1 = q[1][A], m2 = q[3][A];
     if (Math.sign(m1 - a0) !== dir || Math.sign(a5 - m2) !== dir) continue;
-    const cands = [m1, m2, (m1 + m2) / 2, (a0 + a5) / 2].filter(v => Math.sign(v - a0) === dir && Math.sign(a5 - v) === dir && Math.abs(v - a0) > 8 && Math.abs(a5 - v) > 8);
+    const cands = [m1, m2, (m1 + m2) / 2, (a0 + a5) / 2].filter(v => Math.sign(v - a0) === dir && Math.sign(a5 - v) === dir && Math.abs(v - a0) >= 10 - 1e-6 && Math.abs(a5 - v) >= 10 - 1e-6);
     const borderGap = v => Math.min(Infinity, ...rm.frames.filter(f => (vertical
       ? Math.min(q[0].x, q[5].x) < f.x + f.w && f.x < Math.max(q[0].x, q[5].x)
       : Math.min(q[0].y, q[5].y) < f.y + f.h && f.y < Math.max(q[0].y, q[5].y)))
