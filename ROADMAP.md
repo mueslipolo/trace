@@ -68,6 +68,10 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
    Left: `layoutOnce` hands over the ends of such links on the inner edge of the zone's padding; later steps put them
    on the border, so no drawing shows it.
 11. Tidy-up steps that no longer earn their place proposed for removal (`TRACE_SKIP`), each approved by the owner.
+   Done (December 2026): every step switched off in turn over the 59 held-out diagrams and the cases. Twenty earn
+   their place by the score; five it does not settle (reorderEnds, alignJogs, spreadEnds, squareUp, alignTitleEdges)
+   were shown before and after (https://claude.ai/artifact/ETeU4wLqXeKPMegD2MUKnw), and the owner kept all five:
+   they make the drawing nicer. The score does not see what squareUp and alignTitleEdges do (same cost either way).
 12. The stress gallery's faults and the fuzzer's seed 215, mended at their source (the white gap at a joint was
    mended in step 2).
 13. Mermaid's drawings scored with `drawingCost` (Playwright, dev only).
