@@ -1,4 +1,4 @@
-import { r1 } from './svg-util.mjs';
+import { el, r1 } from './svg-util.mjs';
 
 
 // The hand-drawn style (style hand, the owner, December 2026): every box, zone, rule and link redrawn as by a pen,
@@ -76,27 +76,41 @@ function hachure(x, y, w, h, cls, rand) {
     const [a, b] = pts.sort((u, v) => u[0] - v[0]);
     out.push(`M${r1(a[0])} ${r1(a[1] + (rand() - 0.5))} L${r1(b[0])} ${r1(b[1] + (rand() - 0.5))}`);
   }
-  return out.length ? `<path class="hach ${cls}" d="${out.join(' ')}"/>` : '';
+  return out.length ? el('path', { class: `hach ${cls}`, d: out.join(' ') }) : null;
 }
-const HAND_RECTS = /<rect class="((?:box|zone|card|cardo|sheet|sheeto|tbcell|tframe)\b[^"]*)"([^>]*?)\/>/g;
-function sketchSVG(svg) {
-  const attr = (a, k) => { const m = a.match(new RegExp(`\\b${k}="([-\\d.]+)"`)); return m ? +m[1] : 0; };
-  svg = svg.replace(HAND_RECTS, (all, cls, a) => {
-    const x = attr(a, 'x'), y = attr(a, 'y'), w = attr(a, 'width'), h = attr(a, 'height'), r = attr(a, 'rx');
-    if (!w || !h) return all;
-    const rest = a.replace(/\s(x|y|width|height|rx|ry)="[^"]*"/g, ''), rand = handRand(`${cls}|${x}|${y}|${w}|${h}`), d = rectD(x, y, w, h, r);
-    const zone = /\bzone\b/.test(cls), zc = (cls.match(/\bzone-\w+/) || [''])[0];
-    // the outline twice (the second without fill), as a pen goes round a shape twice
-    return `<path class="${cls}"${rest} d="${sketchD(d, rand, 0.8)}"/>` + (zone ? hachure(x, y, w, h, zc, rand) : '') +
-      `<path class="${cls} sk2"${rest} d="${sketchD(d, rand, 0.8)}"/>`;
-  });
-  // links, and the other lines drawn with a pen: a table's row rules and crow's feet, a note's leader, the rule over
-  // the numbered notes
-  // (a link's markers say how far its heads reach back: as headBack, a main link's 11px, a refused link's cross 15px)
-  const reachOf = m => !m ? 0 : /X$/.test(m[1]) ? 15 : /Ms?$/.test(m[1]) ? 11 : 8.6;
-  return svg.replace(/<path class="((?:arrow|tsep|sbar|card|nline|nrule)\b[^"]*)" d="([^"]*)"([^>]*)>/g, (all, cls, d, rest) => {
-    const heads = /^arrow/.test(cls) ? { a: reachOf(/marker-start="url\(#([^)]*)\)"/.exec(rest)), z: reachOf(/marker-end="url\(#([^)]*)\)"/.exec(rest)) } : null;
-    return `<path class="${cls}" d="${sketchD(d, handRand(d), 0, heads)}"${rest}>`;
-  });
+const HAND_RECT = /^(?:box|zone|card|cardo|sheet|sheeto|tbcell|tframe)\b/, HAND_LINE = /^(?:arrow|tsep|sbar|card|nline|nrule)\b/;
+const NUM = /^[-\d.]+$/;
+/**
+ * The shapes redrawn by hand: a box's, a zone's, a table's and the sheet's outlines (rects) as two sketched paths, a
+ * zone hatched between them; links and the other lines drawn with a pen (a table's row rules and crow's feet, a
+ * screen's bar, a note's leader, the rule over the numbered notes) bowed. Everything else as it is.
+ * @param {any[]} list
+ * @returns {any[]}
+ */
+function sketchShapes(list) {
+  const out = [];
+  for (const sh of list) {
+    if (!sh || sh.raw !== undefined) { out.push(sh); continue; }
+    if (sh.kids) { out.push({ ...sh, kids: sketchShapes(sh.kids) }); continue; }
+    const at = sh.at, cls = at.class;
+    if (sh.el === 'rect' && sh.text === undefined && Object.keys(at)[0] === 'class' && HAND_RECT.test(cls)) {
+      const num = k => NUM.test(String(at[k])) ? +at[k] : 0;
+      const x = num('x'), y = num('y'), w = num('width'), h = num('height'), r = num('rx');
+      if (!w || !h) { out.push(sh); continue; }
+      const rest = {};
+      for (const k in at) if (!['class', 'x', 'y', 'width', 'height', 'rx', 'ry'].includes(k)) rest[k] = at[k];
+      const rand = handRand(`${cls}|${x}|${y}|${w}|${h}`), d = rectD(x, y, w, h, r);
+      // the outline twice (the second without fill), as a pen goes round a shape twice
+      out.push(el('path', { class: cls, ...rest, d: sketchD(d, rand, 0.8) }));
+      if (/\bzone\b/.test(cls)) out.push(hachure(x, y, w, h, (cls.match(/\bzone-\w+/) || [''])[0], rand));
+      out.push(el('path', { class: `${cls} sk2`, ...rest, d: sketchD(d, rand, 0.8) }));
+    } else if (sh.el === 'path' && Object.keys(at)[0] === 'class' && Object.keys(at)[1] === 'd' && HAND_LINE.test(cls)) {
+      // (a link's markers say how far its heads reach back: as headBack, a main link's 11px, a refused link's cross 15px)
+      const reach = m => !m ? 0 : /X\)$/.test(m) ? 15 : /Ms?\)$/.test(m) ? 11 : 8.6;
+      const heads = /^arrow/.test(cls) ? { a: reach(at['marker-start']), z: reach(at['marker-end']) } : null;
+      out.push({ ...sh, at: { ...at, d: sketchD(at.d, handRand(at.d), 0, heads) } });
+    } else out.push(sh);
+  }
+  return out;
 }
-export { sketchSVG };
+export { sketchShapes };

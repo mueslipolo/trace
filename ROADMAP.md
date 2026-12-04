@@ -25,7 +25,9 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
 5. Done (December 2026). JSDoc types for the model and the drawing (`src/engine/types.d.ts`, checked by `npm run types`)
    and a linter (`npm run lint`, ESLint's recommended rules), both in `npm test`. They found unused variables and
    dead code (removed), no bug; output identical.
-6. The renderer as shapes, printed as SVG; the hand style works on shapes, not on SVG text.
+6. Done (December 2026). The renderer builds shapes (`el` in `src/engine/svg-util.mjs`: an element, its attributes in
+   order, what it holds) and prints them as SVG once (`printSVG`); the hand style redraws the shapes (`sketchShapes`)
+   instead of rewriting the SVG text with regular expressions. Output byte-identical, plain and hand.
 7. Speed I: cache ELK runs, stop tidying a candidate that cannot win (target: 25 nodes under 4s, output identical).
 8. Speed II: the router (target: 30 nodes under 2s).
 9. The layout in a Web Worker in the pages.

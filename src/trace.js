@@ -6296,6 +6296,23 @@ function standaloneCSS(theme) {
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const r1 = v => Math.round(v * 10) / 10;
+// The drawing as shapes before it is SVG: an element's name, its attributes in the order they are written (their
+// values as written; one left undefined is left out), and what it holds: other shapes, or text (markup, escaped
+// already). raw: markup taken as it is (an icon's drawing). The renderer makes shapes, the hand style redraws them,
+// and printSVG writes them out once.
+const el = (name, at, inner) => inner === undefined ? { el: name, at } : Array.isArray(inner) ? { el: name, at, kids: inner } : { el: name, at, text: inner };
+const raw = svg => ({ raw: svg });
+function printSVG(list) {
+  let s = '';
+  for (const sh of list) {
+    if (!sh) continue;
+    if (sh.raw !== undefined) { s += sh.raw; continue; }
+    let a = '';
+    for (const k in sh.at) if (sh.at[k] !== undefined) a += ` ${k}="${sh.at[k]}"`;
+    s += sh.kids ? `<${sh.el}${a}>${printSVG(sh.kids)}</${sh.el}>` : sh.text !== undefined ? `<${sh.el}${a}>${sh.text}</${sh.el}>` : `<${sh.el}${a}/>`;
+  }
+  return s;
+}
 
 // The hand-drawn style (style hand, the owner, December 2026): every box, zone, rule and link redrawn as by a pen,
 // as Excalidraw draws: each straight stretch bowed a little, a box's and a zone's outline drawn twice, a little apart,
@@ -6372,28 +6389,42 @@ function hachure(x, y, w, h, cls, rand) {
     const [a, b] = pts.sort((u, v) => u[0] - v[0]);
     out.push(`M${r1(a[0])} ${r1(a[1] + (rand() - 0.5))} L${r1(b[0])} ${r1(b[1] + (rand() - 0.5))}`);
   }
-  return out.length ? `<path class="hach ${cls}" d="${out.join(' ')}"/>` : '';
+  return out.length ? el('path', { class: `hach ${cls}`, d: out.join(' ') }) : null;
 }
-const HAND_RECTS = /<rect class="((?:box|zone|card|cardo|sheet|sheeto|tbcell|tframe)\b[^"]*)"([^>]*?)\/>/g;
-function sketchSVG(svg) {
-  const attr = (a, k) => { const m = a.match(new RegExp(`\\b${k}="([-\\d.]+)"`)); return m ? +m[1] : 0; };
-  svg = svg.replace(HAND_RECTS, (all, cls, a) => {
-    const x = attr(a, 'x'), y = attr(a, 'y'), w = attr(a, 'width'), h = attr(a, 'height'), r = attr(a, 'rx');
-    if (!w || !h) return all;
-    const rest = a.replace(/\s(x|y|width|height|rx|ry)="[^"]*"/g, ''), rand = handRand(`${cls}|${x}|${y}|${w}|${h}`), d = rectD(x, y, w, h, r);
-    const zone = /\bzone\b/.test(cls), zc = (cls.match(/\bzone-\w+/) || [''])[0];
-    // the outline twice (the second without fill), as a pen goes round a shape twice
-    return `<path class="${cls}"${rest} d="${sketchD(d, rand, 0.8)}"/>` + (zone ? hachure(x, y, w, h, zc, rand) : '') +
-      `<path class="${cls} sk2"${rest} d="${sketchD(d, rand, 0.8)}"/>`;
-  });
-  // links, and the other lines drawn with a pen: a table's row rules and crow's feet, a note's leader, the rule over
-  // the numbered notes
-  // (a link's markers say how far its heads reach back: as headBack, a main link's 11px, a refused link's cross 15px)
-  const reachOf = m => !m ? 0 : /X$/.test(m[1]) ? 15 : /Ms?$/.test(m[1]) ? 11 : 8.6;
-  return svg.replace(/<path class="((?:arrow|tsep|sbar|card|nline|nrule)\b[^"]*)" d="([^"]*)"([^>]*)>/g, (all, cls, d, rest) => {
-    const heads = /^arrow/.test(cls) ? { a: reachOf(/marker-start="url\(#([^)]*)\)"/.exec(rest)), z: reachOf(/marker-end="url\(#([^)]*)\)"/.exec(rest)) } : null;
-    return `<path class="${cls}" d="${sketchD(d, handRand(d), 0, heads)}"${rest}>`;
-  });
+const HAND_RECT = /^(?:box|zone|card|cardo|sheet|sheeto|tbcell|tframe)\b/, HAND_LINE = /^(?:arrow|tsep|sbar|card|nline|nrule)\b/;
+const NUM = /^[-\d.]+$/;
+/**
+ * The shapes redrawn by hand: a box's, a zone's, a table's and the sheet's outlines (rects) as two sketched paths, a
+ * zone hatched between them; links and the other lines drawn with a pen (a table's row rules and crow's feet, a
+ * screen's bar, a note's leader, the rule over the numbered notes) bowed. Everything else as it is.
+ * @param {any[]} list
+ * @returns {any[]}
+ */
+function sketchShapes(list) {
+  const out = [];
+  for (const sh of list) {
+    if (!sh || sh.raw !== undefined) { out.push(sh); continue; }
+    if (sh.kids) { out.push({ ...sh, kids: sketchShapes(sh.kids) }); continue; }
+    const at = sh.at, cls = at.class;
+    if (sh.el === 'rect' && sh.text === undefined && Object.keys(at)[0] === 'class' && HAND_RECT.test(cls)) {
+      const num = k => NUM.test(String(at[k])) ? +at[k] : 0;
+      const x = num('x'), y = num('y'), w = num('width'), h = num('height'), r = num('rx');
+      if (!w || !h) { out.push(sh); continue; }
+      const rest = {};
+      for (const k in at) if (!['class', 'x', 'y', 'width', 'height', 'rx', 'ry'].includes(k)) rest[k] = at[k];
+      const rand = handRand(`${cls}|${x}|${y}|${w}|${h}`), d = rectD(x, y, w, h, r);
+      // the outline twice (the second without fill), as a pen goes round a shape twice
+      out.push(el('path', { class: cls, ...rest, d: sketchD(d, rand, 0.8) }));
+      if (/\bzone\b/.test(cls)) out.push(hachure(x, y, w, h, (cls.match(/\bzone-\w+/) || [''])[0], rand));
+      out.push(el('path', { class: `${cls} sk2`, ...rest, d: sketchD(d, rand, 0.8) }));
+    } else if (sh.el === 'path' && Object.keys(at)[0] === 'class' && Object.keys(at)[1] === 'd' && HAND_LINE.test(cls)) {
+      // (a link's markers say how far its heads reach back: as headBack, a main link's 11px, a refused link's cross 15px)
+      const reach = m => !m ? 0 : /X\)$/.test(m) ? 15 : /Ms?\)$/.test(m) ? 11 : 8.6;
+      const heads = /^arrow/.test(cls) ? { a: reach(at['marker-start']), z: reach(at['marker-end']) } : null;
+      out.push({ ...sh, at: { ...at, d: sketchD(at.d, handRand(at.d), 0, heads) } });
+    } else out.push(sh);
+  }
+  return out;
 }
 
 // hops: for each stretch of the original points, the x positions where it hops over another link (in the order
@@ -6452,39 +6483,42 @@ function shorten(pts, atStart, atEnd, by = 1.5) {
 // primary key, an open one on a foreign key), its name (bold on a primary key) and its type in grey on the right, and
 // a footer with the tables it references (< n) and those that reference it (n >)
 function keyMark(x, y, filled) {
-  return `<g class="${filled ? 'keyf' : 'keyo'}"><circle cx="${r1(x + 3.5)}" cy="${r1(y)}" r="3"/><path d="M${r1(x + 6.5)} ${r1(y)}H${r1(x + 12)}M${r1(x + 10)} ${r1(y)}v3M${r1(x + 12)} ${r1(y)}v2.5"/></g>`;
+  return el('g', { class: filled ? 'keyf' : 'keyo' }, [el('circle', { cx: r1(x + 3.5), cy: r1(y), r: 3 }), el('path', { d: `M${r1(x + 6.5)} ${r1(y)}H${r1(x + 12)}M${r1(x + 10)} ${r1(y)}v3M${r1(x + 12)} ${r1(y)}v2.5` })]);
 }
-function tableSVG(n) {
+// an icon drawn at (x, y), scaled from Lucide's 24px; a logo's path likewise
+const iconAt = (cls, x, y, scale, inner) => el('g', { class: cls, transform: `translate(${r1(x)} ${r1(y)}) scale(${scale})` }, [inner]);
+function tableShapes(n) {
   const out = [];
   const cls = ['box'];
   for (const t of n.tags) cls.push(t);
   const c = cls.join(' ');
   const x = n.x, y = n.y, w = n.w, h = n.h;
-  out.push(`<rect class="${c}" x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="8"/>`);
-  if (n.cols.length) out.push(`<path class="tsep" d="M${r1(x)} ${r1(y + n.headH)}H${r1(x + w)}"/>`);
+  out.push(el('rect', { class: c, x: r1(x), y: r1(y), width: w, height: h, rx: 8 }));
+  if (n.cols.length) out.push(el('path', { class: 'tsep', d: `M${r1(x)} ${r1(y + n.headH)}H${r1(x + w)}` }));
   let tx = x + 12;
-  if (n.iconMarkup) { out.push(`<g class="ico" transform="translate(${r1(x + 12)} ${r1(y + (n.headH - ICON_SIZE) / 2)}) scale(${r1(ICON_SIZE / 24 * 1000) / 1000})">${n.iconMarkup}</g>`); tx = x + 12 + ICON_SIZE + 8; }
-  out.push(`<text class="name fg" x="${r1(tx)}" y="${r1(y + 19.5)}">${esc(n.name)}</text>`);
+  if (n.iconMarkup) { out.push(iconAt('ico', x + 12, y + (n.headH - ICON_SIZE) / 2, r1(ICON_SIZE / 24 * 1000) / 1000, raw(n.iconMarkup))); tx = x + 12 + ICON_SIZE + 8; }
+  out.push(el('text', { class: 'name fg', x: r1(tx), y: r1(y + 19.5) }, esc(n.name)));
   n.cols.forEach((col, i) => {
     const ry = y + n.rowTop + i * n.rowH, my = ry + n.rowH / 2;
     if (col.marks.includes('pk')) out.push(keyMark(x + 10, my, true));
     else if (col.marks.includes('fk')) out.push(keyMark(x + 10, my, false));
-    else if (col.marks.includes('unique')) out.push(`<text class="mk muted" x="${r1(x + 10)}" y="${r1(my + 3.5)}">UQ</text>`);
-    out.push(`<text class="cn fg${col.marks.includes('pk') ? ' pk' : ''}" x="${r1(x + 10 + n.markW)}" y="${r1(my + 4.5)}">${esc(col.name)}</text>`);
-    if (col.type) out.push(`<text class="ct muted" x="${r1(x + w - 12)}" y="${r1(my + 4)}" text-anchor="end">${esc(col.type + (col.marks.includes('null') ? '?' : ''))}</text>`);
+    else if (col.marks.includes('unique')) out.push(el('text', { class: 'mk muted', x: r1(x + 10), y: r1(my + 3.5) }, 'UQ'));
+    out.push(el('text', { class: `cn fg${col.marks.includes('pk') ? ' pk' : ''}`, x: r1(x + 10 + n.markW), y: r1(my + 4.5) }, esc(col.name)));
+    if (col.type) out.push(el('text', { class: 'ct muted', x: r1(x + w - 12), y: r1(my + 4), 'text-anchor': 'end' }, esc(col.type + (col.marks.includes('null') ? '?' : ''))));
   });
   if (n.footH) {
     const fy = y + h - n.footH;
-    out.push(`<path class="tsep" d="M${r1(x)} ${r1(fy)}H${r1(x + w)}"/>`);
-    if (n.parentsN) out.push(`<text class="ct muted" x="${r1(x + 10)}" y="${r1(fy + 15)}">&lt; ${n.parentsN}</text>`);
-    if (n.childrenN) out.push(`<text class="ct muted" x="${r1(x + w - 10)}" y="${r1(fy + 15)}" text-anchor="end">${n.childrenN} &gt;</text>`);
+    out.push(el('path', { class: 'tsep', d: `M${r1(x)} ${r1(fy)}H${r1(x + w)}` }));
+    if (n.parentsN) out.push(el('text', { class: 'ct muted', x: r1(x + 10), y: r1(fy + 15) }, `&lt; ${n.parentsN}`));
+    if (n.childrenN) out.push(el('text', { class: 'ct muted', x: r1(x + w - 10), y: r1(fy + 15), 'text-anchor': 'end' }, `${n.childrenN} &gt;`));
   }
-  out.push(`<rect class="tframe ${n.tags.join(' ')}" x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="8"/>`);
-  return out.join('');
+  out.push(el('rect', { class: `tframe ${n.tags.join(' ')}`, x: r1(x), y: r1(y), width: w, height: h, rx: 8 }));
+  return out;
 }
 
-function nodeSVG(n) {
-  if (n.kind === 'table') return tableSVG(n);
+// a box as shapes: its outline (a screen's bar, a final state's second border), its icon or logo, its marks, its text
+function nodeShapes(n) {
+  if (n.kind === 'table') return tableShapes(n);
   const out = [];
   const cls = ['box'];
   if (n.kind === 'store') cls.push('store');
@@ -6492,30 +6526,30 @@ function nodeSVG(n) {
   for (const t of n.tags) cls.push(t);
   const c = cls.join(' ');
   if (n.kind === 'start') {
-    out.push(`<circle class="dot" cx="${r1(n.x + 9)}" cy="${r1(n.y + 9)}" r="8"/>`);
-    return out.join('');
+    out.push(el('circle', { class: 'dot', cx: r1(n.x + 9), cy: r1(n.y + 9), r: 8 }));
+    return out;
   }
   if (n.kind === 'junction') {
     // drawn as a bus line with its dots (see render), not as a solid bar
     if (n.barLine) {
-      for (const [a, b] of n.barPieces || [n.barLine]) out.push(`<path class="arrow" d="M${r1(a.x)} ${r1(a.y)} L${r1(b.x)} ${r1(b.y)}"/>`);
-      for (const [a, b, z] of n.barCurves || []) out.push(`<path class="arrow" d="M${r1(a.x)} ${r1(a.y)} Q${r1(b.x)} ${r1(b.y)} ${r1(z.x)} ${r1(z.y)}"/>`);
-      for (const d of n.barDots) out.push(`<circle class="dot" cx="${r1(d.x)}" cy="${r1(d.y)}" r="2.6"/>`);
+      for (const [a, b] of n.barPieces || [n.barLine]) out.push(el('path', { class: 'arrow', d: `M${r1(a.x)} ${r1(a.y)} L${r1(b.x)} ${r1(b.y)}` }));
+      for (const [a, b, z] of n.barCurves || []) out.push(el('path', { class: 'arrow', d: `M${r1(a.x)} ${r1(a.y)} Q${r1(b.x)} ${r1(b.y)} ${r1(z.x)} ${r1(z.y)}` }));
+      for (const d of n.barDots) out.push(el('circle', { class: 'dot', cx: r1(d.x), cy: r1(d.y), r: 2.6 }));
     }
-    return out.join('');
+    return out;
   }
   let x = n.x, y = n.y, w = n.w, h = n.h;
   if (n.kind === 'final') {
-    out.push(`<rect class="${c}" x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="10"/>`);
+    out.push(el('rect', { class: c, x: r1(x), y: r1(y), width: w, height: h, rx: 10 }));
     x += 4; y += 4; w -= 8; h -= 8;
-    out.push(`<rect class="${c}" x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="7"/>`);
+    out.push(el('rect', { class: c, x: r1(x), y: r1(y), width: w, height: h, rx: 7 }));
   } else {
     const rx = { store: 8, state: 12, pill: h / 2, ask: h / 2 }[n.kind] ?? 6;
-    out.push(`<rect class="${c}" x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="${r1(rx)}"/>`);
+    out.push(el('rect', { class: c, x: r1(x), y: r1(y), width: w, height: h, rx: r1(rx) }));
     // a screen: a window's bar across its top, three dots at its right end; the text below it
     if (n.kind === 'screen') {
-      out.push(`<path class="sbar" d="M${r1(x)} ${r1(y + SCREEN_BAR)}H${r1(x + w)}"/>`);
-      for (const d of [8, 14, 20]) out.push(`<circle class="sdot" cx="${r1(x + w - d)}" cy="${r1(y + SCREEN_BAR / 2)}" r="1.6"/>`);
+      out.push(el('path', { class: 'sbar', d: `M${r1(x)} ${r1(y + SCREEN_BAR)}H${r1(x + w)}` }));
+      for (const d of [8, 14, 20]) out.push(el('circle', { class: 'sdot', cx: r1(x + w - d), cy: r1(y + SCREEN_BAR / 2), r: 1.6 }));
       y += SCREEN_BAR; h -= SCREEN_BAR;
     }
   }
@@ -6526,8 +6560,8 @@ function nodeSVG(n) {
     if (n.iconTop) { iy = y + (h - n.textH - ICON_SIZE - 4) / 2; ix = x + w / 2 - ICON_SIZE / 2; top = iy + ICON_SIZE + 4; }
     else { ix = x + n.padX; iy = y + (h - ICON_SIZE) / 2; cx = r1(x + n.padX + ICON_SIZE + 8 + (w - 2 * n.padX - ICON_SIZE - 8) / 2); }
     // a filled logo reads heavier than a line icon: drawn a little smaller, in the same slot
-    if (n.iconMarkup) out.push(`<g class="ico" transform="translate(${r1(ix)} ${r1(iy)}) scale(${r1(ICON_SIZE / 24 * 1000) / 1000})">${n.iconMarkup}</g>`);
-    else out.push(`<g class="logo" transform="translate(${r1(ix + 1.5)} ${r1(iy + 1.5)}) scale(${r1((ICON_SIZE - 3) / 24 * 1000) / 1000})"><path d="${n.logoD}"/></g>`);
+    if (n.iconMarkup) out.push(iconAt('ico', ix, iy, r1(ICON_SIZE / 24 * 1000) / 1000, raw(n.iconMarkup)));
+    else out.push(iconAt('logo', ix + 1.5, iy + 1.5, r1((ICON_SIZE - 3) / 24 * 1000) / 1000, el('path', { d: n.logoD })));
   }
   // marks: their icons stand after the name, at the right of the box; the text centres in what is left
   if (n.markW) {
@@ -6536,36 +6570,37 @@ function nodeSVG(n) {
     let mx = Math.min(x + w - n.padX - n.markW + 3, cx + nameW / 2 + 6);
     const my = top + (n.nameLines.length ? 2 : (n.textH - MARK_SIZE) / 2);
     for (const mk of n.marks) {
-      out.push(`<g class="mki ink-${mk.ink || 'none'}" transform="translate(${r1(mx)} ${r1(my)}) scale(${r1(MARK_SIZE / 24 * 1000) / 1000})">${mk.iconMarkup || ''}</g>`);
+      out.push(iconAt(`mki ink-${mk.ink || 'none'}`, mx, my, r1(MARK_SIZE / 24 * 1000) / 1000, raw(mk.iconMarkup || '')));
       mx += MARK_SIZE + 5;
     }
   }
-  for (const l of n.nameLines) { out.push(`<text class="name fg" x="${cx}" y="${r1(top + 12.5)}" text-anchor="middle">${esc(l)}</text>`); top += 16; }
+  for (const l of n.nameLines) { out.push(el('text', { class: 'name fg', x: cx, y: r1(top + 12.5), 'text-anchor': 'middle' }, esc(l))); top += 16; }
   n.noteLines.forEach((l, i) => {
     // the small logo and the technology's name are centred together, the logo on the text's middle
     if (i === 0 && n.logoSmall) {
       const tw = n._noteW || 0, gx = cx - (tw + LOGO_SMALL + 4) / 2;
-      out.push(`<g class="logo-soft" transform="translate(${r1(gx)} ${r1(top + 10.5 - 4 - LOGO_SMALL / 2)}) scale(${r1(LOGO_SMALL / 24 * 1000) / 1000})"><path d="${n.logoD}"/></g>`);
-      out.push(`<text class="note muted" x="${r1(gx + LOGO_SMALL + 4)}" y="${r1(top + 10.5)}">${esc(l)}</text>`);
-    } else out.push(`<text class="note muted" x="${cx}" y="${r1(top + 10.5)}" text-anchor="middle">${esc(l)}</text>`);
+      out.push(iconAt('logo-soft', gx, top + 10.5 - 4 - LOGO_SMALL / 2, r1(LOGO_SMALL / 24 * 1000) / 1000, el('path', { d: n.logoD })));
+      out.push(el('text', { class: 'note muted', x: r1(gx + LOGO_SMALL + 4), y: r1(top + 10.5) }, esc(l)));
+    } else out.push(el('text', { class: 'note muted', x: cx, y: r1(top + 10.5), 'text-anchor': 'middle' }, esc(l)));
     top += 14;
   });
-  return out.join('');
+  return out;
 }
 
 // The end of a link on a node: P is where it meets the node, Q the next point along the link. 1 is two bars,
 // n a crow's foot, 01 a bar and a circle, 0n a crow's foot and a circle.
-function cardinalitySVG(P, Q, kind) {
+function cardinalityShapes(P, Q, kind) {
   const len = Math.hypot(Q.x - P.x, Q.y - P.y) || 1;
   const u = { x: (Q.x - P.x) / len, y: (Q.y - P.y) / len }, v = { x: -u.y, y: u.x };
   const at = (d, w = 0) => `${r1(P.x + u.x * d + v.x * w)} ${r1(P.y + u.y * d + v.y * w)}`;
   const bar = d => `M${at(d, 5)}L${at(d, -5)}`;
   const foot = `M${at(11, 0)}L${at(0, 6)}M${at(11, 0)}L${at(0, 0)}M${at(11, 0)}L${at(0, -6)}`;
-  const circle = d => `<circle class="cardo" cx="${r1(P.x + u.x * d)}" cy="${r1(P.y + u.y * d)}" r="3.6"/>`;
-  if (kind === '1') return `<path class="card" d="${bar(7)}${bar(11)}"/>`;
-  if (kind === 'n') return `<path class="card" d="${foot}"/>`;
-  if (kind === '01') return `<path class="card" d="${bar(7)}"/>${circle(14)}`;
-  return `<path class="card" d="${foot}"/>${circle(17)}`;
+  const circle = d => el('circle', { class: 'cardo', cx: r1(P.x + u.x * d), cy: r1(P.y + u.y * d), r: 3.6 });
+  const card = d => el('path', { class: 'card', d });
+  if (kind === '1') return [card(`${bar(7)}${bar(11)}`)];
+  if (kind === 'n') return [card(foot)];
+  if (kind === '01') return [card(bar(7)), circle(14)];
+  return [card(foot), circle(17)];
 }
 
 // the stretches of a link no earlier link of its bus has drawn, as polylines in the link's own direction
@@ -7068,6 +7103,7 @@ function titleOnNode(rm, fr, sp) {
 }
 
 /** @param {import('./types').Drawing} rm */
+// The drawing as shapes (svg-util's el), printed as SVG once at the end; the hand style redraws the shapes
 function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {}) {
   const pfx = idPrefix + '-';
   const model = rm.model;
@@ -7075,18 +7111,20 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   const body = [];
 
   const late = [];       // zone titles with no free place: drawn over the links
+  const zoneRect = (color, t, x, y, w, h, rx) => el('rect', { class: `zone zone-${color}${t.includes('dashed') ? ' dashed' : ''}`, x, y, width: w, height: h, rx });
+  const ztitle = (x, y, text, anchor, transform) => el('text', { class: 'ztitle muted', x: r1(x), y: r1(y), 'text-anchor': anchor, transform }, text);
+  const LOGO12 = r1(12 / 24 * 1000) / 1000;
   for (const fr of rm.frames) {
     const t = fr.f.tags;
     const color = (t.find(x => PALETTE.light.zones[x === 'gray' ? 'grey' : x]) || 'green').replace('gray', 'grey');
-    body.push(`<rect class="zone zone-${color}${t.includes('dashed') ? ' dashed' : ''}" x="${r1(fr.x)}" y="${r1(fr.y)}" width="${r1(fr.w)}" height="${r1(fr.h)}" rx="10"/>`);
+    body.push(zoneRect(color, t, r1(fr.x), r1(fr.y), r1(fr.w), r1(fr.h), 10));
     if (fr.lane && fr.f.title) {
       // a lane's title in its header: at its start, level with its middle going right, at its top going down; a title
       // longer than the header is cut short (the whole title is its tooltip)
       const room = fr.lane.head - 28, long = (fr.f.titleW || 0) > room + 0.5 && fr.lane.flowH;
       const n = long ? Math.max(4, Math.floor(fr.f.title.length * room / fr.f.titleW) - 1) : 0;
       const text = long ? `${esc(fr.f.title.slice(0, n).trimEnd())}…<title>${esc(fr.f.title)}</title>` : esc(fr.f.title);
-      body.push(fr.lane.flowH ? `<text class="ztitle muted" x="${r1(fr.x + 14)}" y="${r1(fr.y + fr.h / 2 + 4)}">${text}</text>`
-        : `<text class="ztitle muted" x="${r1(fr.x + fr.w / 2)}" y="${r1(fr.y + 20)}" text-anchor="middle">${text}</text>`);
+      body.push(fr.lane.flowH ? ztitle(fr.x + 14, fr.y + fr.h / 2 + 4, text) : ztitle(fr.x + fr.w / 2, fr.y + 20, text, 'middle'));
     } else if (fr.f.title) {
       const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
       let sp = (fr.titleEdge && titleSpot(rm, fr, fr.titleEdge)) || titleSpot(rm, fr), out = body;
@@ -7102,7 +7140,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
         if (offNodes.length) corners = offNodes;
         sp = corners.reduce((m, c) => crossing(c) < crossing(m) ? c : m, corners[0]);
         out = late;
-        out.push(`<rect class="zone zone-${color} zground" x="${r1((sp.a === 'end' ? sp.x - tw : sp.x) - 4)}" y="${r1(sp.y - 13)}" width="${r1(tw + 8)}" height="17" rx="3"/>`);
+        out.push(el('rect', { class: `zone zone-${color} zground`, x: r1((sp.a === 'end' ? sp.x - tw : sp.x) - 4), y: r1(sp.y - 13), width: r1(tw + 8), height: 17, rx: 3 }));
       }
       // a title shortened to fit its zone ends with an ellipsis; the whole title is the tooltip
       let ttext = esc(fr.f.title);
@@ -7114,24 +7152,23 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       if (zl && sp.a === 'up') {
         // turned: the logo and the title together, read upwards
         const ltw = fr.f.titleW || tw, lx = sp.x - ltw / 2;
-        out.push(`<g transform="rotate(-90 ${r1(sp.x)} ${r1(sp.y)})"><g class="logo-soft" transform="translate(${r1(lx)} ${r1(sp.y - 10)}) scale(${r1(12 / 24 * 1000) / 1000})"><path d="${zl.d}"/></g>` +
-          `<text class="ztitle muted" x="${r1(lx + 16)}" y="${r1(sp.y)}">${esc(fr.f.title)}</text></g>`);
+        out.push(el('g', { transform: `rotate(-90 ${r1(sp.x)} ${r1(sp.y)})` }, [iconAt('logo-soft', lx, sp.y - 10, LOGO12, el('path', { d: zl.d })), ztitle(lx + 16, sp.y, esc(fr.f.title))]));
       } else if (zl) {
         // the logo before the title, both in the title's grey
         const tx0 = sp.a === 'end' ? sp.x - (fr.f.textW || tw - 16) : sp.x + 16;
-        out.push(`<g class="logo-soft" transform="translate(${r1(tx0 - 16)} ${r1(sp.y - 10)}) scale(${r1(12 / 24 * 1000) / 1000})"><path d="${zl.d}"/></g>`);
-        out.push(`<text class="ztitle muted" x="${r1(tx0)}" y="${r1(sp.y)}">${ttext}</text>`);
-      } else if (sp.a === 'up') out.push(`<text class="ztitle muted" x="${r1(sp.x)}" y="${r1(sp.y)}" text-anchor="middle" transform="rotate(-90 ${r1(sp.x)} ${r1(sp.y)})">${esc(fr.f.title)}</text>`);
-      else out.push(`<text class="ztitle muted" x="${r1(sp.x)}" y="${r1(sp.y)}" text-anchor="${sp.a}">${ttext}</text>`);
+        out.push(iconAt('logo-soft', tx0 - 16, sp.y - 10, LOGO12, el('path', { d: zl.d })));
+        out.push(ztitle(tx0, sp.y, ttext));
+      } else if (sp.a === 'up') out.push(ztitle(sp.x, sp.y, esc(fr.f.title), 'middle', `rotate(-90 ${r1(sp.x)} ${r1(sp.y)})`));
+      else out.push(ztitle(sp.x, sp.y, ttext, sp.a));
     }
   }
   for (const rl of rm.rails || []) {
     const t = rl.rail.tags;
     const color = (t.find(x => PALETTE.light.zones[x === 'gray' ? 'grey' : x]) || 'grey').replace('gray', 'grey');
-    body.push(`<rect class="zone zone-${color}${t.includes('dashed') ? ' dashed' : ''}" x="${r1(rl.x)}" y="${r1(rl.y)}" width="${r1(rl.w)}" height="${r1(rl.h)}" rx="10"/>`);
+    body.push(zoneRect(color, t, r1(rl.x), r1(rl.y), r1(rl.w), r1(rl.h), 10));
     if (rl.rail.title) {
       const tx = rl.horiz ? rl.x + 12 : rl.x + 12, ty = rl.horiz ? (rl.side === 'bottom' ? rl.y + rl.h - 10 : rl.y + 20) : rl.y + 20;
-      body.push(`<text class="ztitle muted" x="${r1(tx)}" y="${r1(ty)}" text-anchor="start">${esc(rl.rail.title)}</text>`);
+      body.push(ztitle(tx, ty, esc(rl.rail.title), 'start'));
     }
   }
   for (const g of model.groups) {
@@ -7152,7 +7189,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       if (free.length) { spot = { x: free.reduce((m, v) => Math.abs(v - mid) < Math.abs(m - mid) ? v : m), y: ty }; break; }
     }
     if (!spot) spot = { x: mid, y: g.y + 13 };
-    body.push(`<text class="note muted" x="${r1(spot.x)}" y="${r1(spot.y)}" text-anchor="middle">${esc(g.title)}</text>`);
+    body.push(el('text', { class: 'note muted', x: r1(spot.x), y: r1(spot.y), 'text-anchor': 'middle' }, esc(g.title)));
   }
   // A bus's branches leave it as tracks leave a railway line at a switch (the owner, December 2026): no T and no
   // dot, but a curve of 16px turning the way the link travels, so a reader following a line sees where it goes.
@@ -7256,7 +7293,8 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   // its subject, enlarges its pin or number and brings its text forward (standalone SVGs and pages)
   const parts = new Map();
   const part = it => { if (!parts.has(it)) parts.set(it, []); return parts.get(it); };
-  const halo = it => it.anchor && it.anchor.box ? `<rect class="nhalo" x="${r1(it.anchor.box.x - 4)}" y="${r1(it.anchor.box.y - 4)}" width="${r1(it.anchor.box.w + 8)}" height="${r1(it.anchor.box.h + 8)}" rx="${it.anchor.box.r}"/>` : '';
+  const halo = it => it.anchor && it.anchor.box ? el('rect', { class: 'nhalo', x: r1(it.anchor.box.x - 4), y: r1(it.anchor.box.y - 4), width: r1(it.anchor.box.w + 8), height: r1(it.anchor.box.h + 8), rx: it.anchor.box.r }) : null;
+  const numBadge = (cls, x, y, r, n, ty = y + 3.2) => el('g', { class: cls === 'step' ? 'step' : 'nnumg' }, [el('circle', { class: cls === 'step' ? 'nnum' : cls, cx: r1(x), cy: r1(y), r }), el('text', { class: 'nnumt', x: r1(x), y: r1(ty), 'text-anchor': 'middle' }, n)]);
   if (ann && ann.items.some(it => it.style === 'margin')) {
     // each note as close to its subject as it can go: beside it, above or below it, nearest first, where it covers no
     // box, label, link or other note and straddles no zone border, and its hairline passes behind no other box; when
@@ -7326,7 +7364,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
         }
       }
       placed.push({ x: x0, y: top, w, h });
-      part(it).push(halo(it), ...it.lines.map((l, i) => `<text class="ntext" x="${x0}" y="${r1(top + 12 + i * 16)}">${esc(l)}</text>`));
+      part(it).push(halo(it), ...it.lines.map((l, i) => el('text', { class: 'ntext', x: x0, y: r1(top + 12 + i * 16) }, esc(l))));
       if (a) {
         let d, pin;
         if (near) {
@@ -7344,15 +7382,15 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
             : `M${r1(a.x + 2)} ${r1(a.y)} H${r1(xm)}${Math.abs(ty - a.y) > 0.5 ? ` V${r1(ty)}` : ''} H${r1(x0 - 3)}`;
           pin = a;
         }
-        body.push(`<path class="nline" d="${d}"/>`);
-        part(it).push(`<path class="nlinehi" d="${d}"/>`, `<circle class="npin" cx="${r1(pin.x)}" cy="${r1(pin.y)}" r="2.2"/>`);
+        body.push(el('path', { class: 'nline', d }));
+        part(it).push(el('path', { class: 'nlinehi', d }), el('circle', { class: 'npin', cx: r1(pin.x), cy: r1(pin.y), r: 2.2 }));
       }
       W = Math.max(W, x0 + w + 16);
       H = Math.max(H, Math.ceil(top + h) + 16);
     }
   }
   if (ann) {
-    for (const it of ann.items) if (it.anchor && it.style === 'numbered') part(it).push(halo(it), `<g class="nnumg"><circle class="nnum" cx="${r1(it.anchor.nx)}" cy="${r1(it.anchor.ny)}" r="7"/><text class="nnumt" x="${r1(it.anchor.nx)}" y="${r1(it.anchor.ny + 3.2)}" text-anchor="middle">${it.n}</text></g>`);
+    for (const it of ann.items) if (it.anchor && it.style === 'numbered') part(it).push(halo(it), numBadge('nnum', it.anchor.nx, it.anchor.ny, 7, it.n));
   }
   const labels = [];
   // labels drawn as numbers: numbered on from the notes, in reading order (top to bottom, then left to right)
@@ -7404,7 +7442,9 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     // a link with cardinalities has its ends drawn as crow's feet, bars and circles instead of arrowheads
     const hp = card ? pts : shorten(pts, e.start, e.end && !e.tags.includes('refused'));
     const xEnd = e.tags.includes('refused');
-    const mk = card ? '' : (e.end || xEnd ? ` marker-end="url(#${endId(e, pfx)})"` : '') + (e.start ? ` marker-start="url(#${headId(e, pfx)}s)"` : '');
+    const marks = (end, start) => ({ 'marker-end': end ? `url(#${end})` : undefined, 'marker-start': start ? `url(#${start})` : undefined });
+    const link = (d, m) => el('path', { class: cls.join(' '), d, ...m });
+    const mk = card ? {} : marks(e.end || xEnd ? endId(e, pfx) : null, e.start ? headId(e, pfx) + 's' : null);
     // the links of a dashed bus share their trunk and stretches of the bus line: each is drawn from the hub out, so
     // the dashes on the shared stretches fall in the same places (drawn from their own ends, the gaps of one
     // would be filled by the dashes of another, and the trunk would look solid)
@@ -7424,7 +7464,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       let d = !card && e.start ? `M${r1(r.bez[0].x + sideOf(r.bez[0], e.a) * 1.5)} ${r1(r.bez[0].y)} L${r1(b[0].x)} ${r1(b[0].y)}` : `M${r1(b[0].x)} ${r1(b[0].y)}`;
       for (let i = 1; i + 2 < b.length; i += 3) d += ` C${r1(b[i].x)} ${r1(b[i].y)} ${r1(b[i + 1].x)} ${r1(b[i + 1].y)} ${r1(b[i + 2].x)} ${r1(b[i + 2].y)}`;
       for (const p of tail) d += ` L${r1(p.x)} ${r1(p.y)}`;
-      body.push(`<path class="${cls.join(' ')}" d="${d}"${mk}/>`);
+      body.push(link(d, mk));
       drawn = true;
     }
     if (r.merged && !card) {
@@ -7437,8 +7477,8 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
           const first = piece[0] === hp[0] || (Math.abs(piece[0].x - hp[0].x) < 0.5 && Math.abs(piece[0].y - hp[0].y) < 0.5);
           const lastP = piece[piece.length - 1], zl = hp[hp.length - 1];
           const last = Math.abs(lastP.x - zl.x) < 0.5 && Math.abs(lastP.y - zl.y) < 0.5;
-          const pm = (last && (e.end || xEnd) ? ` marker-end="url(#${endId(e, pfx)})"` : '') + (first && e.start ? ` marker-start="url(#${headId(e, pfx)}s)"` : '');
-          body.push(`<path class="${cls.join(' ')}" d="${roundPath(piece, 7, null, null, withJoins(wide), { a: first ? headBack(e, true) : 0, z: last ? headBack(e, false) : 0 })}"${pm}/>`);
+          const pm = marks(last && (e.end || xEnd) ? endId(e, pfx) : null, first && e.start ? headId(e, pfx) + 's' : null);
+          body.push(link(roundPath(piece, 7, null, null, withJoins(wide), { a: first ? headBack(e, true) : 0, z: last ? headBack(e, false) : 0 }), pm));
         }
         covered.push(...segs);
         drawn = true;
@@ -7449,54 +7489,56 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     if (drawn) { /* its own stretches are drawn above */ }
     else if (hub && z.x >= hub.x - 3 && z.x <= hub.x + hub.w + 3 && z.y >= hub.y - 3 && z.y <= hub.y + hub.h + 3) {
       const hops = hopsOf(r);
-      const rmk = (e.start ? ` marker-end="url(#${headId(e, pfx)})"` : '') + (e.end || xEnd ? ` marker-start="url(#${endId(e, pfx)}${xEnd ? '' : 's'})"` : '');
-      body.push(`<path class="${cls.join(' ')}" d="${roundPath([...hp].reverse(), 7, hops && hops.map(h => [...h].reverse()).reverse(), null, withJoins(wide), { a: headBack(e, false), z: headBack(e, true) })}"${rmk}/>`);
+      const rmk = marks(e.start ? headId(e, pfx) : null, e.end || xEnd ? endId(e, pfx) + (xEnd ? '' : 's') : null);
+      body.push(link(roundPath([...hp].reverse(), 7, hops && hops.map(h => [...h].reverse()).reverse(), null, withJoins(wide), { a: headBack(e, false), z: headBack(e, true) }), rmk));
     } else
-    body.push(`<path class="${cls.join(' ')}" d="${roundPath(hp, 7, hopsOf(r), null, r.merged ? withJoins(wide) : wide, card ? null : { a: headBack(e, true), z: headBack(e, false) })}"${mk}/>`);
+    body.push(link(roundPath(hp, 7, hopsOf(r), null, r.merged ? withJoins(wide) : wide, card ? null : { a: headBack(e, true), z: headBack(e, false) }), mk));
     // (a curve's marks stand square to the table's side, along the row: the links into one key, each arriving at its
     // own angle, then share one mark there)
     const square = (p, id) => { const n = rm.nodes.find(m => m.id === id); return n && Math.abs(p.x - n.x) < 1.5 ? { x: p.x - 12, y: p.y } : { x: p.x + 12, y: p.y }; };
     if (card && pts.length > 1) {
-      if (r.bez) body.push(cardinalitySVG(pts[0], square(pts[0], e.a), card[1]), cardinalitySVG(pts[pts.length - 1], square(pts[pts.length - 1], e.b), card[2]));
-      else body.push(cardinalitySVG(pts[0], pts[1], card[1]), cardinalitySVG(pts[pts.length - 1], pts[pts.length - 2], card[2]));
+      if (r.bez) body.push(...cardinalityShapes(pts[0], square(pts[0], e.a), card[1]), ...cardinalityShapes(pts[pts.length - 1], square(pts[pts.length - 1], e.b), card[2]));
+      else body.push(...cardinalityShapes(pts[0], pts[1], card[1]), ...cardinalityShapes(pts[pts.length - 1], pts[pts.length - 2], card[2]));
     }
+    const labbg = (x, y, w, h) => el('rect', { class: 'labbg', x: r1(x), y: r1(y), width: r1(w), height: r1(h), rx: 2 });
+    const labText = (x, y, anchor, text, transform) => el('text', { class: 'note muted halo', x: r1(x), y: r1(y), 'text-anchor': anchor, transform }, esc(text));
     if (lab && e.lab) {
       // in a sequence a message label usually spans lifelines: a halo is too thin to hide them, so the label
       // gets a ground of the page's colour
       if (model.mode === 'sequence' && !e.lifeline) {
         const w = e.lab.w + 6, x0 = lab.anchor === 'middle' ? lab.x - w / 2 : lab.anchor === 'end' ? lab.x - w + 3 : lab.x - 3;
-        labels.push(`<rect class="labbg" x="${r1(x0)}" y="${r1(lab.y)}" width="${r1(w)}" height="${r1(e.lab.h)}" rx="2"/>`);
+        labels.push(labbg(x0, lab.y, w, e.lab.h));
       }
       if (lab.num) {
         // a number on the link; its text is listed under the drawing, after the numbered notes
-        labels.push(`<g class="nnumg"><circle class="nnum lnum" cx="${r1(lab.x)}" cy="${r1(lab.y)}" r="${NUM_R}"/><text class="nnumt" x="${r1(lab.x)}" y="${r1(lab.y + 3.2)}" text-anchor="middle">${labNum.get(r)}</text></g>`);
+        labels.push(numBadge('nnum lnum', lab.x, lab.y, NUM_R, labNum.get(r)));
       } else if (lab.turn) {
         // turned along an upright stretch, reading upwards, centred on it, on a ground of the page's colour that
         // breaks the line (a halo is too thin to hide a line through the middle of the letters)
         const lb = labelBox(r);
-        labels.push(`<rect class="labbg" x="${r1(lb.x + 2)}" y="${r1(lb.y)}" width="${r1(lb.w - 4)}" height="${r1(lb.h)}" rx="2"/>`);
-        labels.push(`<text class="note muted halo" x="${r1(lab.x)}" y="${r1(lab.y + 4)}" text-anchor="middle" transform="rotate(-90 ${r1(lab.x)} ${r1(lab.y)})">${esc(e.lab.lines[0])}</text>`);
+        labels.push(labbg(lb.x + 2, lb.y, lb.w - 4, lb.h));
+        labels.push(labText(lab.x, lab.y + 4, 'middle', e.lab.lines[0], `rotate(-90 ${r1(lab.x)} ${r1(lab.y)})`));
       } else {
-        if (lab.on) { const lb = labelBox(r); labels.push(`<rect class="labbg" x="${r1(lb.x)}" y="${r1(lb.y + 2)}" width="${r1(lb.w)}" height="${r1(lb.h - 4)}" rx="2"/>`); }
+        if (lab.on) { const lb = labelBox(r); labels.push(labbg(lb.x, lb.y + 2, lb.w, lb.h - 4)); }
         let y = lab.y + 11;
         for (const l of e.lab.lines) {
-          labels.push(`<text class="note muted halo" x="${r1(lab.x)}" y="${r1(y)}" text-anchor="${lab.anchor}">${esc(l)}</text>`);
+          labels.push(labText(lab.x, y, lab.anchor, l));
           y += 13;
         }
       }
     }
-    for (const el of r.endLabs || []) {
-      let y = el.lab.y + 11;
-      for (const l of el.size.lines) {
-        labels.push(`<text class="note muted halo" x="${r1(el.lab.x)}" y="${r1(y)}" text-anchor="${el.lab.anchor}">${esc(l)}</text>`);
+    for (const end of r.endLabs || []) {
+      let y = end.lab.y + 11;
+      for (const l of end.size.lines) {
+        labels.push(labText(end.lab.x, y, end.lab.anchor, l));
         y += 13;
       }
     }
   }
-  for (const rl of rm.rails || []) for (const d of rl.dots || []) body.push(`<circle class="dot" cx="${r1(d.x)}" cy="${r1(d.y)}" r="2.6"/>`);
-  for (const n of rm.nodes) body.push(nodeSVG(n));
+  for (const rl of rm.rails || []) for (const d of rl.dots || []) body.push(el('circle', { class: 'dot', cx: r1(d.x), cy: r1(d.y), r: 2.6 }));
+  for (const n of rm.nodes) body.push(...nodeShapes(n));
   // a journey's steps, numbered on their top left corner (the order a reader follows them in)
-  for (const n of rm.nodes) if (n.step && n.x !== undefined) body.push(`<g class="step"><circle class="nnum" cx="${r1(n.x + 2)}" cy="${r1(n.y + 2)}" r="8"/><text class="nnumt" x="${r1(n.x + 2)}" y="${r1(n.y + 5.2)}" text-anchor="middle">${n.step}</text></g>`);
+  for (const n of rm.nodes) if (n.step && n.x !== undefined) body.push(numBadge('step', n.x + 2, n.y + 2, 8, n.step, n.y + 5.2));
   body.push(...late, ...labels, ...noteTop);
 
   // legend
@@ -7512,14 +7554,14 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       const tw = (k._tw || k.text.length * 6.2);
       const iw = 34 + 8 + tw + 22;
       if (x + iw > maxX && x > 16) { x = 16; y += rowH; }
-      items.push(keySVG(k, x, y, pfx));
+      items.push(...keyShapes(k, x, y, pfx));
       x += iw; legendRight = Math.max(legendRight, x);
     }
     for (const mk of marks) {
       const tw = (mk._tw || mk.text.length * 6.2);
       const iw = 14 + 8 + tw + 22;
       if (x + iw > maxX && x > 16) { x = 16; y += rowH; }
-      items.push(`<g class="mki ink-${mk.ink || 'none'}" transform="translate(${r1(x)} ${r1(y + 4)}) scale(${r1(MARK_SIZE / 24 * 1000) / 1000})">${mk.iconMarkup || ''}</g><text class="note muted" x="${r1(x + 20)}" y="${r1(y + 14)}">${esc(mk.text)}</text>`);
+      items.push(iconAt(`mki ink-${mk.ink || 'none'}`, x, y + 4, r1(MARK_SIZE / 24 * 1000) / 1000, raw(mk.iconMarkup || '')), el('text', { class: 'note muted', x: r1(x + 20), y: r1(y + 14) }, esc(mk.text)));
       x += iw; legendRight = Math.max(legendRight, x);
     }
     body.push(...items);
@@ -7532,35 +7574,36 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   if ((ann && ann.items.some(it => it.style === 'numbered')) || numberedLabs.length) {
     let y = H + 8;
     const notesTop = H;
-    body.push(`<path class="nrule" d="M16 ${r1(y)} H${r1(Math.max(W, 340) - 16)}"/>`);
+    body.push(el('path', { class: 'nrule', d: `M16 ${r1(y)} H${r1(Math.max(W, 340) - 16)}` }));
+    const listed = (cls, x, y, text) => el('text', { class: cls, x, y: r1(y) }, text);
     y += 8;
     for (const it of ann ? ann.items.filter(it => it.style === 'numbered') : []) {
-      if (it.n) part(it).push(`<text class="nnumlist" x="16" y="${r1(y + 14)}">${it.n}</text>`);
-      part(it).push(...it.lines.map((l, i) => `<text class="ntextlist" x="${it.n ? 38 : 16}" y="${r1(y + 14 + i * 20)}">${esc(l)}</text>`));
+      if (it.n) part(it).push(listed('nnumlist', 16, y + 14, it.n));
+      part(it).push(...it.lines.map((l, i) => listed('ntextlist', it.n ? 38 : 16, y + 14 + i * 20, esc(l))));
       y += it.lines.length * 20 + 6;
     }
     for (const r of numberedLabs) {
-      body.push(`<text class="nnumlist" x="16" y="${r1(y + 14)}">${labNum.get(r)}</text>`, `<text class="ntextlist" x="38" y="${r1(y + 14)}">${esc(String(r.e.label || r.e.lab.lines.join(' ')).split('|').map(t => t.trim()).filter(Boolean).join(', '))}</text>`);
+      body.push(listed('nnumlist', 16, y + 14, labNum.get(r)), listed('ntextlist', 38, y + 14, esc(String(r.e.label || r.e.lab.lines.join(' ')).split('|').map(t => t.trim()).filter(Boolean).join(', '))));
       y += 26;
     }
     H = y + 8;
     below.push({ x0: 0, y0: notesTop, x1: Infinity, y1: H });
   }
-  for (const [, ps] of parts) body.push(`<g class="nnote">${ps.join('')}</g>`);
+  for (const [, ps] of parts) body.push(el('g', { class: 'nnote' }, ps));
   const uses = t => rm.edges.some(r => r.e.tags.includes(t)) || model.keys.some(k => k.tags.includes(t));
   const usesMain = uses('main'), usesX = uses('refused');
-  const defs = ['a:head', 'ok:head-ok', 'bad:head-bad', 'mu:head-muted'].map(s => {
+  const marker = (id, box, refX, w, h, px, d, cls) => el('marker', { id, viewBox: box, refX, refY: 5, markerWidth: w, markerHeight: h, markerUnits: px ? 'userSpaceOnUse' : undefined, orient: 'auto' }, [el('path', { d, class: cls })]);
+  const HEAD = 'M0 0 L10 5 L0 10 Z', TAIL = 'M10 0 L0 5 L10 10 Z';
+  const defs = ['a:head', 'ok:head-ok', 'bad:head-bad', 'mu:head-muted'].flatMap(s => {
     const [id, c] = s.split(':');
     // a head for the end and one for the start, each with plain orient="auto": not every renderer knows
     // auto-start-reverse (resvg, used for the PNGs, does not)
-    return `<marker id="${pfx}${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" class="${c}"/></marker>` +
-      `<marker id="${pfx}${id}s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0 L0 5 L10 10 Z" class="${c}"/></marker>` +
+    return [marker(pfx + id, '0 0 10 10', 9, 7, 7, false, HEAD, c), marker(`${pfx}${id}s`, '0 0 10 10', 1, 7, 7, false, TAIL, c),
       // a main link's heads, sized in pixels: scaled with its thicker stroke they would be twice the size
-      (!usesMain ? '' : `<marker id="${pfx}${id}M" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 Z" class="${c}"/></marker>` +
-      `<marker id="${pfx}${id}Ms" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M10 0 L0 5 L10 10 Z" class="${c}"/></marker>`) +
+      ...!usesMain ? [] : [marker(`${pfx}${id}M`, '0 0 10 10', 9, 11, 11, true, HEAD, c), marker(`${pfx}${id}Ms`, '0 0 10 10', 1, 11, 11, true, TAIL, c)],
       // the cross of a refused link, a few pixels short of the box (symmetric, so one marker serves both ends)
-      (!usesX ? '' : `<marker id="${pfx}${id}X" viewBox="0 0 20 10" refX="19" refY="5" markerWidth="20" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M5 1 L13 9 M13 1 L5 9" class="xm ${c}"/></marker>`);
-  }).join('');
+      ...!usesX ? [] : [marker(`${pfx}${id}X`, '0 0 20 10', 19, 20, 10, true, 'M5 1 L13 9 M13 1 L5 9', `xm ${c}`)]];
+  });
   // the sheet (the owner, December 2026): a light border round the whole drawing, two fine rules as on a drafting
   // sheet, and the title block in one of its corners (bottom right unless the author names another), sharing its
   // rules. Where the drawing reaches into that corner, the sheet grows (at the bottom, or the drawing moves down) so
@@ -7580,7 +7623,7 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     const x = anchor === 'middle' ? W / 2 : anchor === 'end' ? W - 16 : 16;
     const lines = [{ cls: 'dtitle fg', text: t.title.text, w: t.title.w, y: -hh + 29 }, ...t.caption.map((l, i) => ({ cls: 'cap muted', text: l.text, w: l.w, y: -hh + 38 + 12 + i * 17 }))];
     for (const l of lines) {
-      band.push(`<text class="${l.cls}" x="${r1(x)}" y="${l.y}"${anchor === 'start' ? '' : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`);
+      band.push(el('text', { class: l.cls, x: r1(x), y: l.y, 'text-anchor': anchor === 'start' ? undefined : anchor }, esc(l.text)));
       const x0 = anchor === 'middle' ? x - l.w / 2 : anchor === 'end' ? x - l.w : x;
       bandRects.push([x0, l.y - 14, x0 + l.w, l.y + 4]);
     }
@@ -7613,53 +7656,54 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   // (with  sheet off  and no title block the drawing is as it was, with no border and no margin round it)
   const bare = !head.sheet && !c && !head.top, fw = W + 2 * INSET, fh = H + 2 * INSET;
   if (!bare) { W += 2 * ORIGIN; H += 2 * ORIGIN; }
-  const shifted = bare ? body.slice() : [`<g transform="translate(${ORIGIN},${ORIGIN + shift})">`, ...body, '</g>'];
+  const shifted = bare ? body.slice() : [el('g', { transform: `translate(${ORIGIN},${ORIGIN + shift})` }, body.slice())];
   const sheet = [];
-  if (head.sheet) sheet.push(`<rect class="sheeto" x="${RULE - INSET}" y="${RULE - INSET}" width="${fw + 2 * INSET}" height="${fh + 2 * INSET}"/>`,
-    `<rect class="sheet" x="${RULE}" y="${RULE}" width="${fw}" height="${fh}"/>`);
+  if (head.sheet) sheet.push(el('rect', { class: 'sheeto', x: RULE - INSET, y: RULE - INSET, width: fw + 2 * INSET, height: fh + 2 * INSET }),
+    el('rect', { class: 'sheet', x: RULE, y: RULE, width: fw, height: fh }));
   if (c) {
     const bx = head.corner.endsWith('left') ? RULE : RULE + fw - c.w, by = head.corner.startsWith('top') ? RULE : RULE + fh - c.h;
     for (const cl of c.cells) {
-      sheet.push(`<rect class="tbcell" x="${r1(bx + cl.x)}" y="${by + cl.y}" width="${r1(cl.w)}" height="${cl.h}"/>`);
-      for (const l of cl.lines) sheet.push(`<text class="${l.cls}" x="${r1(bx + cl.x + TB_PAD)}" y="${by + cl.y + l.dy}">${esc(l.text)}</text>`);
+      sheet.push(el('rect', { class: 'tbcell', x: r1(bx + cl.x), y: by + cl.y, width: r1(cl.w), height: cl.h }));
+      for (const l of cl.lines) sheet.push(el('text', { class: l.cls, x: r1(bx + cl.x + TB_PAD), y: by + cl.y + l.dy }, esc(l.text)));
     }
-    sheet.push(`<rect class="sheet" x="${bx}" y="${by}" width="${c.w}" height="${c.h}"/>`);
+    sheet.push(el('rect', { class: 'sheet', x: bx, y: by, width: c.w, height: c.h }));
   }
   body.length = 0; body.push(...shifted, ...sheet);
   const aria = esc(model.title || describe(model));
   const hand = model.style === 'hand', font = model.handFont || 'Kalam';
-  const style = (hand ? `<style>${handCSS(font)}</style>` : '') + (standalone ? `<style>${standaloneCSS(theme)}</style>` : '');
   // a fixed theme has its own ground, so the file reads the same on any background
-  const ground = standalone && theme ? `<rect width="${W}" height="${H}" fill="${PALETTE[theme].panel}"/>` : '';
-  const drawn = hand ? sketchSVG(body.join('')) : body.join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="dg${hand ? ` hand ${handSlug(font)}` : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${aria}">${style}<defs>${defs}</defs>${ground}${drawn}</svg>`;
+  const ground = standalone && theme ? el('rect', { width: W, height: H, fill: PALETTE[theme].panel }) : null;
+  return printSVG([el('svg', { xmlns: 'http://www.w3.org/2000/svg', class: `dg${hand ? ` hand ${handSlug(font)}` : ''}`, viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': aria }, [
+    hand && el('style', {}, handCSS(font)), standalone && el('style', {}, standaloneCSS(theme)),
+    el('defs', {}, defs), ground, ...hand ? sketchShapes(body) : body,
+  ])]);
 }
 
-function keySVG(k, x, y, pfx) {
+function keyShapes(k, x, y, pfx) {
   const out = [];
   const t = k.tags;
   if (k.shape === '->' || k.shape === '-->' || k.shape === '--') {
     const cls = ['arrow', ...t.filter(v => ['ok', 'bad', 'muted', 'main'].includes(v))];
     if (k.shape === '-->' || t.includes('dashed')) cls.push('dashed');
     const e = { tags: t };
-    out.push(`<path class="${cls.join(' ')}" d="M${x} ${y + 10} L${x + 32} ${y + 10}"${k.shape === '--' && !t.includes('refused') ? '' : ` marker-end="url(#${endId(e, pfx)})"`}/>`);
+    out.push(el('path', { class: cls.join(' '), d: `M${x} ${y + 10} L${x + 32} ${y + 10}`, 'marker-end': k.shape === '--' && !t.includes('refused') ? undefined : `url(#${endId(e, pfx)})` }));
   } else if (k.shape === 'frame') {
     const color = t.find(v => PALETTE.light.zones[v]) || 'green';
-    out.push(`<rect class="zone zone-${color}${t.includes('dashed') ? ' dashed' : ''}" x="${x}" y="${y + 1}" width="34" height="18" rx="5"/>`);
+    out.push(el('rect', { class: `zone zone-${color}${t.includes('dashed') ? ' dashed' : ''}`, x, y: y + 1, width: 34, height: 18, rx: 5 }));
   } else if (k.shape === 'start') {
-    out.push(`<circle class="dot" cx="${x + 17}" cy="${y + 10}" r="7"/>`);
+    out.push(el('circle', { class: 'dot', cx: x + 17, cy: y + 10, r: 7 }));
   } else {
     const cls = ['box'];
     if (k.shape === 'store') cls.push('store');
     if (k.shape === 'engine') cls.push('engine');
     for (const v of t) if (NODE_TAGS.has(v)) cls.push(v);
     const rx = { store: 5, state: 7, pill: 9, ask: 9, final: 5 }[k.shape] ?? 4;
-    out.push(`<rect class="${cls.join(' ')}" x="${x}" y="${y + 1}" width="34" height="18" rx="${rx}"/>`);
-    if (k.shape === 'screen') out.push(`<path class="sbar" d="M${x} ${y + 6}H${x + 34}"/>`);
-    if (k.shape === 'final' || k.shape === 'end') out.push(`<rect class="${cls.join(' ')}" x="${x + 3}" y="${y + 4}" width="28" height="12" rx="3"/>`);
+    out.push(el('rect', { class: cls.join(' '), x, y: y + 1, width: 34, height: 18, rx }));
+    if (k.shape === 'screen') out.push(el('path', { class: 'sbar', d: `M${x} ${y + 6}H${x + 34}` }));
+    if (k.shape === 'final' || k.shape === 'end') out.push(el('rect', { class: cls.join(' '), x: x + 3, y: y + 4, width: 28, height: 12, rx: 3 }));
   }
-  out.push(`<text class="note muted" x="${x + 42}" y="${y + 14}">${esc(k.text)}</text>`);
-  return out.join('');
+  out.push(el('text', { class: 'note muted', x: x + 42, y: y + 14 }, esc(k.text)));
+  return out;
 }
 
 function describe(model) {

@@ -162,7 +162,7 @@ the code they concern ("ELK lesson").
 - A merged line is unbroken: every point where a bus's line parts is a joint (`rm.joins`, drawn as a railway
   switch), in a tree's bars as in `mergeHubs`, so no piece starts where another's corner is rounded off (the white
   notch the owner found, December 2026). A test checks that every end of a drawn line touches a box, a zone or a line.
-- `style hand` draws the same layout as by a pen, as Excalidraw does (`sketchSVG`: bowed stretches, outlines gone
+- `style hand` draws the same layout as by a pen, as Excalidraw does (`sketchShapes`, on the renderer's shapes: bowed stretches, outlines gone
   round twice, hatched zones, seeded by place), lettered in Kalam or another font of `HAND_FONTS`
   (`style hand "Caveat"`), each at the size where it takes Inter's measured room, so the layout never changes; icons
   and logos stay crisp (the owner, December 2026). Everything drawn with a line is sketched, data models included
