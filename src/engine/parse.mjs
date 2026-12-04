@@ -2,7 +2,7 @@ import { ARROWS, EDGE_TAGS, EDGE_TAG_SET, FRAME_TAGS, ID_RE, KINDS, NODE_TAGS, R
 import { iconHint, iconKnown, isLogoTag } from './assets.mjs';
 import { COL_MARKS, FRAME_TAG_SET, NODE_TAG_SET, TraceError, firstColon, mermaidArrows, stripComment } from './parse-helpers.mjs';
 import { richMarks } from './text.mjs';
-import { applyTunedStructure, parseTuned } from './tuned.mjs';
+import { TRACE_VERSION, applyTunedStructure, parseTuned } from './tuned.mjs';
 import { HAND_FONTS } from './style.mjs';
 
 
@@ -175,6 +175,7 @@ function parse(src) {
     }
     if ((m = line.match(/^tuned\b\s*(.*)$/i))) {
       model.tuned = parseTuned(m[1], ln);
+      if (model.tuned.version && model.tuned.version !== TRACE_VERSION) model.parseNotes.push(`Line ${ln}: this tuned line was found by Trace ${model.tuned.version}, and this is Trace ${TRACE_VERSION}, which may draw the diagram differently: tune it again (npm run tune, or the playground's Tune button) for its clearest drawing.`);
       return;
     }
     // the title stands above the drawing, on the left (the owner, December 2026); title "Orders" top-center or

@@ -31,7 +31,7 @@ app -> db : orders
 Draw it:
 
 ```
-node tools/render.js shop.trace shop.svg            # an SVG that follows light and dark mode
+node tools/render.js shop.trace shop.svg            # an SVG that follows light and dark mode, its fonts in it
 node tools/render.js shop.trace shop.png --zoom 2   # a PNG (--dark for the dark theme)
 node tools/render.js shop.trace shop.svg --watch    # draw again whenever the file changes
 ```

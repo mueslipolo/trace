@@ -94,7 +94,21 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
    diagram. Over 55 flowcharts (2 sequence and 2 architecture diagrams skipped): Trace 7045, Mermaid 9187; links
    through a box 0 against 34, crossed labels 0 against 45; Trace cheaper on 45. README and how-scoring-works say so.
    `npm audit`: two low-severity advisories in KaTeX, through Mermaid, dev only.
-14. Fonts embedded in standalone SVGs; hand fonts in PNGs; `lineOffset`; the engine version on a `tuned` line.
+14. Done: a standalone SVG carries its fonts. `embedFonts` (`src/engine/fonts.mjs`) finds the faces it draws with
+   (Inter at each weight, italic runs, the hand font, JetBrains Mono for code) and the characters in each; the caller
+   gives the font data: `tools/fonts.js` cuts the font files to those characters with opentype.js and writes them as
+   WOFF, the dates fixed so one diagram gives the same bytes (`render.js`, `render-all.js`; `--no-embed-fonts`); the
+   playground's Copy SVG and Download ask Google Fonts for just those characters (`text=`), and give the SVG without
+   them where they cannot (the site built for a closed network never asks). About 10 to 20 KB a drawing. The eleven
+   hand fonts are dev dependencies, so PNGs are lettered in the font named (not Inter). `compile(..., { lineOffset })`
+   takes the lines a page puts first off every line number (the features page's Hand-drawn toggle; the showcase shows
+   the line it adds, so its numbers already match). A tuned line starts with the version of Trace that found it
+   (`tuned v0.1.0, ...`, `TRACE_VERSION`, kept equal to package.json's): another version draws it with a note to tune
+   again; a line with no version draws as before. The scoring page's Mermaid section moved into its generator
+   (`tools/build-scoring.js`: written by hand in step 13, the build would have wiped it). The tuning page is drawn
+   again (its line now has the version; its pictures follow the engine of steps 2 to 13). Left: the pictures of how
+   it works were last drawn at step 1, and drawn again they would take some held-out diagrams as the clearest
+   examples (it looks at every diagram under `examples/`).
 15. MIT licence, the npm package and CLI, a Markdown plugin (markdown-it, remark), a VS Code preview.
 
 ## Next (wanted by the owner)

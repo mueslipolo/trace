@@ -4,8 +4,14 @@ import { drawingCost } from './score.mjs';
 import { compile } from './compile.mjs';
 
 
+// The version of Trace, written on every tuned line it finds (tuned v0.1.0, ...): a line found by another version still
+// draws, with a note that this one may draw it differently and that tuning again finds its clearest drawing. Kept
+// equal to package.json's version (a test checks it).
+const TRACE_VERSION = '0.1.0';
+
 // The tuned line, written by npm run tune: the layout parameters the genetic search found clearest for this diagram,
-// so it is drawn the same way every time without searching again. Keys, each once, comma separated:
+// so it is drawn the same way every time without searching again. The version that found it first (v0.1.0), then keys,
+// each once, comma separated:
 //   direction right|down   across on|off   seed N   place simplex|brandes|linear   order nodes|edges|none
 //   cycles greedy|order    layout zones|flat|compound    spacing 0.5..3
 //   rows a+b+c/x+y (rows across the flow of sibling boxes or zones)    span gw+lb    bridge fw
@@ -26,6 +32,7 @@ const TUNED = {
 function parseTuned(text, ln) {
   const t = { line: ln, raw: {} };
   for (const part of text.split(',').map(x => x.trim()).filter(Boolean)) {
+    if (/^v\d+(\.\d+){0,2}$/i.test(part)) { t.version = part.slice(1); continue; }
     const [k, v, extra] = part.split(/\s+/);
     if (!TUNED[k] || v === undefined || extra !== undefined) throw new TraceError(`The tuned line holds key value pairs, comma separated (${Object.keys(TUNED).join(', ')}): "${part}" is not one. It is written by npm run tune: delete the line and tune again`);
     const keepCase = ['rows', 'span', 'bridge'].includes(k);
@@ -119,7 +126,8 @@ async function tuneLayout(src0, measure, ELK, opts = {}) {
     }
     people = next;
   }
-  const line = best.f < before - 0.5 ? tunedText(best.g, cand.spanRow) : '';
+  const found = best.f < before - 0.5 ? tunedText(best.g, cand.spanRow) : '';
+  const line = found && found.replace(/^tuned /, `tuned v${TRACE_VERSION}, `);
   return { line, before, after: line ? best.f : before, tried: cache.size, gens: gen };
 }
 
@@ -197,4 +205,4 @@ const tunedOpts = model => {
   const t = model.tuned || {};
   return { ...(t.seed !== undefined ? { 'elk.randomSeed': String(t.seed) } : {}), ...(t.place ? { 'elk.layered.nodePlacement.strategy': t.place } : {}), ...(t.order ? { 'elk.layered.considerModelOrder.strategy': t.order } : {}) };
 };
-export { applyTunedStructure, parseTuned, tuneLayout, tunedOpts, withTuned, withoutTuned };
+export { TRACE_VERSION, applyTunedStructure, parseTuned, tuneLayout, tunedOpts, withTuned, withoutTuned };

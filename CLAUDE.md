@@ -69,7 +69,8 @@ the code they concern ("ELK lesson").
 - `src/engine/*.mjs`: the engine, as ES modules: the language (`tags`, `parse-helpers`, `parse`, `text`, `tuned`,
   `assets` for icons, logos and text widths), the layout (`size`, `layout`, `choose-layout`, `layout-once`, `elk`,
   `router`, `labels`, `geometry`, `zones`, `junctions`, `sequence`), one file per tidy-up step in `tidy/` and per
-  zone step of `layoutOnce` in `place/`, the drawing (`render`, `draw`, `sheet`, `style`, `hand`, the title helpers),
+  zone step of `layoutOnce` in `place/`, the drawing (`render`, `draw`, `sheet`, `style`, `hand`, the title helpers, `fonts`: the faces a standalone SVG
+  carries, `embedFonts`),
   `score` (`drawingCost`, `drawingFaults`) and `compile`; `index.mjs` exports the API. They share no top-level name.
   `types.d.ts` describes the model, the drawing and what `compile` returns; the modules name them in JSDoc
   (`@param {import('../types').Drawing} rm`) and `npm run types` (TypeScript, `tsconfig.json`) checks them.
@@ -120,7 +121,8 @@ the code they concern ("ELK lesson").
   `build-icons.js` (icon and logo data), `render.js` (one file to SVG or PNG), `snapshots.js` (all examples to `out/`),
   `simplify.js` (the simple forms), `metrics.js` (layout quality), `tune.js` (`npm run tune`: a genetic search over the
   layout parameters, written into the diagram as a `tuned` line), `mermaid-to-trace.js` (Mermaid to Trace, plainly),
-  `measure.js` and `png.js` (text widths and PNGs in Node), `render-all.js` (every .trace file under a folder, next to
+  `measure.js` and `png.js` (text widths and PNGs in Node), `fonts.js` (the fonts a standalone SVG carries, cut from the
+  Google Fonts packages with opentype.js, as WOFF; `render.js` and `render-all.js` embed them unless `--no-embed-fonts`), `render-all.js` (every .trace file under a folder, next to
   itself, with a check mode), `build-stress.js` (`npm run build:stress`: the stress gallery, `dist/stress.html`, each layout
   rule drawn at growing crowding and in mixed diagrams, with its hard faults counted, to see that it degrades gracefully),
   `drawings.js` (draws every example, held-out diagram and fixture in parallel worker processes, with the engine of

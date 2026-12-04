@@ -19,7 +19,7 @@ const ORDER = [
   'tidy/slideToStraighten', 'tidy/uncrossSteps', 'tidy/squareUp', 'tidy/fitCanvas', 'layout', 'junctions',
   'tidy/placeOnConcentrators', 'tidy/splitDecisions', 'tidy/centreParents', 'choose-layout', 'layout-once', 'zones',
   'tidy/rerouteCurves', 'place/compactBridges', 'place/alignRows', 'place/sameSizeFrames', 'place/placeRails',
-  'place/straightenSpans', 'place/placeLanes', 'geometry', 'tidy/alignJogs', 'place/fitFrames', 'style', 'svg-util', 'hand', 'draw',
+  'place/straightenSpans', 'place/placeLanes', 'geometry', 'tidy/alignJogs', 'place/fitFrames', 'style', 'fonts', 'svg-util', 'hand', 'draw',
   'sheet', 'tidy/roomForTitles', 'tidy/alignTitleEdges', 'title-room', 'tidy/sameTitleCorners', 'title-spots',
   'render', 'score', 'compile'
 ];

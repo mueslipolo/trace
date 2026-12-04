@@ -6,9 +6,8 @@ try { ({ Resvg } = require('@resvg/resvg-js')); } catch (e) { /* PNGs are option
 
 function available() { return !!Resvg; }
 
-// svg: a standalone SVG string. theme: 'light' | 'dark' (a fixed theme draws its own background).
-function toPng(svg, { zoom = 1.25, dark = false, crop = null } = {}) {
-  if (!Resvg) throw new Error('PNG output needs @resvg/resvg-js: run npm install');
+// the SVG as resvg reads it, and the font files to draw it with
+function forResvg(svg) {
   // resvg ignores paint-order, so drop the halo; it does not read the CSS font shorthand, so spell it out
   let clean = svg.replace(/ halo/g, '').replace(/font:12px Inter,[^}]*\}/g, 'font-family:Inter;font-size:12px}');
   // code runs in labels want a monospace font: JetBrains Mono from the font devDependency (0.6 em a glyph, as the
@@ -18,12 +17,23 @@ function toPng(svg, { zoom = 1.25, dark = false, crop = null } = {}) {
   const mono = own ? own[0] : [['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', 'DejaVu Sans Mono'], ['/System/Library/Fonts/Menlo.ttc', 'Menlo'],
     ['C:\\Windows\\Fonts\\consola.ttf', 'Consolas']].find(([f]) => require('fs').existsSync(f));
   if (mono) clean = clean.replace(/font-family="ui-monospace[^"]*"/g, `font-family="${mono[1]}"`);
-  // the hand-drawn style's lettering: Kalam from the font devDependency, named alone (resvg takes one family), and no
-  // @import (resvg fetches nothing)
+  // the hand-drawn style's lettering: its font from the font devDependencies, named alone (resvg takes one family),
+  // and no @import (resvg fetches nothing); a hand font not installed is lettered in Inter, at the hand font's size
   clean = clean.replace(/@import url\([^)]*\);/g, '');
-  // (the other hand fonts are not installed: their PNGs are lettered in Inter, at the hand font's size)
-  if (handFile(400)) clean = clean.replace(/font-family:'Kalam',[^;}]*/g, 'font-family:Kalam');
-  const files = [...[400, 500, 600, 700].flatMap(w => [fontFile(w), fontFile(w, true)]), ...(own ? own.map(o => o[0]) : [mono && mono[0]]), handFile(400), handFile(700)].filter(Boolean);
+  const hands = [];
+  clean = clean.replace(/font-family:'([^']+)',"Segoe Print"[^;}]*/g, (all, name) => {
+    if (!handFile(400, name)) return all;
+    if (!hands.includes(name)) hands.push(name);
+    return `font-family:${name}`;
+  });
+  const files = [...[400, 500, 600, 700].flatMap(w => [fontFile(w), fontFile(w, true)]), ...(own ? own.map(o => o[0]) : [mono && mono[0]]), ...hands.flatMap(h => [handFile(400, h), handFile(700, h)])].filter(Boolean);
+  return { svg: clean, files };
+}
+
+// svg: a standalone SVG string. theme: 'light' | 'dark' (a fixed theme draws its own background).
+function toPng(svg, { zoom = 1.25, dark = false, crop = null } = {}) {
+  if (!Resvg) throw new Error('PNG output needs @resvg/resvg-js: run npm install');
+  const { svg: clean, files } = forResvg(svg);
   const font = files.length ? { loadSystemFonts: false, fontFiles: files, defaultFontFamily: 'Inter' } : undefined;
   const img = new Resvg(clean, { background: dark ? '#181b21' : 'white', fitTo: { mode: 'zoom', value: zoom }, font }).render();
   if (!crop) return img.asPng();
@@ -46,4 +56,4 @@ function encodePng(rgba, w, h) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
-module.exports = { toPng, available };
+module.exports = { toPng, available, forResvg };

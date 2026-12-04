@@ -158,7 +158,7 @@ body:not(.fit) .canvas.tr svg { max-width: none; max-height: none; }
       if (mine !== pass) return;
       const c = FEATURES[+slot.dataset.case], variant = slot.dataset.variant || 'after';
       try {
-        const r = await compile(pre + c[variant], measure, ELK, { idPrefix: 'f' + slot.dataset.case + variant + mine, off: c[variant + 'Off'] || [] });
+        const r = await compile(pre + c[variant], measure, ELK, { idPrefix: 'f' + slot.dataset.case + variant + mine, off: c[variant + 'Off'] || [], lineOffset: pre ? 1 : 0 });
         if (r.errors.length) { slot.innerHTML = '<div class="wait"></div>'; slot.firstChild.textContent = 'Line ' + r.errors[0].line + ': ' + r.errors[0].msg; continue; }
         slot.innerHTML = r.svg;
       } catch (e) {

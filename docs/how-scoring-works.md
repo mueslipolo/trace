@@ -158,8 +158,8 @@ A long strip fits neither a page nor a screen.
 
 `npm run score:mermaid` has Mermaid (the version the comparison page loads) draw every held-out flowchart in a headless
 browser, reads its drawing back (boxes, zones, links, labels) and scores it with the same `drawingCost`. The results
-are kept in `metrics/mermaid.json`; `npm run metrics` prints both totals over the same diagrams, and the comparison page
-gives both scores under each diagram.
+are kept in `metrics/mermaid.json`; `npm run metrics` prints Trace's totals beside them over the same diagrams, and
+the comparison page gives both scores under each diagram.
 
 So that both are judged alike:
 
@@ -173,5 +173,5 @@ Left out: sequence and architecture diagrams (only flowcharts are read back). Te
 machine's browser, so the numbers can move a little from one machine to another. The tool needs Playwright and a
 Chromium (dev dependencies only; `--chromium <path>` names one).
 
-Over the 55 held-out flowcharts (Mermaid 11.17.2): Trace's drawings cost 7045 in all, Mermaid's 9187; Trace's have no
-link through a box and no crossed label, Mermaid's 34 and 45; Trace's costs less on 45 of the 55.
+Mermaid 11.17.2's drawings of the 55 held-out flowcharts cost 9187 in all, with 34 links through a box and 45 labels crossed by a
+link; the README gives Trace's beside them.

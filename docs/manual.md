@@ -48,8 +48,10 @@ aria-label and the name of the downloaded file, wherever it is drawn.
 pen, outlines gone round twice, zones hatched, the words in a hand font: Kalam, or another named after it
 (`style hand "Architects Daughter"`): Shantell Sans, Patrick Hand, Architects Daughter, Gochi Hand, Caveat, Comic Neue,
 Handlee, Mali, Indie Flower or Itim. Each is drawn at the size where its words take the room the plain style gives
-them, so the layout never changes. The drawing loads its font from Google Fonts; where it cannot, the system's hand
-font stands in (PNGs are lettered in Kalam, or in Inter for the others). Icons and logos stay crisp. The wobble is
+them, so the layout never changes. An SVG written by `tools/render.js` or `tools/render-all.js`, or copied or
+downloaded from the playground, carries its fonts (see [Fonts](#fonts)); a drawing shown in a page loads its font from
+Google Fonts, and where it cannot, the system's hand font stands in. PNGs are lettered in the font named. Icons and
+logos stay crisp. The wobble is
 seeded from the drawing, so the same text gives the same picture.
 
 ### Layout is automatic
@@ -71,15 +73,17 @@ own measure: few crossings and bends, boxes lined up and evenly spread. It write
 of the file, so the diagram is drawn the same way every time, at once:
 
 ```
-tuned direction down, across off, seed 5834, place simplex, order edges, cycles greedy, layout compound, spacing 0.8
-tuned direction down, rows eu+us/eudb+eucache+euq, span euapp      # structure: rows (+ between members, / between rows)
+tuned v0.1.0, direction down, across off, seed 5834, place simplex, order edges, cycles greedy, layout compound, spacing 0.8
+tuned v0.1.0, direction down, rows eu+us/eudb+eucache+euq, span euapp      # structure: rows (+ between members, / between rows)
 ```
 
 In the playground, the **Tune** button does the same for about 30 seconds (Stop keeps the best found so far) and
 adds the line to your text. [How tuning works](how-tuning-works.md) shows a run in pictures. The line is yours to keep, edit or delete. Its
 most fragile part is the `seed` (ELK's random choices, which can be worth much in one diagram and nothing in the
 next): it belongs to the text it was tuned on, so after an edit the same seed may no longer help. What you write wins over it: a `direction` or `spacing` you wrote is
-never tuned, and your hints stay as they are. After a big edit, tune again (or delete the line). When a drawing does not look right, [part 2](#part-2-making-a-diagram-look-right) says
+never tuned, and your hints stay as they are. After a big edit, tune again (or delete the line). The line starts with the version of Trace that found it
+(`v0.1.0`): another version still draws it, with a note that it may draw the diagram differently and that tuning
+again finds its clearest drawing. When a drawing does not look right, [part 2](#part-2-making-a-diagram-look-right) says
 what to add.
 
 #### Hierarchies: `tree`
@@ -526,6 +530,15 @@ text. The links stay in the source and stay out of the layout; delete the `mark`
 
 Every problem is reported with its line number and what to write instead; the playground lists
 them under the editor and keeps showing the last good drawing, faded.
+
+### Fonts
+
+Every word is measured in Inter, so a drawing reads as laid out only where it is lettered in Inter (and a hand-drawn
+one in its hand font, code in JetBrains Mono). An SVG written by `tools/render.js` or `tools/render-all.js` carries
+the faces it uses, each cut to the characters it draws (about 10 to 20 KB): it reads the same wherever it is opened,
+offline too. `--no-embed-fonts` leaves them out, for smaller files lettered by the reader's fonts. The playground's
+Copy SVG and Download do the same, asking Google Fonts for just those characters; where it cannot reach it, the SVG
+comes without them. PNGs are drawn with the font files themselves.
 
 ## Part 2: making a diagram look right
 

@@ -703,6 +703,56 @@ test('style hand: the whole drawing as by hand, the layout exactly the plain one
   for (const [, d] of dm.svg.matchAll(/<path class="tsep" d="([^"]*)"/g)) assert.match(d, /Q/, 'row rules are sketched');
 });
 
+test('fonts in a standalone SVG: the faces it uses, each cut to its characters, so it reads the same offline', async () => {
+  const { fontFaces, embedFonts } = require('../src/trace.js');
+  const { withFonts } = require('../tools/fonts.js');
+  const opentype = require('opentype.js');
+  const src = 'web: Web App | in the *browser*\nstore db: Database\nweb -> db : `5432/tcp` and **TLS**';
+  const res = await compile(src, measure, ELK, {});
+  const plain = res.standalone('light');
+  const faces = fontFaces(plain), of = (f, w, it = false) => faces.find(x => x.family === f && x.weight === w && x.italic === it);
+  assert.ok(of('Inter', 600) && of('Inter', 600).text.includes('W'), 'names in Inter semibold: ' + JSON.stringify(faces));
+  assert.ok(of('Inter', 400) && /[bdgnorsw]/.test(of('Inter', 400).text), 'notes and labels in Inter regular');
+  assert.ok(of('Inter', 400, true) && /^[bero ws]+$/.test(of('Inter', 400, true).text), 'an *italic* run in Inter italic, its characters only');
+  assert.ok(of('Inter', 700) && /^[LST]+$/.test(of('Inter', 700).text), 'a **bold** run');
+  assert.ok(of('JetBrains Mono', 400) && of('JetBrains Mono', 400).text.includes('/'), 'code in JetBrains Mono');
+  const svg = await withFonts(plain);
+  const rules = [...svg.matchAll(/@font-face\{font-family:'([^']+)';font-style:(\w+);font-weight:(\d+);src:url\(data:font\/woff;base64,([^)]+)\)\}/g)];
+  assert.deepStrictEqual(rules.map(r => `${r[1]} ${r[3]}${r[2] === 'italic' ? 'i' : ''}`).sort(), ['Inter 400', 'Inter 400i', 'Inter 600', 'Inter 700', 'JetBrains Mono 400']);
+  assert.match(svg, /font-family="'JetBrains Mono', ui-monospace/, 'code asks for the font it was measured in');
+  assert.strictEqual(svg.replace(/<style>@font-face[^<]*<\/style>/, '').replace(/'JetBrains Mono', /g, ''), plain, 'nothing else changes');
+  // each face holds the glyphs of its characters (WOFF read back), and the same drawing always gives the same bytes
+  for (const r of rules) {
+    const woff = Buffer.from(r[4], 'base64');
+    assert.strictEqual(woff.toString('latin1', 0, 4), 'wOFF');
+    const f = opentype.parse(woff.buffer.slice(woff.byteOffset, woff.byteOffset + woff.byteLength));
+    const want = faces.find(x => x.family === r[1] && x.weight === +r[3] && x.italic === (r[2] === 'italic')).text;
+    for (const ch of want.replace(/ /g, '')) assert.ok(f.charToGlyph(ch).index > 0, `${r[1]} ${r[3]}: no glyph for ${ch}`);
+  }
+  assert.strictEqual(await withFonts(plain), svg, 'deterministic');
+  // the hand-drawn style: its font in the drawing, not asked from Google Fonts; regular and bold as the pages ask them
+  const hand = await withFonts((await compile('style hand "Patrick Hand"\n' + src, measure, ELK, {})).standalone('light'));
+  assert.doesNotMatch(hand, /@import/);
+  assert.match(hand, /@font-face\{font-family:'Patrick Hand';font-style:normal;font-weight:400;/);
+  assert.doesNotMatch(hand, /'Patrick Hand';font-style:normal;font-weight:[67]00/, 'a hand font with no bold is thickened by the viewer, as before');
+  // a family the loader has not: left to the viewer's fonts
+  const none = await embedFonts(plain, async () => '');
+  assert.strictEqual(none, plain);
+});
+
+test('PNGs are lettered in the hand font named, from the font packages (not only Kalam)', async () => {
+  const { forResvg } = require('../tools/png.js');
+  const { handFile } = require('../tools/measure.js');
+  const { HAND_FONTS } = require('../src/trace.js');
+  for (const font of Object.keys(HAND_FONTS)) {
+    assert.ok(handFile(400, font), `the ${font} package is installed (a dev dependency)`);
+    const res = await compile(`style hand "${font}"\na: A\nb: B\na -> b`, measure, ELK, {});
+    const { svg, files } = forResvg(res.standalone('light'));
+    assert.match(svg, new RegExp(`font-family:${font}[;}]`), font);
+    assert.ok(files.includes(handFile(400, font)), font);
+  }
+});
+
 test('the sheet: a border round the drawing, the title above it (or in the title block), the title block in one of its corners, bottom right by default, never over the drawing', async () => {
   const src = 'title "Orders" block\ncaption "Production. Dashed links are optional."\ntitle-block {\n  author: Yves\n  version: 1.2\n}\na: A\nb: B\na -> b';
   const res = await compile(src, measure, ELK, {});
@@ -1279,9 +1329,31 @@ test('tune: the genetic search finds a tuned line no worse than the engine on it
   try {
     const r = await tune(tmp, { time: 2, pop: 6, log: () => {} });
     const text = fs.readFileSync(tmp, 'utf8');
-    if (r) { assert.ok(r.after <= r.before); assert.match(text, /\ntuned [a-z]+ /); assert.doesNotMatch(text, /\ntuned .*direction/, "no direction: the diagram has one"); }
+    if (r) { assert.ok(r.after <= r.before); assert.match(text, new RegExp(`\\ntuned v${require('../package.json').version.replace(/\./g, '\\.')}, [a-z]+ `), 'the line says which Trace found it'); assert.doesNotMatch(text, /\ntuned .*direction/, "no direction: the diagram has one"); }
     else assert.doesNotMatch(text, /\ntuned /, 'nothing written when nothing better was found');
   } finally { fs.unlinkSync(tmp); }
+});
+
+test('tuned: the line says which Trace found it; a line found by another version still draws, with a note', async () => {
+  const { TRACE_VERSION } = require('../src/trace.js');
+  assert.strictEqual(TRACE_VERSION, require('../package.json').version, 'TRACE_VERSION in src/engine/tuned.mjs is package.json\'s version');
+  const src = 'a: A\nb: B\na -> b\n';
+  const mine = await compile(src + `tuned v${TRACE_VERSION}, direction down, seed 3`, measure, ELK, { idPrefix: 't' });
+  assert.deepStrictEqual(mine.errors, []);
+  assert.ok(!mine.warnings.some(w => /tuned line/.test(w)), 'no note for a line of this version');
+  const old = await compile(src + 'tuned v0.0.9, direction down, seed 3', measure, ELK, { idPrefix: 't' });
+  assert.deepStrictEqual(old.errors, []);
+  assert.ok(old.warnings.some(w => /^Line 4: this tuned line was found by Trace 0\.0\.9.*tune it again/.test(w)), old.warnings.join('\n'));
+  assert.strictEqual(old.svg, mine.svg, 'it draws as before');
+  const none = await compile(src + 'tuned direction down, seed 3', measure, ELK, {});
+  assert.ok(!none.warnings.some(w => /tuned line/.test(w)), 'a line with no version (written before they had one) draws without a note');
+});
+
+test('lineOffset: lines a page puts before the author\'s text are taken off the line numbers it reports', async () => {
+  const res = await compile('style hand\na -> b\nfoo bar baz', measure, ELK, { lineOffset: 1 });
+  assert.strictEqual(res.errors[0].line, 2);
+  const note = await compile('style hand\na -> b : x -> y', measure, ELK, { lineOffset: 1 });
+  assert.ok(note.warnings.some(w => /^Line 1: the label of this link contains an arrow/.test(w)), note.warnings.join('\n'));
 });
 
 test('tuned structure: rows of boxes or zones, span and bridge are applied as if written; ids that are gone are skipped', async () => {

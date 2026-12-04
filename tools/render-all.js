@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Usage: node tools/render-all.js [--root docs] [--check] [--png] [--dark | --light]
+// Usage: node tools/render-all.js [--root docs] [--check] [--png] [--dark | --light] [--no-embed-fonts]
 // Draws every .trace file under the root next to itself (name.svg, or name.png with --png) and prints the path of
 // each file it wrote on stdout, one per line; everything else goes to stderr. Run from the repository to document.
+//   an SVG carries the faces of its fonts it uses, cut to its characters, so it looks the same offline;
+//   --no-embed-fonts leaves them to the viewer's fonts
 //   --check   draws in memory and writes nothing; exits 3 when an image is missing or differs from its source
 //   exit      0 ok, 1 a diagram has errors (printed as file:line: message), 2 bad usage, 3 stale in --check
 // A pipeline calls this through ci/publish.sh; docs/ci-integration.md explains how.
@@ -11,9 +13,10 @@ const ELK = require('elkjs/lib/elk.bundled.js');
 const { compile } = require('../src/trace.js');
 const { measure } = require('./measure.js');
 const { toPng, available } = require('./png.js');
+const { withFonts } = require('./fonts.js');
 
 const SKIP = new Set(['node_modules', '.git', 'dist', 'out']);
-const USAGE = 'Usage: node tools/render-all.js [--root docs] [--check] [--png] [--dark | --light]';
+const USAGE = 'Usage: node tools/render-all.js [--root docs] [--check] [--png] [--dark | --light] [--no-embed-fonts]';
 
 function findTrace(dir, out = []) {
   let entries;
@@ -26,7 +29,7 @@ function findTrace(dir, out = []) {
   return out;
 }
 
-async function renderAll({ root = 'docs', check = false, png = false, theme = null } = {}) {
+async function renderAll({ root = 'docs', check = false, png = false, theme = null, fonts = true } = {}) {
   const res = { written: [], stale: [], errors: [], found: 0 };
   for (const file of findTrace(root)) {
     res.found++;
@@ -36,7 +39,7 @@ async function renderAll({ root = 'docs', check = false, png = false, theme = nu
     if (r.empty) { res.errors.push(`${file}:1: nothing to draw: write at least one node or link`); continue; }
     // a PNG has no media queries to follow: it is light unless --dark
     const svg = r.standalone(png ? (theme || 'light') : theme);
-    const data = png ? toPng(svg, { zoom: 1.5, dark: theme === 'dark' }) : Buffer.from(svg);
+    const data = png ? toPng(svg, { zoom: 1.5, dark: theme === 'dark' }) : Buffer.from(fonts ? await withFonts(svg) : svg);
     const have = fs.existsSync(out) ? fs.readFileSync(out) : null;
     if (have && have.equals(data)) continue;
     if (check) res.stale.push(out);
@@ -48,13 +51,13 @@ async function renderAll({ root = 'docs', check = false, png = false, theme = nu
 async function main(argv) {
   const args = argv.slice();
   const flag = f => { const i = args.indexOf(f); if (i < 0) return false; args.splice(i, 1); return true; };
-  const check = flag('--check'), png = flag('--png'), dark = flag('--dark'), light = flag('--light');
+  const check = flag('--check'), png = flag('--png'), dark = flag('--dark'), light = flag('--light'), plainFonts = flag('--no-embed-fonts');
   let root = 'docs';
   const ri = args.indexOf('--root');
   if (ri >= 0) { root = args[ri + 1]; args.splice(ri, 2); }
   if (args.length || !root || (dark && light)) { console.error(USAGE); return 2; }
   if (png && !available()) { console.error('PNG output needs @resvg/resvg-js: run npm install'); return 2; }
-  const res = await renderAll({ root, check, png, theme: dark ? 'dark' : light ? 'light' : null });
+  const res = await renderAll({ root, check, png, theme: dark ? 'dark' : light ? 'light' : null, fonts: !plainFonts });
   if (!res.found) console.error(`no .trace files under ${root}: nothing to draw`);
   for (const e of res.errors) console.error(e);
   for (const s of res.stale) console.error(`${s} is out of date: render it again (see docs/ci-integration.md: Run it by hand) and commit it`);

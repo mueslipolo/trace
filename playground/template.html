@@ -532,11 +532,33 @@ key -> [bad] : failure path</pre>
     const t = (last && last.model.title) || 'diagram';
     return (t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'diagram') + '.svg';
   }
-  function svgText() { return last ? last.standalone() : ''; }
+  // the SVG carries the faces of its fonts it uses, cut by Google Fonts to the characters it draws (text=), so it looks
+  // the same where it is opened, offline too; a page that does not load Google Fonts (the site built for a closed
+  // network), or one that cannot reach it, gives the SVG without them, lettered by the viewer's fonts
+  const viaGoogle = !!document.querySelector('link[href*="fonts.googleapis.com"]');
+  async function googleFaces(family, faces) {
+    if (!viaGoogle) return '';
+    const text = [...new Set(faces.map(f => f.text).join(''))].join('');
+    const hand = HAND_FONTS[family], two = w => (w >= 600 ? 700 : 400);
+    const want = [...new Set(faces.map(f => family === 'Inter' ? `${f.italic ? 1 : 0},${f.weight}` : hand && !hand.bold ? '' : `${f.italic && !hand ? 1 : 0},${two(f.weight)}`))].filter(Boolean).sort();
+    const axis = want.length ? ':ital,wght@' + want.join(';') : '';
+    try {
+      const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}${axis}&text=${encodeURIComponent(text)}`)).text();
+      const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].map(m => m[1]))];
+      const data = await Promise.all(urls.map(async u => {
+        const blob = await (await fetch(u)).blob();
+        return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+      }));
+      let out = css;
+      urls.forEach((u, i) => { out = out.split(u).join(data[i]); });
+      return /@font-face/.test(out) ? out.replace(/\s+/g, ' ') : '';
+    } catch (e) { return ''; }
+  }
+  async function svgText() { return last ? embedFonts(last.standalone(), googleFaces) : ''; }
   $('copy').addEventListener('click', async () => {
     if (!last) return;
-    const txt = svgText();
     const btn = $('copy');
+    const txt = await svgText();
     try {
       await navigator.clipboard.writeText(txt);
       btn.textContent = 'Copied';
@@ -558,7 +580,7 @@ key -> [bad] : failure path</pre>
     btn.addEventListener('click', async () => {
       if (!last) return;
       try {
-        await dl.save({ filename: fileName(), data: svgText() });
+        await dl.save({ filename: fileName(), data: await svgText() });
       } catch (err) {
         const code = err && err.code;
         if (code === 'declined' || code === 'rate_limited') return;

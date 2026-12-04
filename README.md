@@ -139,7 +139,7 @@ A genetic search tries hundreds of layouts for about a minute: the direction, EL
 and evenly spread) and writes it as one line at the end of the file, so the diagram is drawn that way every time:
 
 ```
-tuned direction down, seed 4187, place brandes, spacing 0.8, rows ad+recommendation+catalog+cart, span frontend
+tuned v0.1.0, direction down, seed 4187, place brandes, spacing 0.8, rows ad+recommendation+catalog+cart, span frontend
 ```
 
 The playground's Tune button does the same in 30 seconds. What you write wins: a direction, spacing or rows of your

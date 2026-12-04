@@ -81,9 +81,24 @@ function baseCSS(p, s) {
     `${s}.head{fill:${p.line}}${s}.head-ok{fill:${p.ok}}${s}.head-bad{fill:${p.bad}}${s}.head-muted{fill:${p.soft}}`;
 }
 
+// the weight and slant each text class sets (read from the style itself, so the two never disagree): [classes, weight,
+// italic], a rule of more classes after those of fewer, as CSS weighs them
+function textFaces() {
+  const rules = [];
+  for (const [, sel, body] of baseCSS(PALETTE.light, '').matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    const w = body.match(/font-weight:(\d+)/), it = body.match(/font-style:(\w+)/);
+    if (!w && !it) continue;
+    for (const one of sel.split(',')) {
+      if (!/^(\.[\w-]+)+$/.test(one.trim())) continue;
+      rules.push({ classes: one.trim().slice(1).split('.'), weight: w ? +w[1] : null, italic: it ? it[1] === 'italic' : null });
+    }
+  }
+  return rules.sort((a, b) => a.classes.length - b.classes.length);
+}
+
 // theme 'light' or 'dark' fixes the palette; without one the SVG follows prefers-color-scheme
 function standaloneCSS(theme) {
   if (theme === 'light' || theme === 'dark') return diagramCSS(PALETTE[theme], '');
   return diagramCSS(PALETTE.light, '') + `@media (prefers-color-scheme: dark){${diagramCSS(PALETTE.dark, '')}}`;
 }
-export { HAND_FONTS, PALETTE, diagramCSS, handCSS, handSlug, standaloneCSS };
+export { HAND_FONTS, PALETTE, diagramCSS, handCSS, handSlug, standaloneCSS, textFaces };

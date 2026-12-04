@@ -266,8 +266,14 @@ function richSVG(svg) {
     .replace(/\uE004/g, `<tspan font-family="${MONO.replace(/"/g, "'")}">`).replace(/[\uE001\uE003\uE005]/g, '</tspan>');
 }
 
+// The version of Trace, written on every tuned line it finds (tuned v0.1.0, ...): a line found by another version still
+// draws, with a note that this one may draw it differently and that tuning again finds its clearest drawing. Kept
+// equal to package.json's version (a test checks it).
+const TRACE_VERSION = '0.1.0';
+
 // The tuned line, written by npm run tune: the layout parameters the genetic search found clearest for this diagram,
-// so it is drawn the same way every time without searching again. Keys, each once, comma separated:
+// so it is drawn the same way every time without searching again. The version that found it first (v0.1.0), then keys,
+// each once, comma separated:
 //   direction right|down   across on|off   seed N   place simplex|brandes|linear   order nodes|edges|none
 //   cycles greedy|order    layout zones|flat|compound    spacing 0.5..3
 //   rows a+b+c/x+y (rows across the flow of sibling boxes or zones)    span gw+lb    bridge fw
@@ -288,6 +294,7 @@ const TUNED = {
 function parseTuned(text, ln) {
   const t = { line: ln, raw: {} };
   for (const part of text.split(',').map(x => x.trim()).filter(Boolean)) {
+    if (/^v\d+(\.\d+){0,2}$/i.test(part)) { t.version = part.slice(1); continue; }
     const [k, v, extra] = part.split(/\s+/);
     if (!TUNED[k] || v === undefined || extra !== undefined) throw new TraceError(`The tuned line holds key value pairs, comma separated (${Object.keys(TUNED).join(', ')}): "${part}" is not one. It is written by npm run tune: delete the line and tune again`);
     const keepCase = ['rows', 'span', 'bridge'].includes(k);
@@ -381,7 +388,8 @@ async function tuneLayout(src0, measure, ELK, opts = {}) {
     }
     people = next;
   }
-  const line = best.f < before - 0.5 ? tunedText(best.g, cand.spanRow) : '';
+  const found = best.f < before - 0.5 ? tunedText(best.g, cand.spanRow) : '';
+  const line = found && found.replace(/^tuned /, `tuned v${TRACE_VERSION}, `);
   return { line, before, after: line ? best.f : before, tried: cache.size, gens: gen };
 }
 
@@ -629,6 +637,7 @@ function parse(src) {
     }
     if ((m = line.match(/^tuned\b\s*(.*)$/i))) {
       model.tuned = parseTuned(m[1], ln);
+      if (model.tuned.version && model.tuned.version !== TRACE_VERSION) model.parseNotes.push(`Line ${ln}: this tuned line was found by Trace ${model.tuned.version}, and this is Trace ${TRACE_VERSION}, which may draw the diagram differently: tune it again (npm run tune, or the playground's Tune button) for its clearest drawing.`);
       return;
     }
     // the title stands above the drawing, on the left (the owner, December 2026); title "Orders" top-center or
@@ -6512,11 +6521,87 @@ function baseCSS(p, s) {
     `${s}.head{fill:${p.line}}${s}.head-ok{fill:${p.ok}}${s}.head-bad{fill:${p.bad}}${s}.head-muted{fill:${p.soft}}`;
 }
 
+// the weight and slant each text class sets (read from the style itself, so the two never disagree): [classes, weight,
+// italic], a rule of more classes after those of fewer, as CSS weighs them
+function textFaces() {
+  const rules = [];
+  for (const [, sel, body] of baseCSS(PALETTE.light, '').matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    const w = body.match(/font-weight:(\d+)/), it = body.match(/font-style:(\w+)/);
+    if (!w && !it) continue;
+    for (const one of sel.split(',')) {
+      if (!/^(\.[\w-]+)+$/.test(one.trim())) continue;
+      rules.push({ classes: one.trim().slice(1).split('.'), weight: w ? +w[1] : null, italic: it ? it[1] === 'italic' : null });
+    }
+  }
+  return rules.sort((a, b) => a.classes.length - b.classes.length);
+}
+
 // theme 'light' or 'dark' fixes the palette; without one the SVG follows prefers-color-scheme
 function standaloneCSS(theme) {
   if (theme === 'light' || theme === 'dark') return diagramCSS(PALETTE[theme], '');
   return diagramCSS(PALETTE.light, '') + `@media (prefers-color-scheme: dark){${diagramCSS(PALETTE.dark, '')}}`;
 }
+
+// Fonts carried in a standalone SVG, so it is lettered as it was laid out wherever it is opened, offline too: Inter
+// (the font every text is measured in), the hand font of a hand-drawn drawing, JetBrains Mono for code (0.6 em a
+// glyph, as the engine measures code). Only the faces the drawing uses, and in each only the characters it draws with
+// it; the font data comes from the caller (Node: the font files, cut to those characters; a page: Google Fonts).
+
+const ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const decode = t => t.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (all, e) => e[0] !== '#' ? ENTITY[e] ?? all : String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1)));
+const attr = (tag, k) => { const m = tag.match(new RegExp(`\\s${k}="([^"]*)"`)); return m ? m[1] : null; };
+
+// The faces an SVG of the engine draws text with: [{ family, weight, italic, text }], text the characters drawn in it
+function fontFaces(svg) {
+  const rules = textFaces();
+  const root = (svg.match(/<svg\b[^>]*\sclass="([^"]*)"/) || [])[1] || '';
+  const hand = Object.keys(HAND_FONTS).find(f => root.split(/\s+/).includes(handSlug(f)));
+  const base = hand || 'Inter';
+  const faces = new Map(), stack = [];
+  for (const [tok, close, name, rest, txt] of svg.matchAll(/<(\/?)(text|tspan)\b([^>]*)>|<[^>]*>|([^<]+)/g)) {
+    if (name) {
+      if (close) { stack.pop(); continue; }
+      const up = stack[stack.length - 1] || { family: base, weight: 400, italic: false };
+      const cur = { ...up }, cls = (attr(rest, 'class') || '').split(/\s+/);
+      for (const r of rules) if (r.classes.every(c => cls.includes(c))) { if (r.weight !== null) cur.weight = r.weight; if (r.italic !== null) cur.italic = r.italic; }
+      const w = attr(rest, 'font-weight'), st = attr(rest, 'font-style'), fam = attr(rest, 'font-family');
+      if (w) cur.weight = w === 'bold' ? 700 : +w;
+      if (st) cur.italic = st === 'italic';
+      if (fam && /monospace/.test(fam)) cur.family = 'JetBrains Mono';
+      if (!tok.endsWith('/>')) stack.push(cur);
+      continue;
+    }
+    if (txt === undefined || !stack.length) continue;
+    const cur = stack[stack.length - 1], k = `${cur.family}|${cur.weight}|${cur.italic}`;
+    if (!faces.has(k)) faces.set(k, { family: cur.family, weight: cur.weight, italic: cur.italic, chars: new Set() });
+    for (const ch of decode(txt)) if (!/\s/.test(ch) || ch === ' ') faces.get(k).chars.add(ch);
+  }
+  return [...faces.values()].filter(f => f.chars.size).map(f => ({ family: f.family, weight: f.weight, italic: f.italic, text: [...f.chars].sort().join('') }));
+}
+
+// @font-face rules for one family: faces [{ weight, italic, url }] (url a data: URL, or any URL the viewer can reach)
+const fontFaceCSS = (family, faces) => faces.map(f => `@font-face{font-family:'${family}';font-style:${f.italic ? 'italic' : 'normal'};font-weight:${f.weight};src:url(${f.url})}`).join('');
+
+// The SVG with its fonts in it. load(family, faces) gives the @font-face rules for one family (fontFaceCSS), or ''
+// when it has none: that family is then left to the viewer's fonts as before. Async, as a page fetches them.
+async function embedFonts(svg, load) {
+  const byFamily = new Map();
+  for (const f of fontFaces(svg)) { if (!byFamily.has(f.family)) byFamily.set(f.family, []); byFamily.get(f.family).push(f); }
+  let css = '';
+  const got = new Set();
+  for (const [family, faces] of byFamily) {
+    const rules = await load(family, faces);
+    if (rules) { css += rules; got.add(family); }
+  }
+  if (!css) return svg;
+  let out = svg;
+  // the hand font is in the drawing: it is not asked from Google Fonts too
+  out = out.replace(/@import url\('https:\/\/fonts\.googleapis\.com\/css2\?family=([^:&']+)[^']*'\);/g, (all, fam) => got.has(fam.replace(/\+/g, ' ')) ? '' : all);
+  // code is drawn in the font it was measured in when it is there
+  if (got.has('JetBrains Mono')) out = out.replace(/font-family="ui-monospace/g, `font-family="'JetBrains Mono', ui-monospace`);
+  return out.replace(/(<svg\b[^>]*>)/, `$1<style>${css}</style>`);
+}
+
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const r1 = v => Math.round(v * 10) / 10;
@@ -8174,15 +8259,19 @@ async function compile(src, measure, ELK, opts) {
   // one page never share them (a browser draws no arrowhead whose marker sits in a hidden part of the page), and one
   // file always gets the same SVG
   if (!opts || !opts.idPrefix) { let h = 5381; for (let i = 0; i < src.length; i++) h = ((h * 33) ^ src.charCodeAt(i)) >>> 0; opts = { ...(opts || {}), idPrefix: 't' + h.toString(36).slice(0, 5) }; }
+  // opts.lineOffset: lines the caller put before the author's text (a page's Hand-drawn button adds  style hand),
+  // taken off every line number reported, so each names the author's own line
+  const lineOff = (opts && opts.lineOffset) || 0;
+  const own = errors => lineOff ? errors.map(e => ({ ...e, line: e.line - lineOff })) : errors;
   let model = parse(src);
-  if (model.errors.length) return { model, errors: model.errors };
+  if (model.errors.length) return { model, errors: own(model.errors) };
   if (!model.nodes.size) return { model, errors: [], empty: true };
   const noteErrors = model.annotations.filter(a => a.target).map(a => {
     if (a.target.id) return model.nodes.has(a.target.id) || model.frames.has(a.target.id) ? null : { line: a.line, msg: `There is no node or zone called ${a.target.id} for this note: write the name of a node, a zone, or a link (note api -> db : text)` };
     const [p, q] = a.target.link;
     return model.edges.some(e => (e.a === p && e.b === q) || (e.a === q && e.b === p)) ? null : { line: a.line, msg: `There is no link between ${p} and ${q} for this note: write a link that is in the diagram, or name a node (note ${p} : text)` };
   }).filter(Boolean);
-  if (noteErrors.length) return { model, errors: noteErrors };
+  if (noteErrors.length) return { model, errors: own(noteErrors) };
   const prepare = async model => {
     for (const k of model.keys) k._tw = measure(k.text, FONT_NOTE);
     const failed = await loadIcons(model, opts && opts.loadIcon);
@@ -8229,7 +8318,8 @@ async function compile(src, measure, ELK, opts) {
   }
   rm.head = measureHead(model, rm, measure);
   rm.annot = layoutNotes(model, rm, measure);
-  return { model, rm, errors: [], warnings: [...iconsFailed.map(n => `Could not load the icon "${n}" (offline?), drawn without it.`), ...(model.parseNotes || []), ...(rm.notes || []), ...(model.alignNotes || []), ...(model.tree && !isTree(model) ? ['tree: this diagram is not a hierarchy (one root, every node with one parent at most, no decision, no reversed or self link, four nodes or more), so it is drawn as usual'] : [])], svg: render(rm, opts), standalone: theme => render(rm, { ...opts, standalone: true, theme: typeof theme === 'string' ? theme : null }) };
+  const warnings = [...iconsFailed.map(n => `Could not load the icon "${n}" (offline?), drawn without it.`), ...(model.parseNotes || []), ...(rm.notes || []), ...(model.alignNotes || []), ...(model.tree && !isTree(model) ? ['tree: this diagram is not a hierarchy (one root, every node with one parent at most, no decision, no reversed or self link, four nodes or more), so it is drawn as usual'] : [])].map(w => lineOff ? w.replace(/^Line (\d+):/, (all, n) => `Line ${n - lineOff}:`) : w);
+  return { model, rm, errors: [], warnings, svg: render(rm, opts), standalone: theme => render(rm, { ...opts, standalone: true, theme: typeof theme === 'string' ? theme : null }) };
 }
 
-if (typeof module !== 'undefined') module.exports = { measureText, drawingCost, drawingFaults, simplifyPts, labelBox, onOwnLink, anyCross, tuneLayout, withoutTuned, withTuned, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };
+if (typeof module !== 'undefined') module.exports = { HAND_FONTS, TRACE_VERSION, embedFonts, fontFaceCSS, fontFaces, measureText, drawingCost, drawingFaults, simplifyPts, labelBox, onOwnLink, anyCross, tuneLayout, withoutTuned, withTuned, parse, layout, render, compile, diagramCSS, standaloneCSS, PALETTE, FONT_NAME, FONT_NOTE, withIcon };

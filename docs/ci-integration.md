@@ -50,7 +50,12 @@ node tools/render-all.js --root docs            # draws every .trace under docs,
 node tools/render-all.js --root docs --check    # writes nothing; exits 3 when an image is missing or out of date
 node tools/render-all.js --root docs --png      # name.png instead of name.svg
 node tools/render-all.js --root docs --dark     # drawn for a dark page (or --light)
+node tools/render-all.js --root docs --no-embed-fonts   # SVGs lettered by the reader's fonts (smaller files)
 ```
+
+An SVG carries the faces of Inter it uses (and the hand font of a hand-drawn diagram, and JetBrains Mono for code),
+each cut to the characters it draws, so it reads the same on a machine without them, offline too. That adds about
+10 to 20 KB to a drawing; `--no-embed-fonts` leaves it out.
 
 It prints the path of each file it wrote on stdout, and everything else on stderr. In the Trace repository,
 `npm run render:docs` is the same command, but it exists only inside the Trace repository. `--root` must be a subfolder: the GitLab job only starts when a changed file
@@ -273,8 +278,8 @@ site instead of jsDelivr, and leaves out the Google Fonts links, so the page use
 icons and logos Trace bundles are drawn offline; an icon outside the bundled set is fetched from a CDN when a diagram
 asks for it, and is missing on a network that blocks it.
 
-The comparison page is not part of the site: it draws Mermaid live from a CDN, and Mermaid is not a dependency of
-this project. `npm run build:compare` builds it for a browser that can reach one. To try the site on your machine,
+The comparison page is not part of the site: it draws Mermaid live from a CDN (Mermaid is only a dev dependency of
+this project, for scoring its drawings). `npm run build:compare` builds it for a browser that can reach one. To try the site on your machine,
 run `npm run build:pages` (it writes `public/`) and serve that folder with any static server.
 
 ## GitHub Pages
