@@ -1,4 +1,4 @@
-import { crossSeg, overlapsLinks, simplifyPts } from '../geometry.mjs';
+import { crossSeg, linkIndex, simplifyPts } from '../geometry.mjs';
 import { drawingCost } from '../score.mjs';
 
 
@@ -66,6 +66,8 @@ function mergeHubs(rm, MIN = 5) {
     // the bus stands where the branches are short: just past the sources, as near to them as a free place allows
     const build = (busM, zj) => {
       const res = new Map(), taken = [];      // taken: runs across toward the bus already planned {c, m1, m2}
+      // (the other links stay where they are while a bus is planned: indexed once for every path tried)
+      const others = linkIndex(rm, new Set(ok.map(x => x.r)));
       const inflated = (a, b, skip, g) => rm.nodes.some(n => n.x !== undefined && !skip.has(n.id) && Math.min(a.x, b.x) < n.x + n.w + g && n.x - g < Math.max(a.x, b.x) && Math.min(a.y, b.y) < n.y + n.h + g && n.y - g < Math.max(a.y, b.y));
       const bounds = rm.nodes.filter(n => n.x !== undefined);
       const cLo = Math.min(...bounds.map(n => vert ? n.x : n.y)) - 8, cHi = Math.max(...bounds.map(n => vert ? n.x + n.w : n.y + n.h)) + 8;
@@ -75,7 +77,7 @@ function mergeHubs(rm, MIN = 5) {
         for (let i = Math.max(1, head.length); i < path.length; i++) if (hits(path[i - 1], path[i], skip)) return null;
         // nor on another link (the links of this group share the bus, that is the point)
         // (7px: two links side by side closer than that read as one; another bus's line included)
-        if (overlapsLinks(rm, path, new Set(ok.map(x => x.r)), 7)) return null;
+        if (others.overlaps(path, 7)) return null;
         // nor beside another branch of its own bus, closer than 7px, before the bus line: two branches side by side
         // read as one (on the bus line and the trunk they share one line, on purpose; the members of a zone share
         // their zone's line exactly)
@@ -143,12 +145,14 @@ function mergeHubs(rm, MIN = 5) {
         for (let off = 12; off <= 60; off += 8) {
           const mj = M(a0) + dir * off;
           if ((busM - mj) * dir < 12) break;
+          // (the step out of the box is the same for every lane: when a box is in its way, no lane is tried)
+          if (inflated(a0, mk(mj, C(a0)), skip, 0)) continue;
           for (let c = Math.ceil(cLo / 4) * 4; c <= cHi; c += 4) {
             if (Math.abs(c - C(a0)) < 6) continue;
             const cost = Math.abs(c - C(a0)) + off * 0.5;
             if (best && cost >= best.cost) continue;
             const p1 = mk(mj, C(a0)), p2 = mk(mj, c), p3 = mk(busM, c);
-            if (inflated(a0, p1, skip, 0) || inflated(p1, p2, skip, 8) || inflated(p2, p3, skip, 8)) continue;
+            if (inflated(p1, p2, skip, 8) || inflated(p2, p3, skip, 8)) continue;
             if (!lane(c, mj, busM) || !borderOk(c, mj, busM)) continue;
             const got = tryPath(it, [a0, p1, p2], c);
             if (got) best = { cost, got, c, mj };

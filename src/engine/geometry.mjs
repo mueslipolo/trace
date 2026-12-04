@@ -45,6 +45,43 @@ function overlapsLinks(rm, path, skip, near = 4) {
   return false;
 }
 
+// overlapsLinks for many paths against links that do not move meanwhile: their stretches sorted by where they lie,
+// level ones by their height and upright ones by their x, so each test looks only at those within reach (the same
+// answers: a stretch shorter than half a pixel both ways is level and upright, as in overlapSeg)
+function linkIndex(rm, skip) {
+  const H = [], V = [], P = [];
+  for (const o of rm.edges) {
+    if (skip.has(o) || !o.pts || o.e.rail || o.e.lifeline || o.e.divider) continue;
+    for (let j = 1; j < o.pts.length; j++) {
+      const c = o.pts[j - 1], d = o.pts[j], h = Math.abs(c.y - d.y) < 0.5, v = Math.abs(c.x - d.x) < 0.5;
+      if (h) H.push([c.y, c, d]);
+      if (v) V.push([c.x, c, d]);
+      if (v && !h) P.push([c, d]);
+    }
+  }
+  H.sort((p, q) => p[0] - q[0]); V.sort((p, q) => p[0] - q[0]);
+  // the first entry at or above k
+  const from = (L, k) => { let lo = 0, hi = L.length; while (lo < hi) { const m = (lo + hi) >> 1; if (L[m][0] < k) lo = m + 1; else hi = m; } return lo; };
+  const any = (L, a, b, near, A) => {
+    for (let i = from(L, (A === 'x' ? a.y : a.x) - near); i < L.length && L[i][0] <= (A === 'x' ? a.y : a.x) + near; i++)
+      if (overlapSeg(a, b, L[i][1], L[i][2], near)) return true;
+    return false;
+  };
+  return {
+    overlaps(path, near = 4) {
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1], b = path[i], h = Math.abs(a.y - b.y) < 0.5, v = Math.abs(a.x - b.x) < 0.5;
+        // (level against level, upright against upright; a point against a level stretch as level, against an upright
+        // one that is not level as upright)
+        if (h && any(H, a, b, near, 'x')) return true;
+        if (v && !h && any(V, a, b, near, 'y')) return true;
+        if (v && h && P.some(([c, d]) => overlapSeg(a, b, c, d, near))) return true;
+      }
+      return false;
+    },
+  };
+}
+
 function simplifyPts(pts) {
   const o = [{ ...pts[0] }];
   for (let i = 1; i < pts.length - 1; i++) {
@@ -58,4 +95,4 @@ function simplifyPts(pts) {
   o.push({ ...pts[pts.length - 1] });
   return o;
 }
-export { anyCross, crossSeg, crossingsWith, overlapSeg, overlapsLinks, simplifyPts };
+export { anyCross, crossSeg, crossingsWith, linkIndex, overlapSeg, overlapsLinks, simplifyPts };

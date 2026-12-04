@@ -85,13 +85,29 @@ function reorderEnds(rm) {
       const now = score(ends.map(e => e.r.pts));
       if (!now) continue;
       let best = null;
+      // (each link moved to each place, and each pair of them, comes back in many orders: what it costs is worked out
+      // once; the same counts as scoring every order afresh)
+      const one = new Map(), two = new Map();
+      const at = (k, pos, near) => {
+        const key = k + '|' + pos + '|' + near;
+        let v = one.get(key);
+        if (!v) {
+          const e = ends[k], q = moved(e, pos, near), own = e.r.pts;
+          // nor turn right against a box where it did not
+          const ok = orthogonal(q) && !(q !== own && hitsNode(q, e.r) && !hitsNode(own, e.r)) && !(q !== own && turnsAtBox(rm, e.r, q) && !turnsAtBox(rm, e.r, own));
+          v = { key, q, ok, c: ok ? others.reduce((t, o) => t + cross(q, o.pts), 0) : 0 };
+          one.set(key, v);
+        }
+        return v;
+      };
+      const pair = (u, w) => { const key = u.key + '/' + w.key; let v = two.get(key); if (v === undefined) two.set(key, v = cross(u.q, w.q)); return v; };
       for (const perm of perms(slots)) for (const near of [false, true]) {
-        const sets = ends.map((e, k) => moved(e, perm[k], near));
-        if (sets.some(q => !orthogonal(q))) continue;
-        if (sets.some((q, k) => q !== ends[k].r.pts && hitsNode(q, ends[k].r) && !hitsNode(ends[k].r.pts, ends[k].r))) continue;
-        // nor turn right against a box where it did not
-        if (sets.some((q, k) => q !== ends[k].r.pts && turnsAtBox(rm, ends[k].r, q) && !turnsAtBox(rm, ends[k].r, ends[k].r.pts))) continue;
-        const c = score(sets), bends = sets.reduce((t, q) => t + q.length, 0);
+        const got = ends.map((e, k) => at(k, perm[k], near));
+        if (got.some(g => !g.ok)) continue;
+        const sets = got.map(g => g.q);
+        let c = 0;
+        for (let a = 0; a < got.length; a++) { c += got[a].c; for (let b = a + 1; b < got.length; b++) c += 3 * pair(got[a], got[b]); }
+        const bends = sets.reduce((t, q) => t + q.length, 0);
         if (c < now && (!best || c < best.c || (c === best.c && bends < best.bends))) best = { c, bends, sets };
       }
       if (best) ends.forEach((e, k) => { e.r.pts = best.sets[k]; });

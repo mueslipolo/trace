@@ -210,6 +210,9 @@ function rerouteBlocked(rm, force, siblingsOnly) {
     let best = null;
     while (heap.size()) {
       const id = heap.take(), c = heap.cost;
+      // (every state still to come costs at least c, and every move adds to it: once c reaches the best route found,
+      // none can be cheaper, nor change the way back along it)
+      if (best && c >= best.c) break;
       if (c > dist[id]) continue;
       const k = id >> 2, d = id & 3, i = Math.floor(k / NY), j = k % NY;
       if (goals.has(k)) {

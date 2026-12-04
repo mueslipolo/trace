@@ -2043,6 +2043,9 @@ function rerouteBlocked(rm, force, siblingsOnly) {
     let best = null;
     while (heap.size()) {
       const id = heap.take(), c = heap.cost;
+      // (every state still to come costs at least c, and every move adds to it: once c reaches the best route found,
+      // none can be cheaper, nor change the way back along it)
+      if (best && c >= best.c) break;
       if (c > dist[id]) continue;
       const k = id >> 2, d = id & 3, i = Math.floor(k / NY), j = k % NY;
       if (goals.has(k)) {
@@ -2222,13 +2225,29 @@ function reorderEnds(rm) {
       const now = score(ends.map(e => e.r.pts));
       if (!now) continue;
       let best = null;
+      // (each link moved to each place, and each pair of them, comes back in many orders: what it costs is worked out
+      // once; the same counts as scoring every order afresh)
+      const one = new Map(), two = new Map();
+      const at = (k, pos, near) => {
+        const key = k + '|' + pos + '|' + near;
+        let v = one.get(key);
+        if (!v) {
+          const e = ends[k], q = moved(e, pos, near), own = e.r.pts;
+          // nor turn right against a box where it did not
+          const ok = orthogonal(q) && !(q !== own && hitsNode(q, e.r) && !hitsNode(own, e.r)) && !(q !== own && turnsAtBox(rm, e.r, q) && !turnsAtBox(rm, e.r, own));
+          v = { key, q, ok, c: ok ? others.reduce((t, o) => t + cross(q, o.pts), 0) : 0 };
+          one.set(key, v);
+        }
+        return v;
+      };
+      const pair = (u, w) => { const key = u.key + '/' + w.key; let v = two.get(key); if (v === undefined) two.set(key, v = cross(u.q, w.q)); return v; };
       for (const perm of perms(slots)) for (const near of [false, true]) {
-        const sets = ends.map((e, k) => moved(e, perm[k], near));
-        if (sets.some(q => !orthogonal(q))) continue;
-        if (sets.some((q, k) => q !== ends[k].r.pts && hitsNode(q, ends[k].r) && !hitsNode(ends[k].r.pts, ends[k].r))) continue;
-        // nor turn right against a box where it did not
-        if (sets.some((q, k) => q !== ends[k].r.pts && turnsAtBox(rm, ends[k].r, q) && !turnsAtBox(rm, ends[k].r, ends[k].r.pts))) continue;
-        const c = score(sets), bends = sets.reduce((t, q) => t + q.length, 0);
+        const got = ends.map((e, k) => at(k, perm[k], near));
+        if (got.some(g => !g.ok)) continue;
+        const sets = got.map(g => g.q);
+        let c = 0;
+        for (let a = 0; a < got.length; a++) { c += got[a].c; for (let b = a + 1; b < got.length; b++) c += 3 * pair(got[a], got[b]); }
+        const bends = sets.reduce((t, q) => t + q.length, 0);
         if (c < now && (!best || c < best.c || (c === best.c && bends < best.bends))) best = { c, bends, sets };
       }
       if (best) ends.forEach((e, k) => { e.r.pts = best.sets[k]; });
@@ -2354,6 +2373,8 @@ function mergeHubs(rm, MIN = 5) {
     // the bus stands where the branches are short: just past the sources, as near to them as a free place allows
     const build = (busM, zj) => {
       const res = new Map(), taken = [];      // taken: runs across toward the bus already planned {c, m1, m2}
+      // (the other links stay where they are while a bus is planned: indexed once for every path tried)
+      const others = linkIndex(rm, new Set(ok.map(x => x.r)));
       const inflated = (a, b, skip, g) => rm.nodes.some(n => n.x !== undefined && !skip.has(n.id) && Math.min(a.x, b.x) < n.x + n.w + g && n.x - g < Math.max(a.x, b.x) && Math.min(a.y, b.y) < n.y + n.h + g && n.y - g < Math.max(a.y, b.y));
       const bounds = rm.nodes.filter(n => n.x !== undefined);
       const cLo = Math.min(...bounds.map(n => vert ? n.x : n.y)) - 8, cHi = Math.max(...bounds.map(n => vert ? n.x + n.w : n.y + n.h)) + 8;
@@ -2363,7 +2384,7 @@ function mergeHubs(rm, MIN = 5) {
         for (let i = Math.max(1, head.length); i < path.length; i++) if (hits(path[i - 1], path[i], skip)) return null;
         // nor on another link (the links of this group share the bus, that is the point)
         // (7px: two links side by side closer than that read as one; another bus's line included)
-        if (overlapsLinks(rm, path, new Set(ok.map(x => x.r)), 7)) return null;
+        if (others.overlaps(path, 7)) return null;
         // nor beside another branch of its own bus, closer than 7px, before the bus line: two branches side by side
         // read as one (on the bus line and the trunk they share one line, on purpose; the members of a zone share
         // their zone's line exactly)
@@ -2431,12 +2452,14 @@ function mergeHubs(rm, MIN = 5) {
         for (let off = 12; off <= 60; off += 8) {
           const mj = M(a0) + dir * off;
           if ((busM - mj) * dir < 12) break;
+          // (the step out of the box is the same for every lane: when a box is in its way, no lane is tried)
+          if (inflated(a0, mk(mj, C(a0)), skip, 0)) continue;
           for (let c = Math.ceil(cLo / 4) * 4; c <= cHi; c += 4) {
             if (Math.abs(c - C(a0)) < 6) continue;
             const cost = Math.abs(c - C(a0)) + off * 0.5;
             if (best && cost >= best.cost) continue;
             const p1 = mk(mj, C(a0)), p2 = mk(mj, c), p3 = mk(busM, c);
-            if (inflated(a0, p1, skip, 0) || inflated(p1, p2, skip, 8) || inflated(p2, p3, skip, 8)) continue;
+            if (inflated(p1, p2, skip, 8) || inflated(p2, p3, skip, 8)) continue;
             if (!lane(c, mj, busM) || !borderOk(c, mj, busM)) continue;
             const got = tryPath(it, [a0, p1, p2], c);
             if (got) best = { cost, got, c, mj };
@@ -5990,6 +6013,43 @@ function overlapsLinks(rm, path, skip, near = 4) {
     for (let i = 1; i < path.length; i++) for (let j = 1; j < o.pts.length; j++) if (overlapSeg(path[i - 1], path[i], o.pts[j - 1], o.pts[j], near)) return true;
   }
   return false;
+}
+
+// overlapsLinks for many paths against links that do not move meanwhile: their stretches sorted by where they lie,
+// level ones by their height and upright ones by their x, so each test looks only at those within reach (the same
+// answers: a stretch shorter than half a pixel both ways is level and upright, as in overlapSeg)
+function linkIndex(rm, skip) {
+  const H = [], V = [], P = [];
+  for (const o of rm.edges) {
+    if (skip.has(o) || !o.pts || o.e.rail || o.e.lifeline || o.e.divider) continue;
+    for (let j = 1; j < o.pts.length; j++) {
+      const c = o.pts[j - 1], d = o.pts[j], h = Math.abs(c.y - d.y) < 0.5, v = Math.abs(c.x - d.x) < 0.5;
+      if (h) H.push([c.y, c, d]);
+      if (v) V.push([c.x, c, d]);
+      if (v && !h) P.push([c, d]);
+    }
+  }
+  H.sort((p, q) => p[0] - q[0]); V.sort((p, q) => p[0] - q[0]);
+  // the first entry at or above k
+  const from = (L, k) => { let lo = 0, hi = L.length; while (lo < hi) { const m = (lo + hi) >> 1; if (L[m][0] < k) lo = m + 1; else hi = m; } return lo; };
+  const any = (L, a, b, near, A) => {
+    for (let i = from(L, (A === 'x' ? a.y : a.x) - near); i < L.length && L[i][0] <= (A === 'x' ? a.y : a.x) + near; i++)
+      if (overlapSeg(a, b, L[i][1], L[i][2], near)) return true;
+    return false;
+  };
+  return {
+    overlaps(path, near = 4) {
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1], b = path[i], h = Math.abs(a.y - b.y) < 0.5, v = Math.abs(a.x - b.x) < 0.5;
+        // (level against level, upright against upright; a point against a level stretch as level, against an upright
+        // one that is not level as upright)
+        if (h && any(H, a, b, near, 'x')) return true;
+        if (v && !h && any(V, a, b, near, 'y')) return true;
+        if (v && h && P.some(([c, d]) => overlapSeg(a, b, c, d, near))) return true;
+      }
+      return false;
+    },
+  };
 }
 
 function simplifyPts(pts) {

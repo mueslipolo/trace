@@ -43,6 +43,11 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
    longer searches for a detour or a second look that could not be short enough to be kept. Held-out set 60s to 48s,
    output identical. Left to decide: alignJogs, reorderEnds and spreadEnds lower the held-out cost when switched off;
    squareUp and alignTitleEdges change pictures the score does not see.
+   Then, output identical again: mergeHubs checks its bus paths against an index of the other links, and tests a
+   lane's first step once; reorderEnds costs each moved end and each pair once, not once per order; the router's
+   search stops once no cheaper route can come. Held-out set 48s to 37s (Mermaid: 2.2s). ELK is now a third of the
+   time; Trace's own placing under 1%. Judging tries before tidying them (before any tidy-up, or after the cheap steps
+   only) raised the held-out cost at every margin, and was dropped.
 9. The layout in a Web Worker in the pages.
 10. The held-out set grown to about 60 diagrams.
 11. Tidy-up steps that no longer earn their place proposed for removal (`TRACE_SKIP`), each approved by the owner.
