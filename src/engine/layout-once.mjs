@@ -398,7 +398,6 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
         if (it.span || (it.cols && it.ports && it.ports.length)) { en.ports = it.ports; en.layoutOptions = { 'elk.portConstraints': 'FIXED_POS' }; }
         if (it.kind === 'junction' && it.ports.length) { en.ports = it.ports; en.layoutOptions = { 'elk.portConstraints': 'FIXED_SIDE', 'elk.spacing.portPort': '14' }; }
         if (markIsland(it)) en.layoutOptions = { ...(en.layoutOptions || {}), 'elk.layered.layering.layerConstraint': 'LAST' };
-        if (it.layerFirst) en.layoutOptions = { ...(en.layoutOptions || {}), 'elk.layered.layering.layerConstraint': 'FIRST' };
         out.push(en);
       }
       else if ((it.type === 'frame' && FLAT) || it.type === 'lane') { out.push(...build(it)); }
@@ -763,7 +762,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
           const bar = it.kind === 'junction' && it.ports.length;
           en.layoutOptions = { ...part, ...(fixed ? { 'elk.portConstraints': 'FIXED_POS' } : {}), ...(bar ? { 'elk.portConstraints': 'FIXED_SIDE', 'elk.spacing.portPort': '14' } : {}), ...(markIsland(it) && !isLane ? { 'elk.layered.layering.layerConstraint': 'LAST' } : {}),
             ...(it.junction && !isLane ? { 'elk.layered.layering.layerConstraint': it.junction === 'last' ? 'LAST' : 'FIRST' } : {}),
-            ...(!isLane && (bridgeFirst(it, model) || it.layerFirst) ? { 'elk.layered.layering.layerConstraint': 'FIRST' } : {}) };
+            ...(!isLane && bridgeFirst(it, model) ? { 'elk.layered.layering.layerConstraint': 'FIRST' } : {}) };
           if (fixed || bar) en.ports = it.ports;
           children.push(en);
         } else if (it.type === 'group') {

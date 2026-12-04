@@ -26,7 +26,7 @@ import { alignJogs } from './tidy/alignJogs.mjs';
 import { roomForTitles } from './tidy/roomForTitles.mjs';
 import { alignTitleEdges } from './tidy/alignTitleEdges.mjs';
 import { sameTitleCorners } from './tidy/sameTitleCorners.mjs';
-import { alongBorders, drawingCost, drawingFaults, labelBlocked, restoreDrawing, snapshotDrawing } from './score.mjs';
+import { drawingCost, drawingFaults, labelBlocked, restoreDrawing, snapshotDrawing } from './score.mjs';
 
 
 // The tidy-up runs on the layout that was chosen, after the choice: it changes the number of points in a
@@ -169,24 +169,6 @@ async function layout(model, measure, ELK, opts) {
         rm = await run();
       }
     }
-    // an external service (a box outside every zone that only receives links, one of them at least from inside a zone)
-    // stands below everything that links to it, its links running the length of the zones to reach it: it is tried at
-    // the top instead (ELK's first layer, its links drawn up to it), kept when the drawing is clearer by its own cost.
-    // The last choice made, so the two drawings it compares are finished ones (the zones' arrangement and the labels'
-    // layers above are kept as chosen)
-    if (!off.has('external') && model.frames.size) {
-      const inZone = id => { for (let p = model.nodes.get(id) && model.nodes.get(id).parent; p; p = p.parent) if (p.type === 'frame') return true; return false; };
-      const ext = [...model.nodes.values()].filter(n => n.parent === model.root && !n.cols && n.kind !== 'junction' && !n.span &&
-        !model.edges.some(e => e.a === n.id && e.b !== n.id) && model.edges.some(e => e.b === n.id && !e.rail && inZone(e.a)));
-      if (ext.length) {
-        const c0 = drawingCost(rm), b0 = alongBorders(rm);
-        for (const n of ext) n.layerFirst = true;
-        const top = await run();
-        // (nor one with more links running along a zone border: its links climbing the length of the zones to it)
-        if (drawingCost(top) < c0 && alongBorders(top) <= b0) rm = top;
-        else { for (const n of ext) n.layerFirst = false; rm = await run(); }
-      }
-    }
     return rm;
   };
   // labels given to ELK upright (links side by side between two boxes, layoutRun) change ELK's input, and so every
@@ -198,16 +180,14 @@ async function layout(model, measure, ELK, opts) {
     const pair = new Map();
     for (const e of model.edges) if (e.label && !e.rail && e.a !== e.b && !e.aCol && !e.bCol) { const k = [e.a, e.b].sort().join('|'); pair.set(k, (pair.get(k) || 0) + 1); }
     if (!flowH && !off.has('upright') && [...pair.values()].some(c => c >= 2)) {
-      const c0 = drawingCost(rm), keep = { across: model.partsAcross, layers: new Set(model.edges.filter(e => e.labelLayer)), first: [...model.nodes.values()].filter(n => n.layerFirst) };
+      const c0 = drawingCost(rm), keep = { across: model.partsAcross, layers: new Set(model.edges.filter(e => e.labelLayer)) };
       model.noUpright = true; model.partsAcross = false;
       for (const e of model.edges) e.labelLayer = false;
-      for (const n of model.nodes.values()) n.layerFirst = false;
       const flat = await decide();
       if (drawingCost(flat) < c0) rm = flat;
       else {
         model.noUpright = false; model.partsAcross = keep.across;
         for (const e of model.edges) e.labelLayer = keep.layers.has(e);
-        for (const n of model.nodes.values()) n.layerFirst = keep.first.includes(n);
         rm = await run();
       }
     }

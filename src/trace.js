@@ -1899,6 +1899,12 @@ function rerouteBlocked(rm, force, siblingsOnly) {
       const st = sts.find(c => c && !endOnBorder(rm, S, c[0]) && !endOnBorder(rm, T, c[1]));
       if (st && !others.some(b => segHits(st[0], st[1], b, 4))) { r.pts = st; continue; }
     }
+    // no route from S to T is shorter than the gap between them, with a bend when they share no row or column: a
+    // detour (kept only at 0.8 of its length) or a link crossing its siblings (kept only when no longer) that cannot
+    // be that short is not searched for (the same drawings, with the search they would refuse left out)
+    const gapX = Math.max(0, S.x - T.x - T.w, T.x - S.x - S.w), gapY = Math.max(0, S.y - T.y - T.h, T.y - S.y - S.h);
+    const least = gapX + gapY + (gapX > 0 && gapY > 0 ? 60 : 0);
+    if ((detour && least > curCost * 0.8 + 0.01) || (sibling && least > curCost + 0.01)) continue;
     // where it leaves: as it did, a short way straight out of its side
     let p0 = r.pts[0];
     const sideOf = (b, p) => Math.abs(p.x - b.x) < 2 ? [-1, 0] : Math.abs(p.x - b.x - b.w) < 2 ? [1, 0] : Math.abs(p.y - b.y) < 2 ? [0, -1] : [0, 1];
@@ -3494,24 +3500,6 @@ async function layout(model, measure, ELK, opts) {
         rm = await run();
       }
     }
-    // an external service (a box outside every zone that only receives links, one of them at least from inside a zone)
-    // stands below everything that links to it, its links running the length of the zones to reach it: it is tried at
-    // the top instead (ELK's first layer, its links drawn up to it), kept when the drawing is clearer by its own cost.
-    // The last choice made, so the two drawings it compares are finished ones (the zones' arrangement and the labels'
-    // layers above are kept as chosen)
-    if (!off.has('external') && model.frames.size) {
-      const inZone = id => { for (let p = model.nodes.get(id) && model.nodes.get(id).parent; p; p = p.parent) if (p.type === 'frame') return true; return false; };
-      const ext = [...model.nodes.values()].filter(n => n.parent === model.root && !n.cols && n.kind !== 'junction' && !n.span &&
-        !model.edges.some(e => e.a === n.id && e.b !== n.id) && model.edges.some(e => e.b === n.id && !e.rail && inZone(e.a)));
-      if (ext.length) {
-        const c0 = drawingCost(rm), b0 = alongBorders(rm);
-        for (const n of ext) n.layerFirst = true;
-        const top = await run();
-        // (nor one with more links running along a zone border: its links climbing the length of the zones to it)
-        if (drawingCost(top) < c0 && alongBorders(top) <= b0) rm = top;
-        else { for (const n of ext) n.layerFirst = false; rm = await run(); }
-      }
-    }
     return rm;
   };
   // labels given to ELK upright (links side by side between two boxes, layoutRun) change ELK's input, and so every
@@ -3523,16 +3511,14 @@ async function layout(model, measure, ELK, opts) {
     const pair = new Map();
     for (const e of model.edges) if (e.label && !e.rail && e.a !== e.b && !e.aCol && !e.bCol) { const k = [e.a, e.b].sort().join('|'); pair.set(k, (pair.get(k) || 0) + 1); }
     if (!flowH && !off.has('upright') && [...pair.values()].some(c => c >= 2)) {
-      const c0 = drawingCost(rm), keep = { across: model.partsAcross, layers: new Set(model.edges.filter(e => e.labelLayer)), first: [...model.nodes.values()].filter(n => n.layerFirst) };
+      const c0 = drawingCost(rm), keep = { across: model.partsAcross, layers: new Set(model.edges.filter(e => e.labelLayer)) };
       model.noUpright = true; model.partsAcross = false;
       for (const e of model.edges) e.labelLayer = false;
-      for (const n of model.nodes.values()) n.layerFirst = false;
       const flat = await decide();
       if (drawingCost(flat) < c0) rm = flat;
       else {
         model.noUpright = false; model.partsAcross = keep.across;
         for (const e of model.edges) e.labelLayer = keep.layers.has(e);
-        for (const n of model.nodes.values()) n.layerFirst = keep.first.includes(n);
         rm = await run();
       }
     }
@@ -3918,8 +3904,8 @@ async function chooseLayout(model, measure, ELK, tidy) {
   // the same question asked again (a drawing drawn again once a try is undone) gets the same answer without the
   // candidates being judged again: the choice is remembered by what the layout depends on
   const sig = it => it.type === 'lane' ? '[' + it.axis + ':' + it.items.map(sig).join(',') + ']' : it.id || it.type;
-  // (and everything else the layout's input depends on: labels given upright, boxes held in the first layer)
-  const key = tidy && JSON.stringify([!!model.partsAcross, model.edges.filter(e => e.labelLayer).map(e => e.i), model.root.items.map(sig), !!model.noUpright, [...model.nodes.values()].filter(n => n.layerFirst).map(n => n.id)]);
+  // (and everything else the layout's input depends on: labels given upright)
+  const key = tidy && JSON.stringify([!!model.partsAcross, model.edges.filter(e => e.labelLayer).map(e => e.i), model.root.items.map(sig), !!model.noUpright]);
   const memo = CHOICE_CACHE.get(model) || new Map();
   CHOICE_CACHE.set(model, memo);
   if (key && memo.has(key)) { const c = memo.get(key); return layoutOnce(model, measure, ELK, modes[c.m][0], modes[c.m][1], modes[c.m][2], c.cyc); }
@@ -4481,7 +4467,6 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
         if (it.span || (it.cols && it.ports && it.ports.length)) { en.ports = it.ports; en.layoutOptions = { 'elk.portConstraints': 'FIXED_POS' }; }
         if (it.kind === 'junction' && it.ports.length) { en.ports = it.ports; en.layoutOptions = { 'elk.portConstraints': 'FIXED_SIDE', 'elk.spacing.portPort': '14' }; }
         if (markIsland(it)) en.layoutOptions = { ...(en.layoutOptions || {}), 'elk.layered.layering.layerConstraint': 'LAST' };
-        if (it.layerFirst) en.layoutOptions = { ...(en.layoutOptions || {}), 'elk.layered.layering.layerConstraint': 'FIRST' };
         out.push(en);
       }
       else if ((it.type === 'frame' && FLAT) || it.type === 'lane') { out.push(...build(it)); }
@@ -4846,7 +4831,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
           const bar = it.kind === 'junction' && it.ports.length;
           en.layoutOptions = { ...part, ...(fixed ? { 'elk.portConstraints': 'FIXED_POS' } : {}), ...(bar ? { 'elk.portConstraints': 'FIXED_SIDE', 'elk.spacing.portPort': '14' } : {}), ...(markIsland(it) && !isLane ? { 'elk.layered.layering.layerConstraint': 'LAST' } : {}),
             ...(it.junction && !isLane ? { 'elk.layered.layering.layerConstraint': it.junction === 'last' ? 'LAST' : 'FIRST' } : {}),
-            ...(!isLane && (bridgeFirst(it, model) || it.layerFirst) ? { 'elk.layered.layering.layerConstraint': 'FIRST' } : {}) };
+            ...(!isLane && bridgeFirst(it, model) ? { 'elk.layered.layering.layerConstraint': 'FIRST' } : {}) };
           if (fixed || bar) en.ports = it.ports;
           children.push(en);
         } else if (it.type === 'group') {
@@ -7800,24 +7785,6 @@ function labelBlocked(rm, r) {
 // The rules a drawing keeps, whatever moved it: no two boxes on top of each other, no zone over a box not its own, no
 // two zones that are not nested on top of each other, no link through a box that is not one of its ends, every
 // stretch of a link horizontal or vertical. A count of each (the same tests as test/layout.test.js).
-// How many stretches of links run along a zone border, closer than 8px for more than 12px, in the middle of their links
-// (the first and last stretch stay on their boxes): a link there reads as part of the border
-/** @param {import('./types').Drawing} rm */
-function alongBorders(rm) {
-  let n = 0;
-  for (const r of rm.edges) {
-    if (!r.pts || r.e.rail || r.e.lifeline || r.e.divider) continue;
-    const q = simplifyPts(r.pts);
-    for (let k = 1; k < q.length - 2; k++) {
-      const a = q[k], b = q[k + 1];
-      for (const f of rm.frames) {
-        if (Math.abs(a.y - b.y) < 0.5) { const ov = Math.min(Math.max(a.x, b.x), f.x + f.w) - Math.max(Math.min(a.x, b.x), f.x); if (ov > 12 && [f.y, f.y + f.h].some(v => Math.abs(a.y - v) < 8)) n++; }
-        else if (Math.abs(a.x - b.x) < 0.5) { const ov = Math.min(Math.max(a.y, b.y), f.y + f.h) - Math.max(Math.min(a.y, b.y), f.y); if (ov > 12 && [f.x, f.x + f.w].some(v => Math.abs(a.x - v) < 8)) n++; }
-      }
-    }
-  }
-  return n;
-}
 // Whether link r, drawn along pts, turns right against its box: its first or last stretch under 10px reads as touching
 // it. A table, a span box and a junction place their links themselves, and the branches of a bus start on its line
 /** @param {import('./types').Drawing} rm */

@@ -66,6 +66,12 @@ function rerouteBlocked(rm, force, siblingsOnly) {
       const st = sts.find(c => c && !endOnBorder(rm, S, c[0]) && !endOnBorder(rm, T, c[1]));
       if (st && !others.some(b => segHits(st[0], st[1], b, 4))) { r.pts = st; continue; }
     }
+    // no route from S to T is shorter than the gap between them, with a bend when they share no row or column: a
+    // detour (kept only at 0.8 of its length) or a link crossing its siblings (kept only when no longer) that cannot
+    // be that short is not searched for (the same drawings, with the search they would refuse left out)
+    const gapX = Math.max(0, S.x - T.x - T.w, T.x - S.x - S.w), gapY = Math.max(0, S.y - T.y - T.h, T.y - S.y - S.h);
+    const least = gapX + gapY + (gapX > 0 && gapY > 0 ? 60 : 0);
+    if ((detour && least > curCost * 0.8 + 0.01) || (sibling && least > curCost + 0.01)) continue;
     // where it leaves: as it did, a short way straight out of its side
     let p0 = r.pts[0];
     const sideOf = (b, p) => Math.abs(p.x - b.x) < 2 ? [-1, 0] : Math.abs(p.x - b.x - b.w) < 2 ? [1, 0] : Math.abs(p.y - b.y) < 2 ? [0, -1] : [0, 1];

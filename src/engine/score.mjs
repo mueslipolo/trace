@@ -43,24 +43,6 @@ function labelBlocked(rm, r) {
 // The rules a drawing keeps, whatever moved it: no two boxes on top of each other, no zone over a box not its own, no
 // two zones that are not nested on top of each other, no link through a box that is not one of its ends, every
 // stretch of a link horizontal or vertical. A count of each (the same tests as test/layout.test.js).
-// How many stretches of links run along a zone border, closer than 8px for more than 12px, in the middle of their links
-// (the first and last stretch stay on their boxes): a link there reads as part of the border
-/** @param {import('./types').Drawing} rm */
-function alongBorders(rm) {
-  let n = 0;
-  for (const r of rm.edges) {
-    if (!r.pts || r.e.rail || r.e.lifeline || r.e.divider) continue;
-    const q = simplifyPts(r.pts);
-    for (let k = 1; k < q.length - 2; k++) {
-      const a = q[k], b = q[k + 1];
-      for (const f of rm.frames) {
-        if (Math.abs(a.y - b.y) < 0.5) { const ov = Math.min(Math.max(a.x, b.x), f.x + f.w) - Math.max(Math.min(a.x, b.x), f.x); if (ov > 12 && [f.y, f.y + f.h].some(v => Math.abs(a.y - v) < 8)) n++; }
-        else if (Math.abs(a.x - b.x) < 0.5) { const ov = Math.min(Math.max(a.y, b.y), f.y + f.h) - Math.max(Math.min(a.y, b.y), f.y); if (ov > 12 && [f.x, f.x + f.w].some(v => Math.abs(a.x - v) < 8)) n++; }
-      }
-    }
-  }
-  return n;
-}
 // Whether link r, drawn along pts, turns right against its box: its first or last stretch under 10px reads as touching
 // it. A table, a span box and a junction place their links themselves, and the branches of a bus start on its line
 /** @param {import('./types').Drawing} rm */
@@ -245,4 +227,4 @@ function drawingCost(rm) {
   const ratio = Math.max(1, W) / Math.max(1, Hh);
   return cost + 8 * Math.max(0, Math.log2(ratio / 3)) + 8 * Math.max(0, Math.log2(0.8 / ratio));
 }
-export { alongBorders, drawingCost, drawingFaults, labelBlocked, placementHinted, restoreDrawing, snapshotDrawing, turnsAtBox };
+export { drawingCost, drawingFaults, labelBlocked, placementHinted, restoreDrawing, snapshotDrawing, turnsAtBox };

@@ -26,7 +26,7 @@ export interface ModelNode extends Item {
   w?: number; h?: number; nameLines?: string[]; noteWritten?: string; noteLines?: string[]; textH?: number; _nameW?: number; padX?: number;
   iconMarkup?: string | null; logoD?: string | null; logoMain?: boolean; logoSmall?: boolean; markW?: number; rx?: number; ry?: number;
   // placed
-  x?: number; y?: number; span?: any; ports?: any[]; layerFirst?: boolean;
+  x?: number; y?: number; span?: any; ports?: any[];
   // a table (data models)
   cols?: { name: string; type?: string; marks: string[] }[]; parentsN?: number; childrenN?: number; headH?: number; rowH?: number; rowTop?: number; footH?: number;
   // a junction (a bus drawn as a bar)

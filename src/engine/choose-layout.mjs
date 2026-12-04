@@ -68,8 +68,8 @@ async function chooseLayout(model, measure, ELK, tidy) {
   // the same question asked again (a drawing drawn again once a try is undone) gets the same answer without the
   // candidates being judged again: the choice is remembered by what the layout depends on
   const sig = it => it.type === 'lane' ? '[' + it.axis + ':' + it.items.map(sig).join(',') + ']' : it.id || it.type;
-  // (and everything else the layout's input depends on: labels given upright, boxes held in the first layer)
-  const key = tidy && JSON.stringify([!!model.partsAcross, model.edges.filter(e => e.labelLayer).map(e => e.i), model.root.items.map(sig), !!model.noUpright, [...model.nodes.values()].filter(n => n.layerFirst).map(n => n.id)]);
+  // (and everything else the layout's input depends on: labels given upright)
+  const key = tidy && JSON.stringify([!!model.partsAcross, model.edges.filter(e => e.labelLayer).map(e => e.i), model.root.items.map(sig), !!model.noUpright]);
   const memo = CHOICE_CACHE.get(model) || new Map();
   CHOICE_CACHE.set(model, memo);
   if (key && memo.has(key)) { const c = memo.get(key); return layoutOnce(model, measure, ELK, modes[c.m][0], modes[c.m][1], modes[c.m][2], c.cyc); }
