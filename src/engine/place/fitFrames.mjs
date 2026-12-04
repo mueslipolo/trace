@@ -1,5 +1,5 @@
 import { labelBox } from '../labels.mjs';
-import { bridgeAhead, frameOfItem } from '../zones.mjs';
+import { bridgeAhead, endOnZoneBorders, followZones, frameOfItem, zoneRects } from '../zones.mjs';
 import { bridgeZone, leafItems } from './compactBridges.mjs';
 
 
@@ -13,6 +13,7 @@ import { bridgeZone, leafItems } from './compactBridges.mjs';
 function fitFrames(rm, model, flowH) {
   const box = new Map(rm.frames.map(fr => [fr.f.id, fr]));
   const PAD = 18;
+  const was = zoneRects(rm);
   for (const fr of [...rm.frames].sort((a, b) => b.depth - a.depth)) {
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
     const add = (x, y, w, h) => { x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x + w); y2 = Math.max(y2, y + h); };
@@ -49,6 +50,9 @@ function fitFrames(rm, model, flowH) {
     // whole title is kept as the zone's tooltip)
     if (!placed) { fr.x = cx1; fr.w = cx2 - cx1; fr.titleFit = Math.max(40, fr.w - 36); }
   }
+  // (a link that ends on a zone itself goes to its new border, or is cut where it meets it)
+  followZones(rm, was);
+  endOnZoneBorders(rm);
 
   const frameOf = frameOfItem;
   const within = (a, b) => { for (let p = a; p; p = p.parent) if (p === b) return true; return false; };

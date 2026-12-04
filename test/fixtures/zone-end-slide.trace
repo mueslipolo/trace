@@ -1,0 +1,19 @@
+# links out of a zone in a row of zones whose tops are lined up (alignRows): the zone slides, and the end on its border with it
+frame host "Node" {
+  frame p1 "Pod" {
+    a1: App
+  }
+  frame ds "Agent" {
+    agent: Agent
+  }
+  frame side "Logging sidecar of the node" {
+    log: Logs
+    log2: Shipper
+  }
+}
+jaeger: Jaeger
+
+a1 -> ds
+ds -> jaeger
+log -> log2
+log2 -> jaeger

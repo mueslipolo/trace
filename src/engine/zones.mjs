@@ -51,4 +51,70 @@ const isReference = e => !!e.bCol && e.a !== e.b;
 // control points (r.bez: a start, then three points per cubic piece) for drawing, and its route (r.pts) is the curve
 // sampled finely, so everything that reads a route (through a box, crossings, labels) reads the curve
 const isDataModel = model => model.edges.length > 0 && model.edges.every(e => e.rail || e.aCol || e.bCol);
-export { bridgeAhead, bridgeFirst, bridgeSide, frameOfItem, isDataModel, isReference, markIsland };
+// A link may end on a zone itself, on its border. A step that moves or resizes zones takes their places first
+// (zoneRects) and, once done, carries each such end from the zone's old border to the same side of its new one
+// (followZones): it keeps its place along the side, or comes 6px inside it when the side no longer reaches it; the
+// stretch from the end only grows or shrinks when it runs across the side, else the end steps from the new border.
+/** @param {import('./types').Drawing} rm */
+function zoneRects(rm) { return new Map(rm.frames.map(fr => [fr, { x: fr.x, y: fr.y, w: fr.w, h: fr.h }])); }
+/**
+ * @param {import('./types').Drawing} rm
+ * @param {Map<any, {x: number, y: number, w: number, h: number}>} was
+ */
+function followZones(rm, was) {
+  const zone = new Map(rm.frames.map(fr => [fr.f.id, fr])), boxes = new Set(rm.nodes.map(n => n.id));
+  for (const r of rm.edges) {
+    if (r.bez || !r.pts || r.pts.length < 2) continue;
+    for (const end of ['a', 'b']) {
+      const id = r.e[end];
+      if (boxes.has(id) || !zone.has(id)) continue;
+      const fr = zone.get(id), o = was.get(fr);
+      if (!o || (o.x === fr.x && o.y === fr.y && o.w === fr.w && o.h === fr.h)) continue;
+      const i = end === 'a' ? 0 : r.pts.length - 1, j = end === 'a' ? 1 : r.pts.length - 2;
+      const p = r.pts[i], q = r.pts[j];
+      /** @type {[string, number, number, string][]} */
+      const sides = [['y', o.y, fr.y, 'x'], ['y', o.y + o.h, fr.y + fr.h, 'x'], ['x', o.x, fr.x, 'y'], ['x', o.x + o.w, fr.x + fr.w, 'y']];
+      const on = sides.find(([k, v]) => Math.abs(p[k] - v) < 1);
+      if (!on) continue;
+      const [k, , now, along] = on;
+      const lo = along === 'x' ? fr.x : fr.y, hi = lo + (along === 'x' ? fr.w : fr.h);
+      const a = p[along] >= lo - 0.5 && p[along] <= hi + 0.5 ? p[along] : Math.min(Math.max(p[along], lo + 6), hi - 6);
+      if (Math.abs(now - p[k]) < 0.5 && Math.abs(a - p[along]) < 0.5) continue;
+      const moved = { [k]: now, [along]: a };
+      const add = Math.abs(a - p[along]) >= 0.5 ? [moved, { [k]: p[k], [along]: a }, p]
+        : Math.abs(q[along] - p[along]) < 0.5 ? [moved] : [moved, p];
+      const fresh = add.map(m => ({ x: m.x, y: m.y }));
+      if (end === 'a') r.pts.splice(0, 1, ...fresh); else r.pts.splice(r.pts.length - 1, 1, ...fresh.reverse());
+    }
+  }
+}
+// A link that ends on a zone ends where it meets the zone's border: one laid out to what the zone holds (the zones
+// drawn round their boxes afterwards, as in the flat layout) runs on inside it, and is cut at the border.
+/** @param {import('./types').Drawing} rm */
+function endOnZoneBorders(rm) {
+  const zone = new Map(rm.frames.map(fr => [fr.f.id, fr])), boxes = new Set(rm.nodes.map(n => n.id));
+  for (const r of rm.edges) {
+    if (r.bez || !r.pts || r.pts.length < 2) continue;
+    for (const end of ['a', 'b']) {
+      const id = r.e[end];
+      if (boxes.has(id) || !zone.has(id)) continue;
+      const fr = zone.get(id);
+      if (!fr.w || !fr.h) continue;
+      const deep = q => q.x > fr.x + 1 && q.x < fr.x + fr.w - 1 && q.y > fr.y + 1 && q.y < fr.y + fr.h - 1;
+      const pts = end === 'a' ? [...r.pts].reverse() : r.pts;
+      if (!deep(pts[pts.length - 1])) continue;
+      // the last point before the route goes in for good, and the stretch from it across the border
+      let m = pts.length - 1;
+      while (m > 0 && deep(pts[m - 1])) m--;
+      if (m === 0) continue;
+      const o = pts[m - 1], q = pts[m];
+      let cut;
+      if (Math.abs(o.x - q.x) < 0.5) cut = { x: q.x, y: o.y < fr.y + 1 ? fr.y : fr.y + fr.h };
+      else if (Math.abs(o.y - q.y) < 0.5) cut = { x: o.x < fr.x + 1 ? fr.x : fr.x + fr.w, y: q.y };
+      else continue;
+      const kept = [...pts.slice(0, m), cut];
+      r.pts = end === 'a' ? kept.reverse() : kept;
+    }
+  }
+}
+export { bridgeAhead, bridgeFirst, bridgeSide, endOnZoneBorders, followZones, frameOfItem, isDataModel, isReference, markIsland, zoneRects };

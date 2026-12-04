@@ -1,0 +1,25 @@
+# a link from a zone to a box outside it: the zone fitted round its contents (fitFrames), the link leaves from its new border
+direction down
+
+frame host "Node" {
+  frame p1 "Pod" {
+    a1: App
+    a2: App
+  }
+  frame p2 "Pod" {
+    a3: App
+    a4: App
+  }
+  frame ds "Agent daemonset" {
+    agent: Agent
+  }
+}
+frame back "Backends" {
+  jaeger: Jaeger
+  prom: Prometheus
+}
+
+a1 -> ds
+a3 -> ds
+ds -> jaeger
+a2 -> prom

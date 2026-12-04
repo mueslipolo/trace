@@ -214,6 +214,27 @@ test('no arrowhead sits on a curve in the hand-drawn style either: the stretch u
   assert.deepStrictEqual(bad, []);
 });
 
+test('a link that ends on a zone ends on its border, in every drawing (a step that moves or resizes a zone carries it)', async () => {
+  const bad = [];
+  for (const file of everyDrawing()) {
+    const res = await compileFile(file);
+    if (!res.rm) continue;
+    for (const r of res.rm.edges) {
+      if (r.bez || !r.pts || r.pts.length < 2) continue;
+      for (const end of ['a', 'b']) {
+        const id = r.e[end];
+        const fr = !res.model.nodes.has(id) && res.rm.frames.find(f => f.f.id === id);
+        if (!fr) continue;
+        const p = end === 'a' ? r.pts[0] : r.pts[r.pts.length - 1];
+        const onSide = (Math.abs(p.x - fr.x) < 1 || Math.abs(p.x - fr.x - fr.w) < 1) && p.y > fr.y - 1 && p.y < fr.y + fr.h + 1;
+        const onTop = (Math.abs(p.y - fr.y) < 1 || Math.abs(p.y - fr.y - fr.h) < 1) && p.x > fr.x - 1 && p.x < fr.x + fr.w + 1;
+        if (!onSide && !onTop) bad.push(`${file}: ${r.e.a} -> ${r.e.b} ends at (${Math.round(p.x)}, ${Math.round(p.y)}), off the border of ${id}`);
+      }
+    }
+  }
+  assert.deepStrictEqual(bad, []);
+});
+
 test('every merged line is unbroken: each end of a drawn line touches a box, a zone or another line, in every drawing', async () => {
   // (a bus is drawn in pieces, each link only what is its own: a piece that starts where another's corner is rounded
   // off leaves a white notch in the line; at a joint both are drawn as a switch's curve, and the piece starts a

@@ -36,7 +36,7 @@ function flowchart(lines, title) {
   const node = (txt, here) => {
     // a subgraph written with a title only is named by that title, as in Mermaid: a link to it links the zone
     const t0 = txt.trim();
-    const fr = frames.find(f => f.named && t0.startsWith(f.named) && !/^[\w.\-\/[({]/.test(t0.slice(f.named.length)));
+    const fr = frames.find(f => f.named && t0.startsWith(f.named) && !/^[\w./[({-]/.test(t0.slice(f.named.length)));
     if (fr) return { id: fr.id, rest: t0.slice(fr.named.length) };
     const m = SHAPE.exec(txt.trim());
     if (!m) return null;

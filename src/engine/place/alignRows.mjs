@@ -34,11 +34,15 @@ function alignRows(rm, model, HIER) {
     for (const o of model.nodes.values()) if (o.x !== undefined && inRegion(o)) o[X] += dd;
     for (const g of stacks) g[X] += dd;
     for (const f of frames) f[X] += dd;
+    // (a link may end on a zone itself, on its border: when the zone is in the region, that end moves with it, as an
+    // end on a box in it does; the box above is the zone's members with a margin, and its border can lie outside it)
+    const zoneIn = id => { const F = !model.nodes.has(id) && model.frames.get(id); return !!F && inRegion(F); };
+    const endIn = id => { const n = model.nodes.get(id); return n ? n.x !== undefined && inRegion(n) : zoneIn(id); };
     for (const r of rm.edges) {
       // a link with both ends in the region moves whole; one that leaves it gets a step where it does
-      const na = model.nodes.get(r.e.a), nb = model.nodes.get(r.e.b);
-      const whole = na && nb && na.x !== undefined && nb.x !== undefined && inRegion(na) && inRegion(nb);
+      const whole = endIn(r.e.a) && endIn(r.e.b);
       const flags = whole ? r.pts.map(() => true) : r.pts.map(inside);
+      if (!whole && r.pts.length) { if (zoneIn(r.e.a)) flags[0] = true; if (zoneIn(r.e.b)) flags[flags.length - 1] = true; }
       if (!flags.some(Boolean)) continue;
       const out = [];
       r.pts.forEach((q, i) => {

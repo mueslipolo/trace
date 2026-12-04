@@ -56,7 +56,17 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
    lesson: elk.bundled.js in a worker needs a stand-in `document` until the first `new ELK()`. Left: the showcase and
    features pages (they still draw on the page). Found on the way: a detour round a zone in a row from the row's last
    box went out to infinity (only the router hid it), and simplifySnakes turned 8px from a box where 10 is the rule.
-10. The held-out set grown to about 60 diagrams.
+10. Done (December 2026). The held-out set grown from 36 to 59: 23 Mermaid diagrams from the GitLab, OpenTelemetry,
+   Kubernetes and Linkerd documentation, converted and committed before being drawn (examples/holdout/README.md).
+   Drawn once, they showed one fault, in the OpenTelemetry collector diagram (a held-out diagram, looked into to find
+   the cause): a link that ends on a zone itself was left off the zone's border when a step moved or resized the
+   zone. Mended at the source, each with its fixture (`test/fixtures/zone-end-*.trace`) and a test over every drawing
+   (a link that ends on a zone ends on its border): `alignRows` slides such an end with its zone; `fitFrames` and
+   `sameTitleCorners` carry it to the zone's new border (`followZones`); a link laid out to what a zone holds (the flat
+   layout) is cut where it meets the zone's border (`endOnZoneBorders`). Two drawings changed (otel-agent-team cheaper,
+   collector deployments 0.5 dearer for its mended end); baseline saved with the new set (held-out cost 7425).
+   Left: `layoutOnce` hands over the ends of such links on the inner edge of the zone's padding; later steps put them
+   on the border, so no drawing shows it.
 11. Tidy-up steps that no longer earn their place proposed for removal (`TRACE_SKIP`), each approved by the owner.
 12. The stress gallery's faults and the fuzzer's seed 215, mended at their source (the white gap at a joint was
    mended in step 2).

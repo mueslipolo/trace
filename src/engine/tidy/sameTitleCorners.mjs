@@ -1,3 +1,4 @@
+import { followZones, zoneRects } from '../zones.mjs';
 import { TITLE_CORNERS, cornerSpots, titleClear } from '../title-room.mjs';
 import { canGrowForTurn, growForTurn, turnedSpot } from '../title-spots.mjs';
 
@@ -10,6 +11,7 @@ import { canGrowForTurn, growForTurn, turnedSpot } from '../title-spots.mjs';
 // the other orientation when that gives it one
 /** @param {import('../types').Drawing} rm */
 function sameTitleCorners(rm) {
+  const zonesBefore = zoneRects(rm);
   const list = rm.frames.filter(f => f.f.title && !f.lane);
   for (const f of list) { delete f.titleCorner; delete f.titleSide; delete f.titleTurn; delete f.titleLevel; delete f.titleEdge; }
   const inside = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
@@ -51,5 +53,7 @@ function sameTitleCorners(rm) {
       f.titleCorner = TITLE_CORNERS[best]; f.titleLevel = true;
     }
   }
+  // (a link that ends on a zone itself goes to its new border)
+  followZones(rm, zonesBefore);
 }
 export { sameTitleCorners };

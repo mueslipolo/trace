@@ -1,0 +1,32 @@
+# links into a zone, laid out flat (ELK sees only the boxes, the zones are drawn round them): each link stops at the zone's border
+frame host "Node" {
+  frame p1 "Pod" {
+    a1: App
+  }
+  frame p2 "Pod" {
+    a2: App
+  }
+  frame p3 "Pod" {
+    a3: App
+  }
+  frame p4 "Pod" {
+    a4: App
+  }
+  frame ds "Agent" {
+    agent: Agent
+  }
+  frame side "Logging sidecar of the node" {
+    log: Logs
+    log2: Shipper
+  }
+}
+jaeger: Jaeger
+
+a1 -> ds
+a2 -> ds
+a3 -> ds
+a4 -> ds
+ds -> jaeger
+log -> log2
+log2 -> jaeger
+tuned layout flat

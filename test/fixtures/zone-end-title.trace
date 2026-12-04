@@ -1,0 +1,28 @@
+# links into a zone and out of it, the zone grown for its title in the corner its row's titles share (sameTitleCorners): every end stays on its border
+frame node "Node" {
+  frame p1 "Pod" {
+    a1: App
+    a2: App
+  }
+  frame p2 "Pod" {
+    a3: App
+    a4: App
+  }
+  frame p3 "Pod" {
+    a5: App
+    a6: App
+  }
+  frame ds "Agent daemonset" {
+    agent: Agent
+  }
+}
+frame back "Backends" {
+  jaeger: Jaeger
+}
+
+a1 -> ds
+a2 -> ds
+a4 -> ds
+a6 -> ds
+ds -> jaeger
+tuned layout compound

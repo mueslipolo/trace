@@ -1,43 +1,43 @@
 {
   "sets": {
     "examples": {
-      "n": 52,
+      "n": 54,
       "total": {
         "crash": 0,
         "through": 0,
         "near": 0,
         "overlap": 0,
-        "crossings": 31,
-        "bends": 677,
+        "crossings": 32,
+        "bends": 649,
         "border": 0,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 1,
-        "wide": 10,
-        "hug": 1,
-        "cost": 6781,
-        "lines": 827,
-        "spread": 3268
+        "wide": 11,
+        "hug": 24,
+        "cost": 6777,
+        "lines": 839,
+        "spread": 3186
       }
     },
     "holdout": {
-      "n": 36,
+      "n": 59,
       "total": {
         "crash": 0,
         "through": 0,
-        "near": 2,
+        "near": 0,
         "overlap": 0,
-        "crossings": 82,
-        "bends": 657,
-        "border": 3,
+        "crossings": 86,
+        "bends": 913,
+        "border": 1,
         "labels": 0,
         "nodeOverlap": 0,
         "frameCover": 0,
-        "wide": 2,
-        "hug": 2,
-        "cost": 5496,
-        "lines": 599,
-        "spread": 1595
+        "wide": 3,
+        "hug": 1,
+        "cost": 7425,
+        "lines": 875,
+        "spread": 2460
       }
     }
   }

@@ -5143,6 +5143,72 @@ const isReference = e => !!e.bCol && e.a !== e.b;
 // control points (r.bez: a start, then three points per cubic piece) for drawing, and its route (r.pts) is the curve
 // sampled finely, so everything that reads a route (through a box, crossings, labels) reads the curve
 const isDataModel = model => model.edges.length > 0 && model.edges.every(e => e.rail || e.aCol || e.bCol);
+// A link may end on a zone itself, on its border. A step that moves or resizes zones takes their places first
+// (zoneRects) and, once done, carries each such end from the zone's old border to the same side of its new one
+// (followZones): it keeps its place along the side, or comes 6px inside it when the side no longer reaches it; the
+// stretch from the end only grows or shrinks when it runs across the side, else the end steps from the new border.
+/** @param {import('./types').Drawing} rm */
+function zoneRects(rm) { return new Map(rm.frames.map(fr => [fr, { x: fr.x, y: fr.y, w: fr.w, h: fr.h }])); }
+/**
+ * @param {import('./types').Drawing} rm
+ * @param {Map<any, {x: number, y: number, w: number, h: number}>} was
+ */
+function followZones(rm, was) {
+  const zone = new Map(rm.frames.map(fr => [fr.f.id, fr])), boxes = new Set(rm.nodes.map(n => n.id));
+  for (const r of rm.edges) {
+    if (r.bez || !r.pts || r.pts.length < 2) continue;
+    for (const end of ['a', 'b']) {
+      const id = r.e[end];
+      if (boxes.has(id) || !zone.has(id)) continue;
+      const fr = zone.get(id), o = was.get(fr);
+      if (!o || (o.x === fr.x && o.y === fr.y && o.w === fr.w && o.h === fr.h)) continue;
+      const i = end === 'a' ? 0 : r.pts.length - 1, j = end === 'a' ? 1 : r.pts.length - 2;
+      const p = r.pts[i], q = r.pts[j];
+      /** @type {[string, number, number, string][]} */
+      const sides = [['y', o.y, fr.y, 'x'], ['y', o.y + o.h, fr.y + fr.h, 'x'], ['x', o.x, fr.x, 'y'], ['x', o.x + o.w, fr.x + fr.w, 'y']];
+      const on = sides.find(([k, v]) => Math.abs(p[k] - v) < 1);
+      if (!on) continue;
+      const [k, , now, along] = on;
+      const lo = along === 'x' ? fr.x : fr.y, hi = lo + (along === 'x' ? fr.w : fr.h);
+      const a = p[along] >= lo - 0.5 && p[along] <= hi + 0.5 ? p[along] : Math.min(Math.max(p[along], lo + 6), hi - 6);
+      if (Math.abs(now - p[k]) < 0.5 && Math.abs(a - p[along]) < 0.5) continue;
+      const moved = { [k]: now, [along]: a };
+      const add = Math.abs(a - p[along]) >= 0.5 ? [moved, { [k]: p[k], [along]: a }, p]
+        : Math.abs(q[along] - p[along]) < 0.5 ? [moved] : [moved, p];
+      const fresh = add.map(m => ({ x: m.x, y: m.y }));
+      if (end === 'a') r.pts.splice(0, 1, ...fresh); else r.pts.splice(r.pts.length - 1, 1, ...fresh.reverse());
+    }
+  }
+}
+// A link that ends on a zone ends where it meets the zone's border: one laid out to what the zone holds (the zones
+// drawn round their boxes afterwards, as in the flat layout) runs on inside it, and is cut at the border.
+/** @param {import('./types').Drawing} rm */
+function endOnZoneBorders(rm) {
+  const zone = new Map(rm.frames.map(fr => [fr.f.id, fr])), boxes = new Set(rm.nodes.map(n => n.id));
+  for (const r of rm.edges) {
+    if (r.bez || !r.pts || r.pts.length < 2) continue;
+    for (const end of ['a', 'b']) {
+      const id = r.e[end];
+      if (boxes.has(id) || !zone.has(id)) continue;
+      const fr = zone.get(id);
+      if (!fr.w || !fr.h) continue;
+      const deep = q => q.x > fr.x + 1 && q.x < fr.x + fr.w - 1 && q.y > fr.y + 1 && q.y < fr.y + fr.h - 1;
+      const pts = end === 'a' ? [...r.pts].reverse() : r.pts;
+      if (!deep(pts[pts.length - 1])) continue;
+      // the last point before the route goes in for good, and the stretch from it across the border
+      let m = pts.length - 1;
+      while (m > 0 && deep(pts[m - 1])) m--;
+      if (m === 0) continue;
+      const o = pts[m - 1], q = pts[m];
+      let cut;
+      if (Math.abs(o.x - q.x) < 0.5) cut = { x: q.x, y: o.y < fr.y + 1 ? fr.y : fr.y + fr.h };
+      else if (Math.abs(o.y - q.y) < 0.5) cut = { x: o.x < fr.x + 1 ? fr.x : fr.x + fr.w, y: q.y };
+      else continue;
+      const kept = [...pts.slice(0, m), cut];
+      r.pts = end === 'a' ? kept.reverse() : kept;
+    }
+  }
+}
 // A curved link through a table, or brushing one (ELK's spline between two columns can bow into a tall table), gets a
 // curve of its own, by the same rule as every curve of a data model: leaving its row level and reaching the other
 // level (the side each end is on says which way), first with a short pull, then a longer one; failing that round the
@@ -5443,11 +5509,15 @@ function alignRows(rm, model, HIER) {
     for (const o of model.nodes.values()) if (o.x !== undefined && inRegion(o)) o[X] += dd;
     for (const g of stacks) g[X] += dd;
     for (const f of frames) f[X] += dd;
+    // (a link may end on a zone itself, on its border: when the zone is in the region, that end moves with it, as an
+    // end on a box in it does; the box above is the zone's members with a margin, and its border can lie outside it)
+    const zoneIn = id => { const F = !model.nodes.has(id) && model.frames.get(id); return !!F && inRegion(F); };
+    const endIn = id => { const n = model.nodes.get(id); return n ? n.x !== undefined && inRegion(n) : zoneIn(id); };
     for (const r of rm.edges) {
       // a link with both ends in the region moves whole; one that leaves it gets a step where it does
-      const na = model.nodes.get(r.e.a), nb = model.nodes.get(r.e.b);
-      const whole = na && nb && na.x !== undefined && nb.x !== undefined && inRegion(na) && inRegion(nb);
+      const whole = endIn(r.e.a) && endIn(r.e.b);
       const flags = whole ? r.pts.map(() => true) : r.pts.map(inside);
+      if (!whole && r.pts.length) { if (zoneIn(r.e.a)) flags[0] = true; if (zoneIn(r.e.b)) flags[flags.length - 1] = true; }
       if (!flags.some(Boolean)) continue;
       const out = [];
       r.pts.forEach((q, i) => {
@@ -6177,6 +6247,7 @@ function alignJogs(rm) {
 function fitFrames(rm, model, flowH) {
   const box = new Map(rm.frames.map(fr => [fr.f.id, fr]));
   const PAD = 18;
+  const was = zoneRects(rm);
   for (const fr of [...rm.frames].sort((a, b) => b.depth - a.depth)) {
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
     const add = (x, y, w, h) => { x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x + w); y2 = Math.max(y2, y + h); };
@@ -6213,6 +6284,9 @@ function fitFrames(rm, model, flowH) {
     // whole title is kept as the zone's tooltip)
     if (!placed) { fr.x = cx1; fr.w = cx2 - cx1; fr.titleFit = Math.max(40, fr.w - 36); }
   }
+  // (a link that ends on a zone itself goes to its new border, or is cut where it meets it)
+  followZones(rm, was);
+  endOnZoneBorders(rm);
 
   const frameOf = frameOfItem;
   const within = (a, b) => { for (let p = a; p; p = p.parent) if (p === b) return true; return false; };
@@ -7021,6 +7095,7 @@ function titleClear(rm, fr, sp, tw = fr.titleFit || fr.f.titleW || fr.f.title.le
 // the other orientation when that gives it one
 /** @param {import('../types').Drawing} rm */
 function sameTitleCorners(rm) {
+  const zonesBefore = zoneRects(rm);
   const list = rm.frames.filter(f => f.f.title && !f.lane);
   for (const f of list) { delete f.titleCorner; delete f.titleSide; delete f.titleTurn; delete f.titleLevel; delete f.titleEdge; }
   const inside = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
@@ -7062,6 +7137,8 @@ function sameTitleCorners(rm) {
       f.titleCorner = TITLE_CORNERS[best]; f.titleLevel = true;
     }
   }
+  // (a link that ends on a zone itself goes to its new border)
+  followZones(rm, zonesBefore);
 }
 
 // a zone too short for its title turned up its side grows taller: by a band below it (else above) where no box, other
