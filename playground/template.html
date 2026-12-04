@@ -259,7 +259,7 @@ key -> [bad] : failure path</pre>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"></script>
-<script>
+<script id="trace-core">
 /*CORE*/
 </script>
 <script>
@@ -392,6 +392,75 @@ key -> [bad] : failure path</pre>
     tuneBtn.textContent = 'Tune'; tuneBtn.setAttribute('aria-pressed', 'false');
   });
 
+  // drawing: a first drawing at once (one layout, compile's quick), then the clearer one, found by the whole search
+  // in a worker so the page stays free; it replaces the first when the text has not changed meanwhile. Without
+  // workers (a page that may not make one), the search runs here after the first drawing is shown.
+  let worker = null, workerUrl = null, busy = false;
+  const REFINING = ' · finding a clearer layout…';
+  function refiner() {
+    if (worker) return worker;
+    if (workerUrl === false || typeof Worker === 'undefined') return null;
+    try {
+      if (!workerUrl) {
+        const elk = document.querySelector('script[src*="elk"]');
+        // ELK lesson: elk.bundled.js in a worker (where there is no document) takes itself for ELK's own worker the
+        // first time an ELK is made, and that ELK cannot lay out; a stand-in document until one is made avoids it
+        const code = `self.document = {};\nimportScripts(${JSON.stringify(elk.src)});\nnew ELK();\ndelete self.document;\n${$('trace-core').textContent}\n` +
+          `self.onmessage = async ev => {\n` +
+          `  const { id, text } = ev.data;\n` +
+          `  try {\n` +
+          `    const r = await compile(text, measureText, ELK, { idPrefix: 'tr' });\n` +
+          `    if (r.errors.length || r.empty) { postMessage({ id }); return; }\n` +
+          `    postMessage({ id, svg: r.svg, standalone: r.standalone(), title: r.model.title, nodes: r.model.nodes.size, links: r.model.edges.length, warnings: r.warnings || [] });\n` +
+          `  } catch (err) { postMessage({ id, failed: String(err && err.message ? err.message : err) }); }\n` +
+          `};\n`;
+        workerUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      }
+      worker = new Worker(workerUrl);
+      worker.onmessage = ev => { busy = false; refined(ev.data); };
+      worker.onerror = ev => { ev.preventDefault(); busy = false; worker.terminate(); worker = null; workerUrl = false; refineHere(run); };
+      return worker;
+    } catch (e) { workerUrl = false; return null; }
+  }
+  function refine(id) {
+    // a search still running is for text that is gone: it is stopped, and a new worker takes the new text
+    if (busy && worker) { worker.terminate(); worker = null; busy = false; }
+    const w = refiner();
+    if (!w) { setTimeout(() => refineHere(id), 30); return; }
+    busy = true;
+    w.postMessage({ id, text: src.value });
+  }
+  async function refineHere(id) {
+    if (id !== run) return;
+    let r;
+    try { r = await compile(src.value, measure, ELK, { idPrefix: 'tr' }); } catch (err) { r = null; }
+    if (r && !r.errors.length && !r.empty) refined({ id, svg: r.svg, standalone: r.standalone(), title: r.model.title, nodes: r.model.nodes.size, links: r.model.edges.length, warnings: r.warnings || [] });
+    else refined({ id });
+  }
+  function refined(m) {
+    if (m.id !== run) return;
+    // (the status is the drawing's own while it says the search is on: a message put there since, as tuning's, stays)
+    const ours = statusEl.textContent.endsWith(REFINING);
+    if (m.svg) {
+      last = { model: { title: m.title }, standalone: () => m.standalone };
+      stage.innerHTML = m.svg;
+      if (ours) shown(m.nodes, m.links, m.warnings, false);
+    } else if (ours) shown(null, null, null, false);
+  }
+  function shown(n, l, warnings, refining) {
+    if (n !== null) {
+      statusEl.textContent = `${n} ${n === 1 ? 'node' : 'nodes'}, ${l} ${l === 1 ? 'link' : 'links'}`;
+      statusEl.title = '';
+      if (warnings && warnings.length) {
+        statusEl.textContent += ` · ${warnings.length} ${warnings.length === 1 ? 'icon' : 'icons'} not loaded`;
+        statusEl.title = warnings.join('\n');
+      }
+      statusEl.dataset.base = statusEl.textContent;
+    }
+    statusEl.textContent = (statusEl.dataset.base || '') + (refining ? REFINING : '');
+    statusEl.className = 'status';
+  }
+
   async function draw() {
     const id = ++run;
     if (typeof ELK === 'undefined') {
@@ -400,7 +469,7 @@ key -> [bad] : failure path</pre>
     }
     let res;
     try {
-      res = await compile(src.value, measure, ELK, { idPrefix: 'tr' });
+      res = await compile(src.value, measure, ELK, { idPrefix: 'tr', quick: true });
     } catch (err) {
       if (id !== run) return;
       showErrors([{ line: 0, msg: 'The layout engine couldn’t place this diagram: ' + (err && err.message ? err.message : err) }]);
@@ -414,19 +483,13 @@ key -> [bad] : failure path</pre>
     if (res.empty) {
       last = null;
       stage.innerHTML = '<div class="empty">Nothing to draw yet. Add a line like <code>a -> b : hello</code>.</div>';
-      statusEl.textContent = ''; statusEl.className = 'status';
+      statusEl.textContent = ''; statusEl.className = 'status'; statusEl.dataset.base = '';
       return;
     }
     last = res;
     stage.innerHTML = res.svg;
-    const n = res.model.nodes.size, l = res.model.edges.length;
-    statusEl.textContent = `${n} ${n === 1 ? 'node' : 'nodes'}, ${l} ${l === 1 ? 'link' : 'links'}`;
-    statusEl.title = '';
-    if (res.warnings && res.warnings.length) {
-      statusEl.textContent += ` · ${res.warnings.length} ${res.warnings.length === 1 ? 'icon' : 'icons'} not loaded`;
-      statusEl.title = res.warnings.join('\n');
-    }
-    statusEl.className = 'status';
+    shown(res.model.nodes.size, res.model.edges.length, res.warnings, true);
+    refine(id);
   }
 
   function showErrors(errs) {

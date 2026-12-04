@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { fs, path, ELK, compile, parse, FONT_NOTE, measure, root, overlap, readFx, frameBox, within, noOverlap, compileFile, endsOnBorder } = require('./helpers.js');
-const { labelBox } = require('../src/trace.js');
+const { labelBox, drawingFaults } = require('../src/trace.js');
 
 test('errors carry line numbers', async () => {
   const res = await compile('a -> b\nfoo bar baz', measure, ELK, {});
@@ -1474,4 +1474,15 @@ test('a row of zones redrawn by alignRowTops goes round the zone in between on f
     assert.deepStrictEqual(res.errors, []);
     for (const r of res.rm.edges) assert.ok(r.pts.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)), `${r.e.a} -> ${r.e.b}: finite`);
   } finally { if (was === undefined) delete process.env.TRACE_SKIP; else process.env.TRACE_SKIP = was; }
+});
+
+test('quick: one layout, tidied up, keeps every rule of the drawing, in every held-out diagram (what the pages show first)', { timeout: 120000 }, async () => {
+  const dir = path.join(root, 'examples/holdout');
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.trace'))) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    const res = await compile(src, measure, ELK, { quick: true });
+    assert.deepStrictEqual(res.errors, [], f);
+    assert.deepStrictEqual(Object.entries(drawingFaults(res.rm)).filter(([, v]) => v), [], f + ': no fault');
+    assert.deepStrictEqual(res.rm.undone || [], [], f + ': no step undone');
+  }
 });

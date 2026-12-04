@@ -48,10 +48,12 @@ async function compile(src, measure, ELK, opts) {
   // No direction and no placement written: the diagram is also drawn going down, and the clearer of the two is
   // kept (going right unless going down is clearly better). A direction line fixes it.
   const off = (opts && opts.off) || [];
+  // opts.quick: one drawing, without the search (the pages show it at once, then the full one when it is ready)
+  const quick = !!(opts && opts.quick);
   const env = (typeof process !== 'undefined' && process.env) || {};
   // the clearer of two directions, for one placement (the second drawing is made from the source again)
   const both = async (model, rm, bal) => {
-    if (off.includes('direction') || placementHinted(model)) return { model, rm };
+    if (quick || off.includes('direction') || placementHinted(model)) return { model, rm };
     const down = parse(src);
     down.direction = 'DOWN';
     down.balanced = bal;
@@ -65,7 +67,7 @@ async function compile(src, measure, ELK, opts) {
   // room is shared on both sides instead of left on one, and straight links count for less (the owner, December
   // 2026). The whole drawing is made both ways, as the tidy-up after ELK often decides which reads better. A tree is
   // always placed so; a flowchart (decisions) keeps its straight main path; a tuned placement is the author's.
-  if (!off.includes('balance') && !env.TRACE_NOBALANCE && model.mode !== 'sequence' && !isTree(model) && !model.swim && !(model.tuned && model.tuned.place) && ![...model.nodes.values()].some(n => n.kind === 'ask')) {
+  if (!quick && !off.includes('balance') && !env.TRACE_NOBALANCE && model.mode !== 'sequence' && !isTree(model) && !model.swim && !(model.tuned && model.tuned.place) && ![...model.nodes.values()].some(n => n.kind === 'ask')) {
     const alt = parse(src);
     alt.balanced = true;
     await prepare(alt);

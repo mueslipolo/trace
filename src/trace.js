@@ -3387,10 +3387,12 @@ function fitCanvas(rm) {
 // The tidy-up runs on the layout that was chosen, after the choice: it changes the number of points in a
 // link without changing how it looks, and the choice is made on those counts.
 // opts.off lists the automatic tidy-ups to leave out (for showing what they do): 'wrap', 'fold', 'merge', 'tidy'
+// opts.quick: one layout, the first way of placing the zones that is valid, tidied up; none of the tries below
 async function layout(model, measure, ELK, opts) {
   measure = richMeasure(measure);
   const env = (typeof process !== 'undefined' && process.env) || {};
   const off = new Set((opts && opts.off) || []);
+  const quick = !!(opts && opts.quick);
   model.noWrap = off.has('wrap');
   if (!off.has('merge') && !model.junctionsDone) { addJunctions(model); model.junctionsDone = true; }
   // the tidy-up, step by step, in this order (docs/how-it-works.md draws what each one does; opts.onStage, when
@@ -3481,12 +3483,12 @@ async function layout(model, measure, ELK, opts) {
   const run = async () => {
     for (const [e, lab] of base.labs) e.lab = lab;
     for (const [n, w, h] of base.sizes) { n.w = w; n.h = h; }
-    return finish(await chooseLayout(model, measure, ELK, tidied));
+    return finish(await chooseLayout(model, measure, ELK, tidied, quick));
   };
   // every choice below, made on a drawing (rm) and returning the chosen one; the model holds the last try
   const decide = async () => {
     let rm = await run();
-
+    if (quick) return rm;
 
     // going down, unlinked parts of a zone side by side (across the flow) rather than one under the other, when
     // that draws clearer (the model holds the last try: draw again when the first one wins)
@@ -3534,7 +3536,7 @@ async function layout(model, measure, ELK, opts) {
   {
     const pair = new Map();
     for (const e of model.edges) if (e.label && !e.rail && e.a !== e.b && !e.aCol && !e.bCol) { const k = [e.a, e.b].sort().join('|'); pair.set(k, (pair.get(k) || 0) + 1); }
-    if (!flowH && !off.has('upright') && [...pair.values()].some(c => c >= 2)) {
+    if (!quick && !flowH && !off.has('upright') && [...pair.values()].some(c => c >= 2)) {
       const c0 = drawingCost(rm), keep = { across: model.partsAcross, layers: new Set(model.edges.filter(e => e.labelLayer)) };
       model.noUpright = true; model.partsAcross = false;
       for (const e of model.edges) e.labelLayer = false;
@@ -3550,7 +3552,7 @@ async function layout(model, measure, ELK, opts) {
   // A strip that is still much wider than tall is folded: the top-level items, in the order they lie, go into
   // two or three rows (items above each other stay one column). Kept only when the finished drawing is
   // clearly better: less width, and no more tangle.
-  if (!env.TRACE_NOFOLD && !off.has('fold') && rm.width / rm.height > 3.5 && rm.width > 1500 && model.frames.size) {
+  if (!quick && !env.TRACE_NOFOLD && !off.has('fold') && rm.width / rm.height > 3.5 && rm.width > 1500 && model.frames.size) {
     const fold = await foldCandidate(model, rm, run);
     if (fold) return fold;
     rm = await run();      // the model holds the last try: draw the strip again
@@ -3866,7 +3868,7 @@ function centreParents(rm, flowH) {
 }
 
 const CHOICE_CACHE = new WeakMap();          // per diagram: the layout chosen for each state of the model
-async function chooseLayout(model, measure, ELK, tidy) {
+async function chooseLayout(model, measure, ELK, tidy, quick) {
   // Three ways to place frames, best valid one wins (fewest link bends, then the earlier one):
   //  1. per frame: each frame laid out by its own ELK run, then composed (null if it cannot)
   //  2. flat: only members are laid out, frames are drawn around them afterwards
@@ -3912,6 +3914,7 @@ async function chooseLayout(model, measure, ELK, tidy) {
       const h = await layoutOnce(model, measure, ELK, false, true, false, undefined, lp);
       if (!h) break;
       cands.push({ lp, rm: h, cost: cost(h, bendsOf(h)) });
+      if (quick) break;
     }
     if (cands.length) {
       let best = cands[0];
@@ -3942,10 +3945,13 @@ async function chooseLayout(model, measure, ELK, tidy) {
   const hasBack = model.edges.some(e => e.a !== e.b && order.indexOf(e.a) > order.indexOf(e.b));
   const cycles = model.tuned && model.tuned.cycles ? [model.tuned.cycles === 'GREEDY' ? undefined : model.tuned.cycles] : hasBack && !env.TRACE_NOCYCLE ? [undefined, 'MODEL_ORDER'] : [undefined];
   // without frames the three ways are the same layout, so only the plain one is tried
+  // (quick: the first valid way is kept, without trying the others)
   for (const m of model.frames.size ? ['hier', 'hierwrap', 'flat', 'compound'] : ['compound', 'hierwrap']) {
+    if (quick && tried.length) break;
     // folding into rows is only tried for a strip much wider than it is tall
     if (m === 'hierwrap' && !(tried.length && tried[0].w0 / tried[0].h0 > 4 && !env.TRACE_NOWRAP && !model.noWrap)) continue;
     for (const cyc of cycles) {
+      if (quick && tried.length) break;
       // ELK itself throws on a few combinations (fixed table ports with MODEL_ORDER cycle breaking): that way of placing is skipped
       let rm = null;
       try { rm = await layoutOnce(model, measure, ELK, modes[m][0], modes[m][1], modes[m][2], cyc); } catch (err) { if (cyc === undefined && m === 'compound') throw err; if (env.TRACE_DEBUG) console.error(m, cyc || '', 'THREW', err.message); }
@@ -8066,10 +8072,12 @@ async function compile(src, measure, ELK, opts) {
   // No direction and no placement written: the diagram is also drawn going down, and the clearer of the two is
   // kept (going right unless going down is clearly better). A direction line fixes it.
   const off = (opts && opts.off) || [];
+  // opts.quick: one drawing, without the search (the pages show it at once, then the full one when it is ready)
+  const quick = !!(opts && opts.quick);
   const env = (typeof process !== 'undefined' && process.env) || {};
   // the clearer of two directions, for one placement (the second drawing is made from the source again)
   const both = async (model, rm, bal) => {
-    if (off.includes('direction') || placementHinted(model)) return { model, rm };
+    if (quick || off.includes('direction') || placementHinted(model)) return { model, rm };
     const down = parse(src);
     down.direction = 'DOWN';
     down.balanced = bal;
@@ -8083,7 +8091,7 @@ async function compile(src, measure, ELK, opts) {
   // room is shared on both sides instead of left on one, and straight links count for less (the owner, December
   // 2026). The whole drawing is made both ways, as the tidy-up after ELK often decides which reads better. A tree is
   // always placed so; a flowchart (decisions) keeps its straight main path; a tuned placement is the author's.
-  if (!off.includes('balance') && !env.TRACE_NOBALANCE && model.mode !== 'sequence' && !isTree(model) && !model.swim && !(model.tuned && model.tuned.place) && ![...model.nodes.values()].some(n => n.kind === 'ask')) {
+  if (!quick && !off.includes('balance') && !env.TRACE_NOBALANCE && model.mode !== 'sequence' && !isTree(model) && !model.swim && !(model.tuned && model.tuned.place) && ![...model.nodes.values()].some(n => n.kind === 'ask')) {
     const alt = parse(src);
     alt.balanced = true;
     await prepare(alt);

@@ -45,7 +45,8 @@ you can write.
 npm run build
 ```
 
-Open `dist/playground.html` in a browser: the text on the left, the drawing on the right, updated as you type.
+Open `dist/playground.html` in a browser: the text on the left, the drawing on the right, updated as you type (a
+first drawing at once, then the clearer one when it is found).
 The same build writes `dist/showcase.html` (twenty real diagrams with notes), `dist/features.html` (every
 feature, with and without) and `dist/compare.html` (Trace beside Mermaid on real diagrams).
 
@@ -75,5 +76,10 @@ element.innerHTML = res.svg;
 
 `res.warnings` lists what could be drawn but not as asked (an icon that could not load, a hint whose place was
 taken).
+
+A large diagram can take a few seconds: Trace tries many layouts and keeps the clearest. `{ quick: true }` makes one
+drawing at once (the first layout that is valid, tidied up): tens of milliseconds for most diagrams. The playground
+shows that first, then the clearer one, found in a Web Worker so that typing is never held up. In a worker,
+elkjs needs a stand-in `self.document = {}` until the first `new ELK()` (see `playground/template.html`).
 
 To have a pipeline draw the diagrams of a repository for you, see [Diagrams in your markdown, from CI](ci-integration.md).

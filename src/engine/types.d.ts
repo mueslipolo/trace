@@ -93,7 +93,7 @@ export interface TraceError { line: number; message: string }
 /** Text widths: (text, a CSS font such as '600 13px Inter, sans-serif') to px; measureText is the engine's own. */
 export type Measure = (text: string, font: string) => number;
 
-export interface CompileOptions { idPrefix?: string; off?: string[]; onStage?: (name: string, rm: Drawing) => void; [more: string]: any }
+export interface CompileOptions { idPrefix?: string; off?: string[]; quick?: boolean; onStage?: (name: string, rm: Drawing) => void; [more: string]: any }
 
 export interface CompileResult {
   model: Model; rm: Drawing; errors: TraceError[]; warnings: string[]; svg: string;

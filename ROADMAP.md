@@ -48,7 +48,14 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
    search stops once no cheaper route can come. Held-out set 48s to 37s (Mermaid: 2.2s). ELK is now a third of the
    time; Trace's own placing under 1%. Judging tries before tidying them (before any tidy-up, or after the cheap steps
    only) raised the held-out cost at every margin, and was dropped.
-9. The layout in a Web Worker in the pages.
+9. Done for the playground (December 2026). `compile(..., { quick: true })` makes one drawing: the first valid way of
+   placing the zones, tidied up, none of the other tries (held-out set: median 40ms, at most 0.25s, in Node; the full
+   search 0.5s median, 7.5s at most). Speed is not a goal in itself: drawings are often made in a pipeline, pretty
+   comes first, and a run only has to stay reasonable in time and resources (the owner, December 2026). The playground shows it at once, then the full search's drawing
+   from a Web Worker (stopped and started again when the text changes). The final drawing is the same as before. ELK
+   lesson: elk.bundled.js in a worker needs a stand-in `document` until the first `new ELK()`. Left: the showcase and
+   features pages (they still draw on the page). Found on the way: a detour round a zone in a row from the row's last
+   box went out to infinity (only the router hid it), and simplifySnakes turned 8px from a box where 10 is the rule.
 10. The held-out set grown to about 60 diagrams.
 11. Tidy-up steps that no longer earn their place proposed for removal (`TRACE_SKIP`), each approved by the owner.
 12. The stress gallery's faults and the fuzzer's seed 215, mended at their source (the white gap at a joint was

@@ -6,7 +6,7 @@ import { drawingCost } from './score.mjs';
 
 
 const CHOICE_CACHE = new WeakMap();          // per diagram: the layout chosen for each state of the model
-async function chooseLayout(model, measure, ELK, tidy) {
+async function chooseLayout(model, measure, ELK, tidy, quick) {
   // Three ways to place frames, best valid one wins (fewest link bends, then the earlier one):
   //  1. per frame: each frame laid out by its own ELK run, then composed (null if it cannot)
   //  2. flat: only members are laid out, frames are drawn around them afterwards
@@ -52,6 +52,7 @@ async function chooseLayout(model, measure, ELK, tidy) {
       const h = await layoutOnce(model, measure, ELK, false, true, false, undefined, lp);
       if (!h) break;
       cands.push({ lp, rm: h, cost: cost(h, bendsOf(h)) });
+      if (quick) break;
     }
     if (cands.length) {
       let best = cands[0];
@@ -82,10 +83,13 @@ async function chooseLayout(model, measure, ELK, tidy) {
   const hasBack = model.edges.some(e => e.a !== e.b && order.indexOf(e.a) > order.indexOf(e.b));
   const cycles = model.tuned && model.tuned.cycles ? [model.tuned.cycles === 'GREEDY' ? undefined : model.tuned.cycles] : hasBack && !env.TRACE_NOCYCLE ? [undefined, 'MODEL_ORDER'] : [undefined];
   // without frames the three ways are the same layout, so only the plain one is tried
+  // (quick: the first valid way is kept, without trying the others)
   for (const m of model.frames.size ? ['hier', 'hierwrap', 'flat', 'compound'] : ['compound', 'hierwrap']) {
+    if (quick && tried.length) break;
     // folding into rows is only tried for a strip much wider than it is tall
     if (m === 'hierwrap' && !(tried.length && tried[0].w0 / tried[0].h0 > 4 && !env.TRACE_NOWRAP && !model.noWrap)) continue;
     for (const cyc of cycles) {
+      if (quick && tried.length) break;
       // ELK itself throws on a few combinations (fixed table ports with MODEL_ORDER cycle breaking): that way of placing is skipped
       let rm = null;
       try { rm = await layoutOnce(model, measure, ELK, modes[m][0], modes[m][1], modes[m][2], cyc); } catch (err) { if (cyc === undefined && m === 'compound') throw err; if (env.TRACE_DEBUG) console.error(m, cyc || '', 'THREW', err.message); }

@@ -32,10 +32,12 @@ import { drawingCost, drawingFaults, labelBlocked, restoreDrawing, snapshotDrawi
 // The tidy-up runs on the layout that was chosen, after the choice: it changes the number of points in a
 // link without changing how it looks, and the choice is made on those counts.
 // opts.off lists the automatic tidy-ups to leave out (for showing what they do): 'wrap', 'fold', 'merge', 'tidy'
+// opts.quick: one layout, the first way of placing the zones that is valid, tidied up; none of the tries below
 async function layout(model, measure, ELK, opts) {
   measure = richMeasure(measure);
   const env = (typeof process !== 'undefined' && process.env) || {};
   const off = new Set((opts && opts.off) || []);
+  const quick = !!(opts && opts.quick);
   model.noWrap = off.has('wrap');
   if (!off.has('merge') && !model.junctionsDone) { addJunctions(model); model.junctionsDone = true; }
   // the tidy-up, step by step, in this order (docs/how-it-works.md draws what each one does; opts.onStage, when
@@ -126,12 +128,12 @@ async function layout(model, measure, ELK, opts) {
   const run = async () => {
     for (const [e, lab] of base.labs) e.lab = lab;
     for (const [n, w, h] of base.sizes) { n.w = w; n.h = h; }
-    return finish(await chooseLayout(model, measure, ELK, tidied));
+    return finish(await chooseLayout(model, measure, ELK, tidied, quick));
   };
   // every choice below, made on a drawing (rm) and returning the chosen one; the model holds the last try
   const decide = async () => {
     let rm = await run();
-
+    if (quick) return rm;
 
     // going down, unlinked parts of a zone side by side (across the flow) rather than one under the other, when
     // that draws clearer (the model holds the last try: draw again when the first one wins)
@@ -179,7 +181,7 @@ async function layout(model, measure, ELK, opts) {
   {
     const pair = new Map();
     for (const e of model.edges) if (e.label && !e.rail && e.a !== e.b && !e.aCol && !e.bCol) { const k = [e.a, e.b].sort().join('|'); pair.set(k, (pair.get(k) || 0) + 1); }
-    if (!flowH && !off.has('upright') && [...pair.values()].some(c => c >= 2)) {
+    if (!quick && !flowH && !off.has('upright') && [...pair.values()].some(c => c >= 2)) {
       const c0 = drawingCost(rm), keep = { across: model.partsAcross, layers: new Set(model.edges.filter(e => e.labelLayer)) };
       model.noUpright = true; model.partsAcross = false;
       for (const e of model.edges) e.labelLayer = false;
@@ -195,7 +197,7 @@ async function layout(model, measure, ELK, opts) {
   // A strip that is still much wider than tall is folded: the top-level items, in the order they lie, go into
   // two or three rows (items above each other stay one column). Kept only when the finished drawing is
   // clearly better: less width, and no more tangle.
-  if (!env.TRACE_NOFOLD && !off.has('fold') && rm.width / rm.height > 3.5 && rm.width > 1500 && model.frames.size) {
+  if (!quick && !env.TRACE_NOFOLD && !off.has('fold') && rm.width / rm.height > 3.5 && rm.width > 1500 && model.frames.size) {
     const fold = await foldCandidate(model, rm, run);
     if (fold) return fold;
     rm = await run();      // the model holds the last try: draw the strip again
