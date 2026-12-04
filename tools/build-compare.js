@@ -6,7 +6,9 @@
 //
 // The two Trace columns are drawn here, in Node (text measured with tools/measure.js, as for the snapshots), and
 // written into the page as SVG: the page needs no script for them, so a pipeline can build, archive and diff it.
-// The Mermaid column is drawn live in the browser (Mermaid 11.17.2 from jsDelivr).
+// The Mermaid column is drawn live in the browser (Mermaid 11.17.2 from jsDelivr). Each diagram also gives both
+// drawings' cost by Trace's own score, Mermaid's from metrics/mermaid.json (npm run score:mermaid, which draws them
+// in Chromium and reads them back).
 //
 //   node tools/build-compare.js                  writes dist/compare.html
 //   node tools/build-compare.js --out <file>     writes it there instead
@@ -14,7 +16,8 @@
 const fs = require('fs');
 const path = require('path');
 const ELK = require('elkjs/lib/elk.bundled.js');
-const { compile, diagramCSS, PALETTE } = require('../src/trace.js');
+const { compile, diagramCSS, drawingCost, PALETTE } = require('../src/trace.js');
+const { measureOne } = require('./metrics.js');
 const { measure } = require('./measure.js');
 const root = path.join(__dirname, '..');
 const dir = path.join(root, 'examples/holdout');
@@ -29,9 +32,13 @@ async function draw(src, idPrefix) {
   try {
     const r = await compile(src, measure, ELK, { idPrefix });
     if (r.errors.length) return { error: `Line ${r.errors[0].line}: ${r.errors[0].msg}` };
-    return { svg: r.svg };
+    return { svg: r.svg, cost: drawingCost(r.rm), m: measureOne(r) };
   } catch (e) { return { error: 'The layout engine couldn’t place this one.' }; }
 }
+
+// Mermaid's drawings scored as Trace's are (npm run score:mermaid; none when it has not been run)
+const mmScores = (() => { const p = path.join(root, 'metrics/mermaid.json'); return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null; })();
+const faultText = m => [['through', 'link through a box', 'links through a box'], ['labels', 'label crossed', 'labels crossed']].filter(([k]) => m[k]).map(([k, one, many]) => `${m[k]} ${m[k] > 1 ? many : one}`).join(', ');
 
 (async () => {
   const ids = fs.readdirSync(dir).filter(f => f.endsWith('.trace')).sort().map(f => f.replace(/\.trace$/, ''));
@@ -55,7 +62,10 @@ async function draw(src, idPrefix) {
       ? `${from}. The Trace side is adapted by hand with no layout help; the Mermaid side is a flowchart written from the same nodes and links.`
       : `${from}. The Mermaid side is the original; ${traceSide}.`;
     const plain = await draw(trace, 'h' + i), fancy = full ? await draw(full, 'f' + i) : {};
-    cases.push({ id, title, context, trace, full, mermaid, svg: plain.svg || '', error: plain.error || '', fsvg: fancy.svg || '', ferror: fancy.error || '' });
+    // both drawings by the same score (Mermaid's read back from its SVG: tools/mermaid-score.js)
+    const ms = mmScores && mmScores.rows.find(r => r.name === id);
+    const score = ms && plain.svg ? `By Trace’s own score (lower reads clearer): Trace ${plain.cost.toFixed(1)}${faultText(plain.m) ? ` (${faultText(plain.m)})` : ''}, Mermaid ${mmScores.mermaid} ${ms.cost.toFixed(1)}${faultText(ms) ? ` (${faultText(ms)})` : ''}.` : '';
+    cases.push({ id, title, context, score, trace, full, mermaid, svg: plain.svg || '', error: plain.error || '', fsvg: fancy.svg || '', ferror: fancy.error || '' });
     process.stdout.write(plain.error || fancy.error ? '!' : '.');
   }
   process.stdout.write('\n');

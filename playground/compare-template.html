@@ -102,6 +102,7 @@ body.actual .canvas svg { max-width: none; max-height: none; }
       </span>
     </div>
     <p class="context" id="context"></p>
+    <p class="context" id="score"></p>
     <div class="stages">
       <div class="pane" data-pane="plain"><h3>Trace, as first written (no layout help)</h3><div class="stage"><div class="canvas tr dgw" id="canvas"></div></div></div>
       <div class="pane" data-pane="full" hidden><h3>Trace, full features</h3><div class="stage"><div class="canvas tr dgw" id="fcanvas"><div class="wait">Drawing…</div></div></div></div>
@@ -146,6 +147,8 @@ body.actual .canvas svg { max-width: none; max-height: none; }
     $('num').textContent = String(cur + 1).padStart(2, '0');
     $('title').textContent = c.title;
     $('context').textContent = c.context;
+    $('score').textContent = c.score;
+    $('score').hidden = !c.score;
     $('source').textContent = c.trace;
     $('fsource').textContent = c.full || '(not written yet)';
     $('msource').textContent = c.mermaid;

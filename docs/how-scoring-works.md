@@ -152,3 +152,26 @@ A long strip fits neither a page nor a screen.
 - **Choosing a layout.** When nothing written decides it (the direction, zones side by side, how cycles are broken), the engine draws the diagram more than one way and keeps the lowest cost. Going down is kept unless going right costs over 3 less.
 - **Tuning.** `npm run tune` and the playground's Tune button search the layout knobs for the lowest cost (see [how tuning works](how-tuning-works.md)).
 - **Judging a change.** `npm run metrics -- --check` fails when the held-out set's total cost, or any hard fault, is higher than the saved baseline. When the score itself changes, the baseline's drawings are scored again with the new one (`TRACE_SCORER`), so the totals compare like with like.
+- **Comparing with Mermaid.** See below.
+
+## Trace and Mermaid scored alike
+
+`npm run score:mermaid` has Mermaid (the version the comparison page loads) draw every held-out flowchart in a headless
+browser, reads its drawing back (boxes, zones, links, labels) and scores it with the same `drawingCost`. The results
+are kept in `metrics/mermaid.json`; `npm run metrics` prints both totals over the same diagrams, and the comparison page
+gives both scores under each diagram.
+
+So that both are judged alike:
+
+- Mermaid draws its links as curves. They are scored as Trace scores its own curves (a data model's links): no bends,
+  a crossing wherever two lines meet.
+- Mermaid's labels sit on their link, and are scored as Trace's own labels on a link.
+- A flow written bottom to top or right to left is mirrored first, so a link against the written order counts the same.
+- Zone titles are not judged on either side: Mermaid always puts its own at the top centre.
+
+Left out: sequence and architecture diagrams (only flowcharts are read back). Text widths come from the fonts of the
+machine's browser, so the numbers can move a little from one machine to another. The tool needs Playwright and a
+Chromium (dev dependencies only; `--chromium <path>` names one).
+
+Over the 55 held-out flowcharts (Mermaid 11.17.2): Trace's drawings cost 7045 in all, Mermaid's 9187; Trace's have no
+link through a box and no crossed label, Mermaid's 34 and 45; Trace's costs less on 45 of the 55.

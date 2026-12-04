@@ -1,0 +1,574 @@
+{
+ "mermaid": "11.17.2",
+ "note": "npm run score:mermaid: the held-out flowcharts as Mermaid draws them, scored by drawingCost (tools/mermaid-score.js says how)",
+ "rows": [
+  {
+   "name": "as-if-jh-pipeline",
+   "cost": 80.5,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "autodevops-v2-chart",
+   "cost": 90.9,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "aws-hybrid-lb",
+   "cost": 71.7,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "bigbank-components",
+   "cost": 75.6,
+   "crossings": 1,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "bigbank-container",
+   "cost": 117.3,
+   "crossings": 1,
+   "through": 1,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "bigbank-context",
+   "cost": 42,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "bigbank-deployment",
+   "cost": 80.8,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "dedicated-geo-migration",
+   "cost": 110.8,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "enterprise-context",
+   "cost": 73.1,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "eshop",
+   "cost": 368.5,
+   "crossings": 11,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "eshop-containers",
+   "cost": 358.6,
+   "crossings": 12,
+   "through": 5,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "event-driven-orders",
+   "cost": 600.9,
+   "crossings": 33,
+   "through": 7,
+   "overlap": 0,
+   "labels": 7,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "file-backup",
+   "cost": 245.8,
+   "crossings": 1,
+   "through": 2,
+   "overlap": 0,
+   "labels": 2,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "gitaly-clients",
+   "cost": 146.7,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 5,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "gitlab-geo-sites",
+   "cost": 125.3,
+   "crossings": 1,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "gitlab-shell-fleet",
+   "cost": 79.1,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "gitlab-simple",
+   "cost": 110.4,
+   "crossings": 1,
+   "through": 1,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "internal-analytics",
+   "cost": 109.7,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "k8s-hpa",
+   "cost": 43.6,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "k8s-ingress",
+   "cost": 58.7,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "k8s-ingress-fanout",
+   "cost": 78.3,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "k8s-log-pipeline",
+   "cost": 53.7,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "k8s-metrics-pipeline",
+   "cost": 92.3,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "k8s-platform",
+   "cost": 402,
+   "crossings": 13,
+   "through": 2,
+   "overlap": 0,
+   "labels": 4,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "k8s-scheduling-gates",
+   "cost": 70.2,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "k8s-socks5-proxy",
+   "cost": 68,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "k8s-topology-spread",
+   "cost": 88.8,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "k8s-trace-pipeline",
+   "cost": 57.6,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "kep-composite-podgroup",
+   "cost": 202.7,
+   "crossings": 5,
+   "through": 0,
+   "overlap": 0,
+   "labels": 4,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "kep-constrained-impersonation",
+   "cost": 249,
+   "crossings": 3,
+   "through": 1,
+   "overlap": 0,
+   "labels": 1,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "kep-dra-admin-access",
+   "cost": 137,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "kep-gang-scheduling",
+   "cost": 60.9,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "kep-hugepages-reserved",
+   "cost": 131.2,
+   "crossings": 1,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "kep-placement-decision",
+   "cost": 65.6,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "linkerd-protocol-detection",
+   "cost": 126.9,
+   "crossings": 1,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "message-bus",
+   "cost": 90.3,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "multi-region-saas",
+   "cost": 404.9,
+   "crossings": 11,
+   "through": 4,
+   "overlap": 0,
+   "labels": 4,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "office-network",
+   "cost": 432.7,
+   "crossings": 8,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "online-boutique",
+   "cost": 163.6,
+   "crossings": 2,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "otel-agent-gateway",
+   "cost": 98.6,
+   "crossings": 1,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "otel-agent-team",
+   "cost": 127,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "otel-collector-deployments",
+   "cost": 115.4,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "otel-dual-metrics",
+   "cost": 94.6,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 1,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "otel-opamp-hosts",
+   "cost": 98.2,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 2,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "otel-services",
+   "cost": 729.3,
+   "crossings": 2,
+   "through": 0,
+   "overlap": 0,
+   "labels": 2,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "otel-site-gateways",
+   "cost": 98.3,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "otel-tail-sampling",
+   "cost": 177.3,
+   "crossings": 5,
+   "through": 4,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "otel-telemetry",
+   "cost": 285.3,
+   "crossings": 1,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "proxmox-homelab-vlans",
+   "cost": 193.9,
+   "crossings": 3,
+   "through": 0,
+   "overlap": 0,
+   "labels": 1,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "registry-geo",
+   "cost": 84.1,
+   "crossings": 0,
+   "through": 0,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "runner-manager-pod",
+   "cost": 118.3,
+   "crossings": 0,
+   "through": 1,
+   "overlap": 0,
+   "labels": 1,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "runner-node-segregation",
+   "cost": 191.7,
+   "crossings": 6,
+   "through": 0,
+   "overlap": 0,
+   "labels": 3,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "security-operations",
+   "cost": 432.9,
+   "crossings": 6,
+   "through": 3,
+   "overlap": 0,
+   "labels": 5,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "techtribes",
+   "cost": 198.6,
+   "crossings": 3,
+   "through": 2,
+   "overlap": 0,
+   "labels": 3,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  },
+  {
+   "name": "unifi-home-vlans",
+   "cost": 177.3,
+   "crossings": 0,
+   "through": 1,
+   "overlap": 0,
+   "labels": 0,
+   "nodeOverlap": 0,
+   "frameCover": 0
+  }
+ ],
+ "skipped": [
+  {
+   "name": "gitlab-http-fetch",
+   "why": "a sequence diagram (only flowcharts are read)"
+  },
+  {
+   "name": "gitlab-ssh-fetch",
+   "why": "a sequence diagram (only flowcharts are read)"
+  },
+  {
+   "name": "mermaid-fan-in",
+   "why": "a architecture diagram (only flowcharts are read)"
+  },
+  {
+   "name": "mermaid-groups",
+   "why": "a architecture diagram (only flowcharts are read)"
+  }
+ ]
+}

@@ -115,8 +115,11 @@ note otel [margin] : a short note stands beside its subject; longer ones are num
 ## Why Trace
 
 - **Without hints, at least as good as Mermaid.** Write nodes and links only, and the automatic layout must read
-  at least as well as Mermaid's drawing of the same diagram. This is measured on 27 real diagrams, drawn three ways
+  at least as well as Mermaid's drawing of the same diagram. This is measured on 59 real diagrams, drawn three ways
   (as written, with hints, and by Mermaid) on the comparison page: `npm run build`, then `dist/compare.html`.
+  Mermaid's drawings are scored by the same measure as Trace's (`npm run score:mermaid`, which reads them back from
+  the browser): over the 55 flowcharts, no link through a box and no crossed label in Trace's, 34 and 45 in
+  Mermaid's, and Trace's reads clearer on 45 of them ([how scoring works](docs/how-scoring-works.md#trace-and-mermaid-scored-alike)).
 - **With hints, a neat and organised diagram** (maybe better than the one you had in mind). Rows and columns,
   `[span]`, `[bridge]`, side zones, `align`, `mark`, `[gather]`, `tree`, notes, icons and logos: each is optional, and
   each says something the layout cannot guess.

@@ -164,9 +164,30 @@ if (require.main === module) (async () => {
       console.log(`  worst for ${NAMES[worst]}: ${top.map(r => `${r.name} (${r.m[worst]})`).join(', ') || 'none'}`);
     }
   }
+  // Mermaid's drawings of the same held-out flowcharts, scored alike (npm run score:mermaid writes them; a browser is
+  // needed for that, not here): the totals of both over the diagrams Mermaid's side has
+  const mmPath = path.join(root, 'metrics', 'mermaid.json');
+  let vsMermaid = null;
+  if (sets.holdout && fs.existsSync(mmPath)) {
+    const mm = JSON.parse(fs.readFileSync(mmPath, 'utf8'));
+    const tr = new Map(sets.holdout.rows.map(r => [r.name.replace(/^holdout\//, '').replace(/\.trace$/, ''), r.m]));
+    const both = mm.rows.filter(r => tr.has(r.name) && !tr.get(r.name).crash);
+    const sum = (rows, k) => Math.round(rows.reduce((t, r) => t + (r[k] || 0), 0));
+    const keys = ['cost', ...HARD.filter(k => k !== 'crash')];
+    vsMermaid = { mermaid: mm.mermaid, n: both.length, trace: Object.fromEntries(keys.map(k => [k, sum(both.map(r => tr.get(r.name)), k)])), mermaidTotal: Object.fromEntries(keys.map(k => [k, sum(both, k)])),
+      cheaper: both.filter(r => tr.get(r.name).cost < r.cost).length };
+    console.log(`
+holdout against Mermaid ${mm.mermaid}: its drawings of the same ${both.length} flowcharts, scored alike (metrics/mermaid.json)`);
+    console.log(`  ${pad('', 44)} ${num('Trace', 6)} ${num('Mermaid', 8)}`);
+    for (const k of keys) if (k === 'cost' || vsMermaid.trace[k] || vsMermaid.mermaidTotal[k]) console.log(`  ${pad(NAMES[k], 44)} ${num(vsMermaid.trace[k], 6)} ${num(vsMermaid.mermaidTotal[k], 8)}`);
+    console.log(`  Trace's drawing is the cheaper on ${vsMermaid.cheaper} of ${both.length}`);
+    const dearer = both.filter(r => tr.get(r.name).cost >= r.cost);
+    if (dearer.length) console.log(`  Mermaid's is the cheaper or the same on: ${dearer.map(r => `${r.name} (${Math.round(tr.get(r.name).cost)} against ${Math.round(r.cost)})`).join(', ')}`);
+  }
   // for a pipeline: everything as JSON (totals, the difference from the baseline, each diagram's counts)
   const jsonAt = opt('--json', null);
   const report = {};
+  if (vsMermaid) report.mermaid = vsMermaid;
   for (const [k, set] of Object.entries(sets)) {
     const b = base && base.sets && base.sets[k] && base.sets[k].n === set.n ? base.sets[k] : null;
     const delta = b ? Object.fromEntries(Object.keys(NAMES).map(key => [key, set.total[key] - (b.total[key] || 0)])) : null;

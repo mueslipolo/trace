@@ -47,3 +47,25 @@ test('the diff page marks in red the lines the after picture draws and the befor
   assert.match(marked, /d="M0 5 L12 5" fill="none" stroke="#e5484d"/);
   assert.strictEqual(markChanged(before, before), before);
 });
+
+test('Mermaid’s scores (metrics/mermaid.json) cover every held-out diagram, drawn by the Mermaid in package.json', () => {
+  const fs = require('fs');
+  const got = JSON.parse(fs.readFileSync(path.join(root, 'metrics/mermaid.json'), 'utf8'));
+  const names = fs.readdirSync(path.join(root, 'examples/holdout')).filter(f => f.endsWith('.mmd')).map(f => f.slice(0, -4)).sort();
+  assert.deepStrictEqual(got.rows.concat(got.skipped).map(r => r.name).sort(), names, 'held-out set changed: run npm run score:mermaid');
+  assert.strictEqual(got.mermaid, require('../package.json').devDependencies.mermaid, 'Mermaid updated: run npm run score:mermaid');
+});
+
+test('a drawing read back from Mermaid is scored as Trace’s: a curve through a box counts, bottom to top is mirrored', () => {
+  const { asDrawing } = require('../tools/mermaid-score.js');
+  const { measureOne } = require('../tools/metrics.js');
+  const line = (x, y0, y1) => Array.from({ length: 11 }, (_, i) => ({ x, y: y0 + (y1 - y0) * i / 10 }));
+  const got = {
+    dir: 'BT', w: 200, h: 300, order: ['A', 'B', 'C'], subs: [], frames: [],
+    nodes: [{ id: 'A', x: 50, y: 250, w: 100, h: 40 }, { id: 'B', x: 50, y: 130, w: 100, h: 40 }, { id: 'C', x: 50, y: 10, w: 100, h: 40 }],
+    edges: [{ a: 'A', b: 'C', text: '', pts: line(100, 250, 50), lab: null }],
+  };
+  const rm = asDrawing(got);
+  assert.ok(rm.nodes[0].y < rm.nodes[2].y, 'written bottom to top: mirrored, so A comes first');
+  assert.strictEqual(measureOne({ rm }).through, 1);
+});

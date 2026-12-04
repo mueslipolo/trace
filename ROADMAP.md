@@ -85,7 +85,15 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
    squaring ELK's half pixel when its points are read back, `alignJogs` giving a step back, `spreadEnds` refusing a
    slide onto another link. Held-out cost 7420 (−5), cases −7. Left: a hub whose 36px side has no room for one more end
    (in-and-out, 12) and a span box whose links ELK sends from one point (mix-network, 9).
-13. Mermaid's drawings scored with `drawingCost` (Playwright, dev only).
+13. Done: Mermaid's drawings scored with `drawingCost` (Playwright, dev only). `npm run score:mermaid`
+   (`tools/mermaid-score.js`) has Mermaid 11.17.2 draw each held-out flowchart in headless Chromium, reads the drawing
+   back (boxes, zones, links sampled every 6px, labels; the parser gives the written order and what each zone holds) and
+   scores it as Trace's: curves with no bends, labels on their link, bottom-to-top and right-to-left mirrored, zone
+   titles not judged on either side. Kept in `metrics/mermaid.json` (a test fails when the held-out set or the Mermaid
+   version changes without it); `npm run metrics` prints both totals, the comparison page both scores under each
+   diagram. Over 55 flowcharts (2 sequence and 2 architecture diagrams skipped): Trace 7045, Mermaid 9187; links
+   through a box 0 against 34, crossed labels 0 against 45; Trace cheaper on 45. README and how-scoring-works say so.
+   `npm audit`: two low-severity advisories in KaTeX, through Mermaid, dev only.
 14. Fonts embedded in standalone SVGs; hand fonts in PNGs; `lineOffset`; the engine version on a `tuned` line.
 15. MIT licence, the npm package and CLI, a Markdown plugin (markdown-it, remark), a VS Code preview.
 
