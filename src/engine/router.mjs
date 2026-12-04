@@ -158,32 +158,41 @@ function rerouteBlocked(rm, force, siblingsOnly) {
     // nodes and the other links in a coarse grid of cells, so each test below looks only at what is near (the
     // tests are the same; a box or segment far from a move can neither block it nor cross it)
     const boxIx = cellIndex(all.map(b => ({ x0: b.x - M - 1, y0: b.y - M - 1, x1: b.x + b.w + M + 1, y1: b.y + b.h + M + 1, v: b })));
-    const free = (x, y) => !boxIx.near(x, y, x, y).some(b => inside(b, x, y, M - 1));
-    const key = (i, j) => i * Y.length + j;
+    const NY = Y.length, NK = X.length * NY;
+    const key = (i, j) => i * NY + j;
+    // whether a grid point is clear of every box, worked out once per point (0 not yet, 1 clear, 2 in a box)
+    const freeAt = new Uint8Array(NK);
+    const free = (i, j) => {
+      const k = key(i, j);
+      if (!freeAt[k]) { const x = X[i], y = Y[j]; freeAt[k] = boxIx.some(x, y, x, y, b => inside(b, x, y, M - 1)) ? 2 : 1; }
+      return freeAt[k] === 1;
+    };
     const ix = new Map(X.map((v, i) => [v, i])), iy = new Map(Y.map((v, j) => [v, j]));
     const startAt = new Map(starts.map(o => [key(ix.get(o.s.x), iy.get(o.s.y)), o]));
     const goals = new Map(ports.map(o => [key(ix.get(o.q.x), iy.get(o.q.y)), o]));
     // Dijkstra over (grid point, direction): length plus a price per bend
-    const BEND = 60, dist = new Map(), prev = new Map(), heap = minHeap();
+    // (cost and previous state per state, in flat arrays: -1 for none)
+    const BEND = 60, dist = new Float64Array(NK * 4).fill(Infinity), prev = new Int32Array(NK * 4).fill(-1), heap = minHeap();
     const occupied = rm.edges.filter(o => o !== r && o.pts && !o.e.rail && !o.e.lifeline).flatMap(o => o.pts.slice(1).map((p, i) => [o.pts[i], p]));
     const segIx = cellIndex(occupied.map(sg => ({ x0: Math.min(sg[0].x, sg[1].x) - 9, y0: Math.min(sg[0].y, sg[1].y) - 9, x1: Math.max(sg[0].x, sg[1].x) + 9, y1: Math.max(sg[0].y, sg[1].y) + 9, v: sg })));
-    const push = (k, d, c) => { const id = k * 4 + d; if (c < (dist.get(id) ?? Infinity)) { dist.set(id, c); heap.push(c, id); } };
+    const push = (k, d, c) => { const id = k * 4 + d; if (c < dist[id]) { dist[id] = c; heap.push(c, id); } };
     // what a move from one grid point to the next costs, beyond its length (Infinity when a node is in the way);
     // the same whatever direction the route arrived from, so it is worked out once per move
-    const moveCost = new Map();
+    const moveCost = new Float64Array(NK * 2).fill(NaN);
     const costOf = (i, j, ni, nj) => {
       const mk = Math.min(key(i, j), key(ni, nj)) * 2 + (i === ni ? 1 : 0);
-      let v = moveCost.get(mk);
-      if (v !== undefined) return v;
+      let v = moveCost[mk];
+      if (v === v) return v;
       const P = { x: X[i], y: Y[j] }, Q = { x: X[ni], y: Y[nj] };
       const x0 = Math.min(P.x, Q.x), y0 = Math.min(P.y, Q.y), x1 = Math.max(P.x, Q.x), y1 = Math.max(P.y, Q.y);
-      if (boxIx.near(x0, y0, x1, y1).some(bx => segHits(P, Q, bx, M - 2))) v = Infinity;
+      if (boxIx.some(x0, y0, x1, y1, bx => segHits(P, Q, bx, M - 2))) v = Infinity;
       else {
         // running on top of another link is never wanted: it costs as much as a long detour
-        const segs = segIx.near(x0, y0, x1, y1);
-        v = (segs.some(([u, w]) => overlapSeg(P, Q, u, w, 8)) ? 600 : 0) + 40 * segs.filter(([u, w]) => crossSeg(P, Q, u, w)).length;
+        let over = false, crossed = 0;
+        segIx.some(x0, y0, x1, y1, ([u, w]) => { if (!over && overlapSeg(P, Q, u, w, 8)) over = true; if (crossSeg(P, Q, u, w)) crossed++; return false; });
+        v = (over ? 600 : 0) + 40 * crossed;
       }
-      moveCost.set(mk, v);
+      moveCost[mk] = v;
       return v;
     };
     const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -194,9 +203,9 @@ function rerouteBlocked(rm, force, siblingsOnly) {
     for (const [k, o] of startAt) { const d0 = DIRS.findIndex(([a, b]) => a === o.d[0] && b === o.d[1]); push(k, d0 < 0 ? 0 : d0, o.extra); }
     let best = null;
     while (heap.size()) {
-      const [c, id] = heap.pop();
-      if (c > (dist.get(id) ?? Infinity)) continue;
-      const k = Math.floor(id / 4), d = id % 4, i = Math.floor(k / Y.length), j = k % Y.length;
+      const id = heap.take(), c = heap.cost;
+      if (c > dist[id]) continue;
+      const k = id >> 2, d = id & 3, i = Math.floor(k / NY), j = k % NY;
       if (goals.has(k)) {
         const o = goals.get(k);
         // arrive straight: the last stretch runs into the side, so the direction must point at the node
@@ -206,21 +215,21 @@ function rerouteBlocked(rm, force, siblingsOnly) {
         if (!back && (!best || total < best.c)) best = { c: total, id, o };
       }
       for (let nd = 0; nd < 4; nd++) {
-        const [a, b] = DIRS[nd];
-        const ni = i + a, nj = j + b;
-        if (ni < 0 || nj < 0 || ni >= X.length || nj >= Y.length) continue;
-        const P = { x: X[i], y: Y[j] }, Q = { x: X[ni], y: Y[nj] };
-        if (!free(Q.x, Q.y) && !goals.has(key(ni, nj))) continue;
+        const ni = i + DIRS[nd][0], nj = j + DIRS[nd][1];
+        if (ni < 0 || nj < 0 || ni >= X.length || nj >= NY) continue;
+        const nk = key(ni, nj);
+        if (!free(ni, nj) && !goals.has(nk)) continue;
         const onLink = costOf(i, j, ni, nj);
         if (onLink === Infinity) continue;
-        push(key(ni, nj), nd, c + Math.abs(Q.x - P.x) + Math.abs(Q.y - P.y) + (nd === d ? 0 : BEND) + onLink);
-        if (!prev.has(key(ni, nj) * 4 + nd) || dist.get(key(ni, nj) * 4 + nd) === c + Math.abs(Q.x - P.x) + Math.abs(Q.y - P.y) + (nd === d ? 0 : BEND) + onLink) prev.set(key(ni, nj) * 4 + nd, id);
+        const nc = c + Math.abs(X[ni] - X[i]) + Math.abs(Y[nj] - Y[j]) + (nd === d ? 0 : BEND) + onLink, nid = nk * 4 + nd;
+        push(nk, nd, nc);
+        if (prev[nid] === -1 || dist[nid] === nc) prev[nid] = id;
       }
     }
     if (!best) continue;
     const path = [];
     let from = starts[0];
-    for (let id = best.id; id !== undefined; id = prev.get(id)) { const k = Math.floor(id / 4); path.unshift({ x: X[Math.floor(k / Y.length)], y: Y[k % Y.length] }); if (startAt.has(k) && !prev.has(id)) { from = startAt.get(k); break; } if (startAt.has(k) && dist.get(id) === startAt.get(k).extra) { from = startAt.get(k); break; } }
+    for (let id = best.id; id !== -1; id = prev[id]) { const k = id >> 2; path.unshift({ x: X[Math.floor(k / NY)], y: Y[k % NY] }); if (startAt.has(k) && prev[id] === -1) { from = startAt.get(k); break; } if (startAt.has(k) && dist[id] === startAt.get(k).extra) { from = startAt.get(k); break; } }
     const pts = simplifyPts([from.p, ...path, best.o.p]);
     // a route on top of another link is refused, unless the old one runs right through a node: a link through a
     // box reads as joining it, which is worse than two links side by side

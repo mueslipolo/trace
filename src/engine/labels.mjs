@@ -323,34 +323,51 @@ function cellIndex(items, C = 96) {
       }
       return hit.sort((p, q) => p - q).map(n => items[n].v);
     },
+    // each item near, once, in no set order, until fn returns true (then true): for tests whose answer does not
+    // depend on the order (any, or a count), without the list near() builds
+    some(x0, y0, x1, y1, fn) {
+      stamp++;
+      for (const n of always) { seen[n] = stamp; if (fn(items[n].v)) return true; }
+      for (let cx = Math.floor(x0 / C); cx <= Math.floor(x1 / C); cx++) for (let cy = Math.floor(y0 / C); cy <= Math.floor(y1 / C); cy++) {
+        const a = cells.get(cell(cx, cy)); if (!a) continue;
+        for (const n of a) if (seen[n] !== stamp) { seen[n] = stamp; if (fn(items[n].v)) return true; }
+      }
+      return false;
+    },
   };
 }
 
 // A priority queue of [cost, id], the cheapest first; between equal costs the one pushed first, as a list scanned
 // from the front would give.
 function minHeap() {
-  const h = []; let seq = 0;
-  const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[2] < b[2]);
-  return {
-    size: () => h.length,
-    push(c, id) {
-      const it = [c, id, seq++]; h.push(it);
-      for (let i = h.length - 1; i > 0;) { const p = (i - 1) >> 1; if (!less(h[i], h[p])) break; [h[i], h[p]] = [h[p], h[i]]; i = p; }
-    },
-    pop() {
-      const top = h[0], last = h.pop();
-      if (h.length) {
-        h[0] = last;
-        for (let i = 0; ;) {
-          const l = 2 * i + 1, r = l + 1; let m = i;
-          if (l < h.length && less(h[l], h[m])) m = l;
-          if (r < h.length && less(h[r], h[m])) m = r;
-          if (m === i) break;
-          [h[i], h[m]] = [h[m], h[i]]; i = m;
-        }
-      }
-      return [top[0], top[1]];
-    },
+  // (cost, the order pushed, id) in three arrays: no array per entry. As the order pushed is never the same twice, the
+  // entries come out in one order only, whatever the heap's shape
+  const C = [], Q = [], I = []; let seq = 0;
+  const less = (a, b) => C[a] < C[b] || (C[a] === C[b] && Q[a] < Q[b]);
+  const swap = (a, b) => { let t = C[a]; C[a] = C[b]; C[b] = t; t = Q[a]; Q[a] = Q[b]; Q[b] = t; t = I[a]; I[a] = I[b]; I[b] = t; };
+  const pop = () => {
+    const n = C.length - 1;
+    swap(0, n);
+    C.pop(); Q.pop(); I.pop();
+    for (let i = 0; ;) {
+      const l = 2 * i + 1, r = l + 1; let m = i;
+      if (l < n && less(l, m)) m = l;
+      if (r < n && less(r, m)) m = r;
+      if (m === i) break;
+      swap(i, m); i = m;
+    }
   };
+  const heap = {
+    size: () => C.length,
+    push(c, id) {
+      C.push(c); Q.push(seq++); I.push(id);
+      for (let i = C.length - 1; i > 0;) { const p = (i - 1) >> 1; if (!less(i, p)) break; swap(i, p); i = p; }
+    },
+    pop() { const top = [C[0], I[0]]; pop(); return top; },
+    // the cheapest entry's id, taken out; its cost in heap.cost
+    take() { heap.cost = C[0]; const id = I[0]; pop(); return id; },
+    cost: 0,
+  };
+  return heap;
 }
 export { NUM_R, cellIndex, labelBox, minHeap, onOwnLink, placeLabels };

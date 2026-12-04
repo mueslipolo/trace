@@ -33,7 +33,11 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
    is now put back as its tidy-up left it instead of being placed and tidied again (`tidy.reuse`), and rip-up-and-reroute
    no longer routes each link alone twice: about 20% faster on the slowest diagrams (event-driven-orders 30s to 24s),
    output identical. The 4s target needs the router (step 8).
-8. Speed II: the router (target: 30 nodes under 2s).
+8. Done in part (December 2026). The router's search without maps or an array per heap entry, each grid point's
+   boxes looked up once, the box and link lookups without sorting where only a yes or a count is wanted: twice as
+   fast again (event-driven-orders 24s to 12s), output identical. Compared with Mermaid 11.17.2 on the held-out set:
+   44ms against 419ms for the median diagram, 40 to 110 times on 20 boxes or more; Trace tries about 150 layouts
+   where Mermaid makes one. The 2s target needs a smaller search (what each try and tidy-up step is worth, measured).
 9. The layout in a Web Worker in the pages.
 10. The held-out set grown to about 60 diagrams.
 11. Tidy-up steps that no longer earn their place proposed for removal (`TRACE_SKIP`), each approved by the owner.
