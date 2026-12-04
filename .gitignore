@@ -3,3 +3,4 @@ out/
 dist/
 public/
 bench/
+dist-npm/

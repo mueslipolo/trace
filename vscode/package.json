@@ -1,0 +1,24 @@
+{
+  "name": "trace-diagrams-vscode",
+  "displayName": "Trace diagrams",
+  "description": "Architecture and network diagrams from plain text: ```trace blocks drawn in the Markdown preview, and a preview for .trace files.",
+  "version": "0.1.0",
+  "publisher": "trace-diagrams",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/mueslipolo/trace.git" },
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Visualization", "Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:markdown"],
+  "contributes": {
+    "languages": [{ "id": "trace", "aliases": ["Trace"], "extensions": [".trace"], "configuration": "./language-configuration.json" }],
+    "markdown.markdownItPlugins": true,
+    "markdown.previewScripts": ["./media/elk.bundled.js", "./media/trace.browser.js", "./media/preview.js"],
+    "markdown.previewStyles": ["./media/preview.css"],
+    "commands": [{ "command": "trace.showPreview", "title": "Open Preview to the Side", "category": "Trace", "icon": "$(open-preview)" }],
+    "menus": {
+      "editor/title": [{ "command": "trace.showPreview", "when": "editorLangId == trace", "group": "navigation" }],
+      "commandPalette": [{ "command": "trace.showPreview", "when": "editorLangId == trace" }]
+    }
+  }
+}

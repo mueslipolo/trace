@@ -109,7 +109,20 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
    again (its line now has the version; its pictures follow the engine of steps 2 to 13). Left: the pictures of how
    it works were last drawn at step 1, and drawn again they would take some held-out diagrams as the clearest
    examples (it looks at every diagram under `examples/`).
-15. MIT licence, the npm package and CLI, a Markdown plugin (markdown-it, remark), a VS Code preview.
+15. Done: MIT (`LICENSE`); the npm package `trace-diagrams`, ready and not published (`npm publish` is the owner's):
+   `require('trace-diagrams')` and `import` give the engine (`src/trace.d.ts` types it), `trace-diagrams/node` one call
+   from text to SVG (its fonts in it), PNG or `<img>`, `dist-npm/trace.browser.js` the engine for a page (made by
+   `npm pack`); a test follows every require from the entry points into the shipped files. The fonts an SVG carries
+   come from optional dependencies (opentype.js, Inter, JetBrains Mono, Kalam), PNGs from resvg as before; the other
+   hand fonts stay dev dependencies (an SVG in one of them asks Google Fonts as before, a PNG is lettered in Inter).
+   The command line: `trace-diagrams a.trace a.svg` and `trace-diagrams render-all --root docs`. Markdown:
+   `trace-diagrams/markdown-it` (`md.renderAsync`, as markdown-it renders synchronously) and `trace-diagrams/remark`
+   draw ```` ```trace ```` blocks as an `<img>` each (an inline SVG's style would reach the whole page), or the text
+   and what to write instead. VS Code (`vscode/`): the blocks drawn in the Markdown preview, in the preview itself,
+   offline, in the fonts it carries, and a preview beside a `.trace` file that keeps the last good drawing while the
+   text has a mistake; checked in Chromium, not yet in VS Code itself; not on the Marketplace (`npm run build:vscode`,
+   then `vsce package`). A clean install from the packed `.tgz` was tried: the command line, `require`, `import`, the
+   Node API and markdown-it work.
 
 ## Next (wanted by the owner)
 

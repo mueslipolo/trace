@@ -88,7 +88,8 @@ export interface Drawing {
 export interface Faults { boxes: number; zoneOverBox: number; zones: number; through: number; slanted: number; hug: number }
 
 // ---- compile ---------------------------------------------------------------------------------------------------
-export interface TraceError { line: number; message: string }
+/** a problem in the text: its line, and what to write instead */
+export interface TraceError { line: number; msg: string }
 
 /** Text widths: (text, a CSS font such as '600 13px Inter, sans-serif') to px; measureText is the engine's own. */
 export type Measure = (text: string, font: string) => number;
@@ -96,7 +97,9 @@ export type Measure = (text: string, font: string) => number;
 export interface CompileOptions { idPrefix?: string; lineOffset?: number; off?: string[]; quick?: boolean; onStage?: (name: string, rm: Drawing) => void; [more: string]: any }
 
 export interface CompileResult {
-  model: Model; rm: Drawing; errors: TraceError[]; warnings: string[]; svg: string;
+  model: Model; rm: Drawing; errors: TraceError[]; warnings?: string[]; svg?: string;
+  /** true when the text holds nothing to draw */
+  empty?: boolean;
   /** the SVG as a file of its own, its CSS in it: light or dark, or following the reader's settings */
-  standalone: (theme?: 'light' | 'dark') => string;
+  standalone?: (theme?: 'light' | 'dark') => string;
 }

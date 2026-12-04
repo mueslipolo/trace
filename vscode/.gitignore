@@ -1,0 +1,6 @@
+media/elk.bundled.js
+media/trace.browser.js
+media/fonts.css
+media/fonts/
+*.vsix
+node_modules/

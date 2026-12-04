@@ -86,4 +86,4 @@ function loadFamily(family, faces) {
 
 const withFonts = svg => embedFonts(svg, async (family, faces) => loadFamily(family, faces));
 
-module.exports = { withFonts, available: () => !!opentype && !!face('Inter') };
+module.exports = { withFonts, subset, available: () => !!opentype && !!face('Inter') };

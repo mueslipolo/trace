@@ -222,6 +222,14 @@ api -> pay : 443/tcp, mTLS
 ## Use it
 
 ```
+npx trace-diagrams diagram.trace diagram.svg       # or .png; --dark, --zoom 2, --watch; render-all --root docs
+```
+
+In Markdown, `trace-diagrams/markdown-it` and `trace-diagrams/remark` draw ```` ```trace ```` blocks when the site is
+built; `vscode/` is an extension that draws them in VS Code's Markdown preview and previews `.trace` files
+([getting started](docs/getting-started.md)). To work on Trace:
+
+```
 npm install
 npm test
 node tools/render.js examples/cases/dmz.trace dmz.svg     # or .png; --dark, --zoom 2, --watch
@@ -235,7 +243,7 @@ npm run fuzz         # random diagrams, seeded, checked against every rule a dra
 npm run build:docs   # the pictures in this README and the docs
 ```
 
-- [Getting started](docs/getting-started.md): install, your first diagram, the playground, using Trace from code.
+- [Getting started](docs/getting-started.md): install, your first diagram, the playground, Markdown, VS Code, using Trace from code.
 - [The manual](docs/manual.md): everything you can write, then how to make a diagram look right.
 - [Coming from Mermaid](docs/coming-from-mermaid.md): the same things side by side, and a converter.
 - [How it works](docs/how-it-works.md): the layout, step by step, in pictures.
@@ -243,5 +251,5 @@ npm run build:docs   # the pictures in this README and the docs
 - [Diagrams in your markdown, from CI](docs/ci-integration.md): a pipeline draws the .trace files and commits the images; GitLab, GitHub or any CI.
 - [Roadmap](ROADMAP.md): what is next.
 
-Icons are Lucide's (ISC) and technology logos Simple Icons' (CC0; the logos are trademarks of their owners),
-see `third-party/`.
+Trace is MIT licensed (`LICENSE`). Icons are Lucide's (ISC) and technology logos Simple Icons' (CC0; the logos are
+trademarks of their owners), see `third-party/`; the fonts a drawing carries are under the SIL Open Font License.

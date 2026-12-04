@@ -2,9 +2,62 @@
   "name": "trace-diagrams",
   "version": "0.1.0",
   "description": "Draw architecture and network diagrams from plain text: diagram as code inspired by Mermaid, with hints to say where things go.",
-  "license": "UNLICENSED",
-  "private": true,
+  "license": "MIT",
+  "author": "Yves Räber",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mueslipolo/trace.git"
+  },
+  "keywords": [
+    "diagram",
+    "diagram-as-code",
+    "architecture",
+    "network",
+    "mermaid",
+    "svg",
+    "elk",
+    "markdown-it",
+    "remark"
+  ],
   "main": "src/trace.js",
+  "types": "src/trace.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/trace.d.ts",
+      "default": "./src/trace.js"
+    },
+    "./node": {
+      "types": "./lib/node.d.ts",
+      "default": "./lib/node.js"
+    },
+    "./markdown-it": "./lib/markdown-it.js",
+    "./remark": "./lib/remark.mjs",
+    "./browser": "./dist-npm/trace.browser.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "trace-diagrams": "bin/trace-diagrams.js"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "src/*.js",
+    "src/*.d.ts",
+    "src/engine/types.d.ts",
+    "dist-npm/",
+    "tools/measure.js",
+    "tools/fonts.js",
+    "tools/png.js",
+    "tools/render.js",
+    "tools/render-all.js",
+    "docs/*.md",
+    "third-party/",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "render": "node tools/render.js",
     "render:docs": "node tools/render-all.js",
@@ -15,6 +68,8 @@
     "build:compare": "node tools/build-compare.js",
     "build:stress": "node tools/build-stress.js",
     "build:pages": "node tools/build-pages.js",
+    "build:npm": "node tools/build-npm.js",
+    "build:vscode": "node tools/build-vscode.js",
     "build": "npm run build:playground && npm run build:showcase && npm run build:features && npm run build:compare",
     "test": "node --test",
     "build:engine": "node tools/build-engine.js",
@@ -28,13 +83,18 @@
     "diff": "node tools/diff-drawings.js",
     "fuzz": "node tools/fuzz.js",
     "lint": "eslint .",
-    "types": "tsc -p ."
+    "types": "tsc -p .",
+    "prepack": "node tools/build-npm.js"
   },
   "dependencies": {
     "elkjs": "0.9.3"
   },
   "optionalDependencies": {
-    "@resvg/resvg-js": "2.6.2"
+    "@expo-google-fonts/inter": "0.4.2",
+    "@expo-google-fonts/jetbrains-mono": "0.4.1",
+    "@expo-google-fonts/kalam": "0.4.1",
+    "@resvg/resvg-js": "2.6.2",
+    "opentype.js": "2.0.0"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
@@ -44,10 +104,7 @@
     "@expo-google-fonts/gochi-hand": "0.4.2",
     "@expo-google-fonts/handlee": "0.4.1",
     "@expo-google-fonts/indie-flower": "0.4.1",
-    "@expo-google-fonts/inter": "0.4.2",
     "@expo-google-fonts/itim": "0.4.1",
-    "@expo-google-fonts/jetbrains-mono": "0.4.1",
-    "@expo-google-fonts/kalam": "0.4.1",
     "@expo-google-fonts/mali": "0.4.1",
     "@expo-google-fonts/patrick-hand": "0.4.1",
     "@expo-google-fonts/shantell-sans": "0.4.1",
@@ -56,9 +113,10 @@
     "eslint": "9.39.5",
     "globals": "15.14.0",
     "lucide-static": "1.79.0",
+    "markdown-it": "14.1.0",
     "mermaid": "11.17.2",
-    "opentype.js": "2.0.0",
     "playwright-core": "1.65.2",
+    "remark": "15.0.1",
     "simple-icons": "16.37.0",
     "typescript": "5.7.2"
   }

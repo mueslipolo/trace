@@ -16,7 +16,7 @@ const { toPng, available } = require('./png.js');
 const { withFonts } = require('./fonts.js');
 
 const SKIP = new Set(['node_modules', '.git', 'dist', 'out']);
-const USAGE = 'Usage: node tools/render-all.js [--root docs] [--check] [--png] [--dark | --light] [--no-embed-fonts]';
+const USAGE = 'Usage: ' + (process.env.TRACE_CMD || 'node tools/render-all.js') + ' [--root docs] [--check] [--png] [--dark | --light] [--no-embed-fonts]';
 
 function findTrace(dir, out = []) {
   let entries;
@@ -66,4 +66,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2)).then(c => process.exit(c), e => { console.error(e.stack || e.message); process.exit(1); });
-module.exports = { renderAll, findTrace };
+module.exports = { renderAll, findTrace, main };

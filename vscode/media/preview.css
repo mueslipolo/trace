@@ -1,0 +1,10 @@
+/* Trace in VS Code's previews: Inter (the font every word is measured in) and JetBrains Mono for code, from the
+   extension itself, cut to Latin text (tools/build-vscode.js writes media/fonts.css) */
+@import url('fonts.css');
+.trace-block { margin: 1em 0; overflow-x: auto; }
+.trace-block .dg { max-width: 100%; height: auto; }
+.trace-block.stale .dg { opacity: .45; }
+.trace-errors { color: var(--vscode-errorForeground, #c62a2f); padding-left: 1.2em; }
+body.trace-file { padding: 12px; }
+/* code in a label: the font the engine measured it in */
+.trace-block .dg tspan[font-family^="ui-monospace"] { font-family: 'JetBrains Mono', ui-monospace, monospace; }

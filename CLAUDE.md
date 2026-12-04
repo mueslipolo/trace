@@ -131,12 +131,23 @@ the code they concern ("ELK lesson").
   `bench.js` (`npm run bench`: compile time per diagram, against a local baseline in `bench/`, saved with `-- --save`),
   `fuzz.js` (`npm run fuzz`: seeded random diagrams through `drawingFaults`, the safety net and the drawing checks;
   a diagram with a fault becomes `test/fixtures/fuzz-<seed>.trace`, one per cause, once its cause is mended).
+- `bin/trace-diagrams.js`: the npm package's command line (`tools/render.js` and `tools/render-all.js` under it).
+  `lib/`: what the package offers beyond the engine: `node.js` (`renderTrace`, `traceImg`: text to a standalone SVG
+  with its fonts, a PNG, an `<img>`), `markdown-it.js` and `remark.mjs` (```` ```trace ```` fences drawn when a site is
+  built), with `node.d.ts`; `src/trace.d.ts` types the engine's API. `package.json` `files` lists what is shipped (a
+  test follows every require from the entry points); `npm pack` first runs `tools/build-npm.js`, which writes
+  `dist-npm/trace.browser.js` (the engine for a page, as the pages inline it). MIT (`LICENSE`).
+- `vscode/`: the VS Code extension: ```` ```trace ```` blocks drawn in the Markdown preview (`extendMarkdownIt` leaves
+  a block, `media/preview.js` draws it in the preview) and a preview beside a `.trace` file. `npm run build:vscode`
+  (`tools/build-vscode.js`) fills `media/` with elkjs, the engine and the fonts cut to Latin text; its version is the
+  package's (a test checks it).
 - `ci/`: what a pipeline needs to draw a repository's diagrams and commit them (publish.sh, the image, the GitLab
   component, the GitHub workflow); `docs/ci-integration.md` is the user page.
 - `test/`: `layout.test.js` (every example lays out with no errors, no overlapping nodes, no frame covering a node
   that isn't its own, no link through a node, no two links on top of each other, no slanted link), `features.test.js`
   (a test per feature and engine rule; `test/fixtures/` holds the scenarios that are not examples), `svg-paths.js` (the
-  drawn links read back from the SVG, for the checks of what the eye sees), `tools.test.js` (bench and diff), `fuzz.test.js`, `lint.test.js` (`npm run lint`, ESLint with
+  drawn links read back from the SVG, for the checks of what the eye sees), `tools.test.js` (bench and diff), `package.test.js` (the package, the command line, the Node API, the Markdown
+  plugins, the VS Code extension's Markdown part), `fuzz.test.js`, `lint.test.js` (`npm run lint`, ESLint with
   `eslint.config.js`, and `npm run types`), `pages.test.js`
   (the pages, the docs and their pictures, the simple forms). `npm test` runs the files in parallel; `helpers.js`
   compiles each example once per run (`compileFile`) for every test that reads it.
@@ -180,6 +191,7 @@ the package is `trace-diagrams`, files use `.trace`.
 - Error messages tell the person what to write instead, and carry a line number.
 - In examples and docs, a port on a link always names its protocol: `443/tcp`, `514/udp`, `8443/tcp, mTLS`.
 - UI text uses typographic apostrophes and quotes; code and syntax keep straight ones.
-- Don't add dependencies to the engine beyond elkjs without a reason; pages load elkjs 0.9.3 as a
+- Don't add dependencies to the engine beyond elkjs without a reason (the package's optional ones: resvg for PNGs,
+  opentype.js and the Inter, JetBrains Mono and Kalam packages for the fonts an SVG carries); pages load elkjs 0.9.3 as a
   UMD script from jsDelivr, pinned. The comparison page also loads Mermaid 11.17.2 the same way (older
   releases cannot read the `align` lines of the Mermaid architecture examples).

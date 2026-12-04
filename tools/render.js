@@ -21,7 +21,8 @@ const dark = flag('--dark'), light = flag('--light'), watch = flag('--watch'), p
 let zoom = 1.5;
 { const i = args.indexOf('--zoom'); if (i >= 0) { zoom = parseFloat(args[i + 1]) || zoom; args.splice(i, 2); } }
 const [inp, out] = args;
-if (!inp || (dark && light)) { console.error('Usage: node tools/render.js diagram.trace [out.svg | out.png] [--dark | --light] [--zoom 2] [--no-embed-fonts] [--watch]'); process.exit(2); }
+// (the command line, bin/trace-diagrams.js, names itself in the usage line)
+if (!inp || (dark && light)) { console.error('Usage: ' + (process.env.TRACE_CMD || 'node tools/render.js') + ' diagram.trace [out.svg | out.png] [--dark | --light] [--zoom 2] [--no-embed-fonts] [--watch]'); process.exit(2); }
 const theme = dark ? 'dark' : light ? 'light' : null;
 const png = out && /\.png$/i.test(out);
 if (png && !available()) { console.error('PNG output needs @resvg/resvg-js: run npm install'); process.exit(2); }
