@@ -11,11 +11,10 @@ What is left to do, by theme, the most wanted first. What is done is described i
 
 ## Next (wanted by the owner)
 
-1. **User journeys (lanes)**: a long link going back can zigzag when its route is rebuilt (going down).
-2. **A smarter automatic layout** (the owner: rather than recommend hints, find them). Target: close the gap between
+1. **A smarter automatic layout** (the owner: rather than recommend hints, find them). Target: close the gap between
    each held-out diagram and its `full/` version. A placement solver (an exact model of positions, given ELK's order)
    stays an idea for later (the owner: not now).
-3. **One language, fewer names**: named gathered sets (`[gather tokens]`) and `[apart]`, only if a real diagram needs
+2. **One language, fewer names**: named gathered sets (`[gather tokens]`) and `[apart]`, only if a real diagram needs
    them.
 
 ## Layout quality: open problems
