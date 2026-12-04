@@ -8,14 +8,10 @@ What is left to do, by theme, the most wanted first. What is done is described i
 - Publish the npm package `trace-diagrams` (`npm publish`, the owner's to do).
 - The VS Code extension (`vscode/`): try it inside VS Code itself (it was checked in Chromium only), then put it on
   the Marketplace (`npm run build:vscode`, then `vsce package`).
-- The pictures of how it works (`docs/how-it-works.md`) were last drawn at the first step of the December plan; drawn
-  again, they would take some held-out diagrams as the clearest examples (the tool looks at every diagram under
-  `examples/`): decide whether the held-out set is left out, then draw them again.
 
 ## Next (wanted by the owner)
 
-1. **User journeys, design B**: screens as wireframes with links leaving from their buttons (built like tables).
-   Left in design A: a long link going back can zigzag when its route is rebuilt (going down).
+1. **User journeys (lanes)**: a long link going back can zigzag when its route is rebuilt (going down).
 2. **A smarter automatic layout** (the owner: rather than recommend hints, find them). Target: close the gap between
    each held-out diagram and its `full/` version. A placement solver (an exact model of positions, given ELK's order)
    stays an idea for later (the owner: not now).

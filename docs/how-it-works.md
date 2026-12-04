@@ -185,7 +185,7 @@ A question's yes and no leave from different sides.
 </tr>
 </table>
 
-<sub>From [DRA admin access](#examples-holdout-kep-dra-admin-access-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [CI/CD with canary releases](#examples-cases-simple-cicd-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -239,7 +239,7 @@ A box slides to share its centre with the box in the next tier, so the columns c
 </tr>
 </table>
 
-<sub>From [Resource metrics pipeline](#examples-holdout-k8s-metrics-pipeline-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Kubernetes ingress, service mesh and egress](#examples-cases-simple-k8s-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -347,7 +347,7 @@ A link through or along a node, or on top of another link, is routed again on a 
 </tr>
 </table>
 
-<sub>From [Resource metrics pipeline](#examples-holdout-k8s-metrics-pipeline-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Checkout, first sketch](#examples-playground-sketch-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -401,7 +401,7 @@ Links leaving one side of a node take the order that crosses least.
 </tr>
 </table>
 
-<sub>From [GitLab, simplified components](#examples-holdout-gitlab-simple-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Microservices sharing one identity provider](#examples-cases-simple-hub-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -536,7 +536,7 @@ A node whose links all arrive with a short step slides so they arrive straight.
 </tr>
 </table>
 
-<sub>From [Resource metrics pipeline](#examples-holdout-k8s-metrics-pipeline-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Incident response](#examples-cases-incident-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -605,7 +605,7 @@ Boxes side by side take the height of the tallest, boxes one above the other the
 </tr>
 </table>
 
-<sub>From [Composite pod groups and their templates](#examples-holdout-kep-composite-podgroup-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Hybrid cloud: datacenter to AWS](#examples-cases-hybrid-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -686,7 +686,7 @@ A link through the title corner slides along its box; failing that, the zone gro
 </tr>
 </table>
 
-<sub>From [HorizontalPodAutoscaler](#examples-holdout-k8s-hpa-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [CI/CD with canary releases](#examples-cases-cicd-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -740,7 +740,7 @@ The zones at one depth of nesting take the same orientation and place: one corne
 </tr>
 </table>
 
-<sub>From [eShop reference application](#examples-holdout-eshop-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [Branch office LAN with dual ISPs](#examples-cases-simple-office-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -767,7 +767,7 @@ The drawing is cut to what it holds, with a margin.
 </tr>
 </table>
 
-<sub>From [Ingress: one service](#examples-holdout-k8s-ingress-trace), the clearest case among the diagrams in `examples/`.</sub>
+<sub>From [CQRS with event sourcing](#examples-cases-simple-cqrs-trace), the clearest case among the diagrams in `examples/`.</sub>
 
 </details>
 
@@ -832,6 +832,61 @@ airflow --> gold [muted]
 </details>
 <!-- /source -->
 
+<a id="examples-cases-simple-office-trace"></a>
+**Branch office LAN with dual ISPs** (`examples/cases/simple/office.trace`)
+
+<!-- source examples/cases/simple/office.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Branch office LAN with dual ISPs"
+direction down
+
+pill isp1: ISP A | fiber 1 Gb
+pill isp2: ISP B | LTE backup
+
+frame edge "edge" [orange] {
+  r1: Edge router A
+  r2: Edge router B
+  fw: Firewall HA pair | active / passive
+}
+
+frame core "core" [blue] {
+  coresw: Core switch stack | L3, inter-VLAN routing
+}
+
+frame access "access layer" [green] {
+  staff: VLAN 10 | staff
+  voip: VLAN 20 | VoIP phones
+  iot: VLAN 40 | printers, cameras
+  guest [dashed]: VLAN 30 | guest, internet only
+}
+
+frame sec "security services" [purple] {
+  proxy: Web proxy | TLS inspection, category filter
+  nac: NAC | 802.1X, RADIUS
+}
+
+isp1 -> r1 : BGP 179/tcp, 1 Gb
+isp2 --> r2 : LTE, IPsec 4500/udp
+r1 -> fw : VLAN 100
+r2 --> fw : VLAN 101
+fw -> coresw : 802.1Q trunk
+coresw -> staff : VLAN 10
+coresw -> voip : VLAN 20, SIP 5060/udp
+coresw -> guest : VLAN 30
+coresw -> iot : VLAN 40
+staff -> proxy : 3128/tcp web traffic
+proxy -> fw : 443/tcp inspected egress
+guest -> fw [dashed] : 80/tcp, 443/tcp straight out, isolated
+nac -> staff [muted] : RADIUS 1812/udp, assigns VLAN
+
+key box [dashed] : isolated VLAN
+```
+
+</details>
+<!-- /source -->
+
 <a id="examples-cases-monorepo-trace"></a>
 **Build graph of a monorepo** (`examples/cases/monorepo.trace`)
 
@@ -889,53 +944,151 @@ mark types "depends on types"
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-kep-composite-podgroup-trace"></a>
-**Composite pod groups and their templates** (`examples/holdout/kep-composite-podgroup.trace`)
+<a id="examples-playground-sketch-trace"></a>
+**Checkout, first sketch** (`examples/playground/sketch.trace`)
 
-<!-- source examples/holdout/kep-composite-podgroup.trace -->
+<!-- source examples/playground/sketch.trace -->
 <details><summary>Trace source</summary>
 
 ```
-# Converted with tools/mermaid-to-trace.js from kubernetes/enhancements, keps/sig-scheduling/6012-composite-podgroup-api/README.md (Apache 2.0); original in kep-composite-podgroup.mmd
-title "Composite pod groups and their templates"
+style hand
 direction down
-
-frame Instances "**Runtime groups**" {
-  RootCPG: CompositePodGroup: | job-root
-  frame Branch1 "" {
-    ChildCPG1: CompositePodGroup: replica-0
-    PG1: PodGroup: workers-0
-    PG2: PodGroup: driver-0
-  }
-  frame Branch2 "" {
-    ChildCPG2: CompositePodGroup: replica-1
-    PG3: PodGroup: workers-1
-    PG4: PodGroup: driver-1
-  }
-}
-frame Templates "**Workload templates**" {
-  RootCPGT: CompositePodGroupTemplate: Root
-  ChildCPGT: CompositePodGroupTemplate: Replica
-  PGT1: PodGroupTemplate: | Workers
-  PGT2: PodGroupTemplate: | Driver
+title "Checkout, first sketch" block
+caption "To discuss on Monday: where does the fraud check go?"
+title-block {
+  author: Yves
+  date: 2026-12-03
+  status: draft
 }
 
-ChildCPG1 <-> PG1
-ChildCPG1 <-> PG2
-ChildCPG2 <-> PG3
-ChildCPG2 <-> PG4
-RootCPG <-> ChildCPG1
-RootCPG <-> ChildCPG2
-RootCPGT -> ChildCPGT
-ChildCPGT -> PGT1
-ChildCPGT -> PGT2
-RootCPG --> RootCPGT : WorkloadRef
-ChildCPG1 --> ChildCPGT : WorkloadRef
-ChildCPG2 --> ChildCPGT : WorkloadRef
-PG1 --> PGT1 : WorkloadRef
-PG2 --> PGT2 : WorkloadRef
-PG3 --> PGT1 : WorkloadRef
-PG4 --> PGT2 : WorkloadRef
+pill users [user]: Customers
+frame app "Shop" [blue] {
+  web [app-window react]: Storefront
+  api [server]: Checkout API
+}
+ask fraud [shield]: Fraud check?
+store db [database postgresql]: Orders DB
+pay [credit-card stripe]: Payments
+
+users -> web : 443/tcp
+web -> api
+api -> fraud
+api -> db : 5432/tcp
+api -> pay : 443/tcp, mTLS
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-simple-cicd-trace"></a>
+**CI/CD with canary releases** (`examples/cases/simple/cicd.trace`)
+
+<!-- source examples/cases/simple/cicd.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "CI/CD with canary releases"
+
+dev: Developer push
+frame ci "CI, every commit" [blue] {
+  build: Build | cached Docker layers
+  unit: Unit tests
+  lint: Lint + typecheck
+  sast: SAST + dependency scan
+  ask gate: all green?
+}
+store registry: Image registry | signed with cosign
+frame staging "staging" [green] {
+  deploy: Deploy | Helm
+  e2e: E2E + smoke tests
+}
+ask approve: release approved?
+frame prod "production" [orange] {
+  canary: Canary 5%
+  ask slo: SLOs held 30 min?
+  full [ok]: Roll out 100%
+}
+rollback [bad]: Automatic rollback
+
+dev -> build
+build -> unit
+build -> lint
+build -> sast
+unit -> gate
+lint -> gate
+sast -> gate
+gate -> dev [bad] : no, PR blocked
+gate -> registry [ok] : yes, push
+registry -> deploy -> e2e -> approve
+approve -> canary [ok] : yes
+canary -> slo
+slo -> full [ok] : yes
+slo -> rollback [bad] : no
+
+align registry deploy e2e approve
+align slo rollback
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-cicd-trace"></a>
+**CI/CD with canary releases** (`examples/cases/cicd.trace`)
+
+<!-- source examples/cases/cicd.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "CI/CD with canary releases"
+
+column {
+  row {
+    dev [user]: Developer push
+    frame ci "CI, every commit" [blue] {
+      build [span container]: Build | cached Docker layers
+      column {
+        unit [flask-conical]: Unit tests
+        lint [list-checks]: Lint + typecheck
+        sast [shield]: SAST + dependency scan
+      }
+      ask gate [gather]: all green?
+    }
+  }
+  row {
+    store registry [package]: Image registry | signed with cosign
+    frame staging "staging" [green] {
+      deploy [rocket]: Deploy | Helm
+      e2e [monitor-check]: E2E + smoke tests
+    }
+    ask approve: release approved?
+  }
+  column {
+    frame prod "production" [orange] {
+      canary [bird]: Canary 5%
+      ask slo: SLOs held 30 min?
+      full [ok server]: Roll out 100%
+    }
+    rollback [bad undo-2]: Automatic rollback
+  }
+}
+
+dev -> build
+build -> unit
+build -> lint
+build -> sast
+unit -> gate
+lint -> gate
+sast -> gate
+dev <- gate [bad] : no, PR blocked
+gate -> registry [ok] : yes, push
+registry -> deploy -> e2e -> approve
+approve -> canary [ok] : yes
+canary -> slo
+slo -> full [ok] : yes
+slo -> rollback [bad] : no
+
+align registry deploy e2e approve
+align slo rollback
 ```
 
 </details>
@@ -985,52 +1138,45 @@ agg <- events [dashed] : rebuild state
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-kep-dra-admin-access-trace"></a>
-**DRA admin access** (`examples/holdout/kep-dra-admin-access.trace`)
+<a id="examples-cases-simple-cqrs-trace"></a>
+**CQRS with event sourcing** (`examples/cases/simple/cqrs.trace`)
 
-<!-- source examples/holdout/kep-dra-admin-access.trace -->
+<!-- source examples/cases/simple/cqrs.trace -->
 <details><summary>Trace source</summary>
 
 ```
-# Converted with tools/mermaid-to-trace.js from kubernetes/enhancements, keps/sig-auth/5018-dra-adminaccess/README.md (Apache 2.0); original in kep-dra-admin-access.mmd
-title "DRA admin access"
-direction down
+title "CQRS with event sourcing"
 
-AA: Pod needs ResourceClaim for ResourceClaimTemplate
-ask AB: adminAccess: true?
-A: Request to API server to Create/Update ResourceClaim or ResourceClaimTemplate
-ask AC: feature enabled?
-AY: refuse to create ResourceClaim, Pod remains pending
-ask B: adminAccess: true and feature enabled?
-E: Request Allowed
-D: Check Namespace Label
-F: Request Rejected
-G: Resource Created/Updated
-H: Kubernetes Scheduler evaluates ResourceClaim
-I: Skip allocation checks; Device is not allocated
-J: Proceed with standard allocation checks
-K: kubelet asks DRA driver to prepare the ResourceClaim
-L: DRA driver reads full ResourceClaim
-M: DRA driver may grant additional permissions for devices with admin access
+client: Client
+frame write "write side" [blue] {
+  cmd: Command API
+  agg: Order aggregate | validates rules
+  store events: Event store | append only
+}
+bus: Event bus
+frame read "read side" [green] {
+  proj: Projector
+  store view: Read model | denormalised
+  query: Query API
+}
+frame side "side effects" [purple] {
+  mail: Email sender
+  search: Search indexer
+  bill: Invoicing
+}
 
-AA -> AB
-AB -> A : No
-AB -> AC : Yes
-AC -> AY : No
-AC -> A : Yes
-A -> B
-B -> E : No
-B -> D : Yes
-D -> E : Label Present
-D -> F : No Label
-E -> G
-G -> H
-H -> I : Admin Access Devices
-H -> J : Standard Claims
-J -> K
-I -> K
-K -> L
-L -> M
+client -> cmd : place order
+cmd -> agg
+agg -> events : append OrderPlaced
+events -> bus : publish
+bus -> proj
+proj -> view : update
+query -> client : orders
+query -> view : read
+bus -> mail
+bus -> search
+bus -> bill
+events -> agg [dashed] : rebuild state
 ```
 
 </details>
@@ -1090,134 +1236,6 @@ data -> bi
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-eshop-trace"></a>
-**eShop reference application** (`examples/holdout/eshop.trace`)
-
-<!-- source examples/holdout/eshop.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Adapted from the architecture diagram of dotnet/eShop (eShop reference application), README, img/eshop_architecture.png (MIT)
-title "eShop reference application"
-
-frame clients "Client Apps" [blue] {
-  mobileapp [mobile]: Mobile App
-  browser [browser]: Browser
-}
-
-frame cloud "Cloud Services: Aspire orchestration" [purple] {
-  frame bff "Mobile BFF" [grey] {
-    mobileapi: Mobile API
-  }
-  frame web "Web App" [grey] {
-    blazor: Blazor App
-  }
-  frame identity "Identity Service" {
-    identityapi: Identity API
-    store identitydb [database]: PostgreSQL
-  }
-  frame catalog "Catalog Service" {
-    catalogapi: Catalog API
-    store catalogdb [database]: PostgreSQL
-  }
-  frame order "Order Service" {
-    orderingapi: Ordering API
-    orderprocessor: Order Processor
-    store orderingdb [database]: PostgreSQL
-  }
-  frame basket "Basket Service" {
-    basketapi: Basket API | gRPC
-    store redis [cache]: Redis
-  }
-  frame payment "Payment Service" {
-    paymentprocessor: Payment Processor
-  }
-  store eventbus [queue]: Event Bus | RabbitMQ
-  frame admin "Admin Services" [grey] {
-    webhookclient: Webhook Client
-    frame webhooks "Webhooks Service" {
-      webhooksapi: Webhooks API
-      store webhooksdb [database]: PostgreSQL
-    }
-    observability: Observability
-  }
-}
-
-engine openai: OpenAI
-
-mobileapp -> mobileapi
-browser -> blazor
-mobileapi -> identityapi
-mobileapi -> catalogapi
-mobileapi -> orderingapi
-mobileapi -> basketapi
-blazor -> identityapi
-blazor -> catalogapi
-blazor -> orderingapi
-blazor -> basketapi
-identityapi -> identitydb
-catalogapi -> catalogdb
-orderingapi -> orderingdb
-orderprocessor -> orderingdb
-basketapi -> redis
-basketapi <-> eventbus [dashed]
-catalogapi <-> eventbus [dashed]
-orderingapi <-> eventbus [dashed]
-paymentprocessor <-> eventbus [dashed]
-eventbus --> blazor
-eventbus --> webhooksapi
-catalogapi --> openai
-blazor --> openai
-webhookclient -> webhooksapi
-webhooksapi -> webhooksdb
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-gitlab-simple-trace"></a>
-**GitLab, simplified components** (`examples/holdout/gitlab-simple.trace`)
-
-<!-- source examples/holdout/gitlab-simple.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Converted with tools/mermaid-to-trace.js from GitLab documentation, doc/development/architecture.md (CC BY-SA 4.0); original in gitlab-simple.mmd
-title "GitLab, simplified components"
-direction down
-
-pill HTTP: HTTP/HTTPS
-pill SSH: SSH
-GitLabPages: GitLab Pages
-GitLabWorkhorse: GitLab Workhorse
-GitLabShell: GitLab Shell
-Gitaly: Gitaly
-Puma: Puma (Gitlab Rails)
-Sidekiq: Sidekiq (GitLab Rails)
-PostgreSQL: PostgreSQL
-Redis: Redis
-NGINX: NGINX
-
-HTTP -> NGINX : TCP 80,443
-SSH -> GitLabShell : TCP 22
-NGINX -> GitLabPages : TCP 8090
-NGINX -> GitLabWorkhorse
-GitLabShell -> Gitaly
-GitLabShell -> GitLabWorkhorse
-GitLabWorkhorse -> Gitaly
-GitLabWorkhorse -> Puma
-GitLabWorkhorse -> Redis
-Sidekiq -> PostgreSQL
-Sidekiq -> Redis
-Puma -> PostgreSQL
-Puma -> Redis
-Puma -> Gitaly
-Gitaly -> GitLabWorkhorse
-```
-
-</details>
-<!-- /source -->
-
 <a id="examples-cases-simple-home-trace"></a>
 **Home network** (`examples/cases/simple/home.trace`)
 
@@ -1265,56 +1283,117 @@ laptop -> nas [dashed] : backup
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-k8s-hpa-trace"></a>
-**HorizontalPodAutoscaler** (`examples/holdout/k8s-hpa.trace`)
+<a id="examples-cases-hybrid-trace"></a>
+**Hybrid cloud: datacenter to AWS** (`examples/cases/hybrid.trace`)
 
-<!-- source examples/holdout/k8s-hpa.trace -->
+<!-- source examples/cases/hybrid.trace -->
 <details><summary>Trace source</summary>
 
 ```
-# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale.md (CC BY 4.0); original in k8s-hpa.mmd
-title "HorizontalPodAutoscaler"
-direction down
+title "Hybrid cloud: datacenter to AWS"
 
-hpa: HorizontalPodAutoscaler
-pod1: Pod 1
-pod2: Pod 2
-pod3: Pod N
-frame rc "Deployment" {
-  scale: Scale
+frame dc "on-prem datacenter" [grey] {
+  column {
+    row {
+      ad [users]: Active Directory
+      erp [database]: ERP | Oracle
+    }
+    core [switch]: Core switch
+    dcfw [firewall]: Datacenter firewall | IPsec peer
+  }
 }
 
-hpa -> scale
-scale --> pod1
-scale --> pod2
-scale --> pod3
+column {
+  pill users [user]: Internet users
+  frame aws "AWS eu-west-1" [orange] {
+    tgw [bridge router]: Transit gateway
+    frame vpc "VPC 10.20.0.0/16" [blue] {
+     column {
+      frame pub "public subnets" [green] {
+        igw [internet]: Internet gateway
+        alb [loadbalancer]: Application load balancer
+      }
+      frame priv "private subnets" [green] {
+        row {
+          app1 [server]: app ASG | az-a
+          app2 [server]: app ASG | az-b
+        }
+        nat [arrow-right-left]: NAT gateway
+      }
+      frame dbs "database subnets" [purple] {
+        row {
+          store rds [database]: RDS primary
+          store rdss [database]: RDS standby
+        }
+      }
+     }
+    }
+  }
+}
+pill internet [internet]: Internet | egress
+
+ad -> core : 389/tcp, 636/tcp LDAP(S)
+erp -> core : 1521/tcp
+core -> dcfw : 802.1Q trunk
+dcfw -> tgw : BGP 179/tcp, Direct Connect 10 Gb
+dcfw --> tgw : IPsec 500/udp, 4500/udp, backup
+users -> igw : 443/tcp
+igw -> alb : 443/tcp
+alb -> app1 : 8080/tcp
+alb -> app2 : 8080/tcp
+app1 -> rds : 5432/tcp
+app2 -> rds : 5432/tcp
+rds -> rdss : 5432/tcp, sync replication
+tgw <- app1 [muted] : LDAPS 636/tcp to AD
+app1 -> nat : any/tcp
+app2 -> nat : any/tcp
+nat -> internet : 443/tcp egress
+
+same-width pub priv dbs
+same-height dc aws
 ```
 
 </details>
 <!-- /source -->
 
-<a id="examples-holdout-k8s-ingress-trace"></a>
-**Ingress: one service** (`examples/holdout/k8s-ingress.trace`)
+<a id="examples-cases-incident-trace"></a>
+**Incident response** (`examples/cases/incident.trace`)
 
-<!-- source examples/holdout/k8s-ingress.trace -->
+<!-- source examples/cases/incident.trace -->
 <details><summary>Trace source</summary>
 
 ```
-# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/concepts/services-networking/ingress.md (CC BY 4.0); original in k8s-ingress.mmd
-title "Ingress: one service"
+title "Incident response"
+direction down
 
-pill client: client
-frame g0 "cluster" {
-  ingress: Ingress
-  service: Service
-  pod1: Pod
-  pod2: Pod
-}
+alert [bell]: Alert fires | SLO burn rate
+ask real: actionable?
+tune [muted bell-off]: Tune or silence the alert
+ask sev: customer impact?
+sev3 [ticket]: SEV-3 | fix in business hours
+page [phone-call]: Page on-call | PagerDuty, 5 min ack
+ask ack: acknowledged?
+escalate [bad arrow-up-right]: Escalate | secondary, then manager
+ic [siren]: Declare incident | commander, Slack channel
+status [muted megaphone]: Status page | every 30 min
+mitigate [wrench]: Mitigate | rollback, failover, flag
+ask fixed: impact over?
+review [ok document]: Postmortem | within 5 days, blameless
 
-client --> ingress : Ingress-managed load balancer
-ingress -> service : routing rule
-service -> pod1
-service -> pod2
+alert -> real
+real -> tune [muted] : no
+real -> sev : yes
+sev -> sev3 : none
+sev -> page : yes
+page -> ack
+ack -> escalate [bad] : no
+escalate -> ic
+ack -> ic : yes
+ic -> status [muted dashed]
+ic -> mitigate
+mitigate -> fixed
+mitigate <- fixed : no, next option
+fixed -> review [ok] : yes
 ```
 
 </details>
@@ -1347,6 +1426,61 @@ running -> failed [bad] : last attempt failed, no next backend
 running -> cancelled : cancel
 
 key final : terminal state
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-simple-k8s-trace"></a>
+**Kubernetes ingress, service mesh and egress** (`examples/cases/simple/k8s.trace`)
+
+<!-- source examples/cases/simple/k8s.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Kubernetes ingress, service mesh and egress"
+
+pill client: Clients
+clb: Cloud load balancer | L4, public IP
+
+frame cluster "cluster prod-eu-1" [blue] {
+  frame ingressns "namespace ingress" [grey] {
+    ingress: Ingress controller | nginx, cert-manager TLS
+  }
+  frame shop "namespace shop" [green] {
+    svcweb: svc/web
+    svccart: svc/cart
+    svccat: svc/catalog
+    podweb: web × 3
+    podcart: cart × 2
+    podcat: catalog × 2
+  }
+  frame datans "namespace data" [purple] {
+    store redis: Redis
+    store pg: Postgres operator | 3 replicas
+  }
+  frame egressns "namespace egress" [orange] {
+    egw: Egress gateway | allow-list
+  }
+}
+engine stripe: Stripe API
+engine smtp: SMTP relay
+
+client -> clb : 443/tcp
+clb -> ingress : 443/tcp, NodePort 30443/tcp
+ingress -> svcweb : / 8080/tcp
+ingress -> svccart : /cart 8080/tcp
+ingress -> svccat : /api/catalog 8080/tcp
+svcweb -> podweb : 8080/tcp, mTLS
+svccart -> podcart : 8080/tcp, mTLS
+svccat -> podcat : 8080/tcp, mTLS
+podcart -> redis : 6379/tcp
+podcat -> pg : 5432/tcp
+podcart -> egw [dashed] : 15443/tcp, mesh egress
+egw -> stripe : 443/tcp only
+egw -> smtp : 587/tcp STARTTLS
+
+align podcart redis
 ```
 
 </details>
@@ -1403,6 +1537,56 @@ monitor -> raw [dashed] : new data
 monitor -> train [dashed] : drift detected
 good -> discard [dashed] : after 3 tries
 fstore -> serve : online features
+```
+
+</details>
+<!-- /source -->
+
+<a id="examples-cases-simple-hub-trace"></a>
+**Microservices sharing one identity provider** (`examples/cases/simple/hub.trace`)
+
+<!-- source examples/cases/simple/hub.trace -->
+<details><summary>Trace source</summary>
+
+```
+title "Microservices sharing one identity provider"
+
+web: Web app
+mobile: Mobile app
+gw: API gateway | routing, rate limits
+
+frame services "services" [blue] {
+  orders: Orders
+  catalog: Catalog
+  search: Search
+  billing: Billing
+  shipping: Shipping
+  notify: Notifications
+  reports: Reports
+}
+
+idp: Identity provider | OIDC, tokens, roles
+
+web -> gw
+mobile -> gw
+gw -> orders
+gw -> catalog
+gw -> search
+gw -> billing
+gw -> reports
+web -> idp : login
+mobile -> idp : login
+gw -> idp : validate token
+orders -> idp : validate token
+catalog -> idp : validate token
+search -> idp : validate token
+billing -> idp : validate token
+shipping -> idp : validate token
+notify -> idp : validate token
+reports -> idp : validate token
+orders -> shipping
+orders -> notify
+billing -> orders
 ```
 
 </details>
@@ -1549,43 +1733,6 @@ disputed -> lost [bad] : dispute lost
 
 key final : terminal state
 key -> [bad] : money at risk
-```
-
-</details>
-<!-- /source -->
-
-<a id="examples-holdout-k8s-metrics-pipeline-trace"></a>
-**Resource metrics pipeline** (`examples/holdout/k8s-metrics-pipeline.trace`)
-
-<!-- source examples/holdout/k8s-metrics-pipeline.trace -->
-<details><summary>Trace source</summary>
-
-```
-# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/tasks/debug/debug-cluster/resource-metrics-pipeline.md (CC BY 4.0); original in k8s-metrics-pipeline.mmd
-title "Resource metrics pipeline"
-
-K: kubectl | top
-frame cluster "Cluster" {
-  A: Metrics- | Server
-  L: API | server
-  W: HPA
-  frame B "Nodes" {
-    D: cAdvisor
-    C: kubelet
-    E: Container | runtime
-    E1: Container | runtime
-    P: pod data
-  }
-}
-
-D -> C
-E -> D
-E1 -> D
-P -- C
-C -> A : node level resource metrics
-A -> L : metrics API
-L -> W
-L -> K
 ```
 
 </details>

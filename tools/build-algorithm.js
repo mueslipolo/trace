@@ -45,9 +45,10 @@ const STEPS = [
   ['fitCanvas', 'Cut to size', 'The drawing is cut to what it holds, with a margin.'],
 ];
 
-// the diagrams the steps are taken from
+// the diagrams the steps are taken from: the cases and the playground's, never the held-out set (it only measures:
+// the owner, December 2026)
 const POOL = [
-  ...['cases', 'cases/simple', 'playground', 'holdout'].flatMap(d => fs.readdirSync(path.join(root, 'examples', d))
+  ...['cases', 'cases/simple', 'playground'].flatMap(d => fs.readdirSync(path.join(root, 'examples', d))
     .filter(f => f.endsWith('.trace')).map(f => `examples/${d}/${f}`)),
 ];
 const OVERVIEW = 'examples/cases/simple/cqrs.trace';
