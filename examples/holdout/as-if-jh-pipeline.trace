@@ -1,0 +1,27 @@
+# Converted with tools/mermaid-to-trace.js from gitlab-org/gitlab, doc/development/pipelines/_index.md, fourth diagram (CC BY-SA 4.0); original in as-if-jh-pipeline.mmd
+title "As-if-JH pipelines"
+direction down
+
+frame g0 "JiHuLab.com" {
+  JH: gitlab-cn/gitlab
+}
+frame g1 "GitLab.com" {
+  Mirror: gitlab-org/gitlab-jh-mirrors/gitlab
+  frame MR "gitlab-org/gitlab merge request" {
+    Add: add-jh-files job
+    Prepare: prepare-as-if-jh-branch job
+  }
+  frame g3 "gitlab-org-sandbox/gitlab-jh-validation" {
+    Sync: (*optional) sync-as-if-jh-branch job on branch as-if-jh-code-sync
+    Start: start-as-if-jh job on as-if-jh/* branch
+    AsIfJH: as-if-jh pipeline
+  }
+}
+
+Add -> Prepare : download artifacts
+Mirror -> g3 : pull mirror with master and main-jh
+Mirror -> Add : download JiHu files with ADD_JH_FILES_TOKEN
+Prepare -> Sync : push as-if-jh branches with AS_IF_JH_TOKEN
+Sync -> Start : push as-if-jh branches with AS_IF_JH_TOKEN
+Start -> AsIfJH
+JH -> Mirror : pull mirror with corresponding JH branches

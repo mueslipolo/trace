@@ -1,0 +1,22 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/docs/concepts/scheduling-eviction/topology-spread-constraints.md, sixth diagram (CC BY 4.0); original in k8s-topology-spread.mmd
+title "Topology spread over zones"
+direction down
+
+frame g0 "zoneB" {
+  p4: Pod
+  n3: Node3
+  p5: Pod
+}
+frame g1 "zoneA" {
+  p1: Pod
+  n1: Node1
+  p2: Pod
+  p3: Pod
+  n2: Node2
+}
+
+p4 -> n3
+p5 -> n3
+p1 -> n1
+p2 -> n1
+p3 -> n2

@@ -1,0 +1,11 @@
+flowchart LR
+    Initiator["Initiator (Users, higher level systems)"] -->
+    PL["Placement (concept/vendor-specific and not specified in this KEP)"]
+    PL --> S["Scheduler/PlacementController"]
+    S -- writes --> PD["PlacementDecisions (this KEP)"]
+
+    Initiator--> WL["Workload (with the placement key)"]
+    WL --> Tools["AI/ML Pipeline<br>GitOps Engine<br>Progressive Rollout Controller<br>Workload Orchestrator"]
+    Tools -- reads from --> PD
+    Tools -- performs actions on -->
+    Spokes["Spoke/Managed Clusters<br>- cluster1<br>- cluster2<br>- cluster3<br>- etc"]

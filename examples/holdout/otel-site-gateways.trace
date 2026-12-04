@@ -1,0 +1,38 @@
+# Converted with tools/mermaid-to-trace.js from open-telemetry/opentelemetry.io, content/en/docs/guidance/blueprints/instrumenting-applications-and-processes-on-nonk8s-environments.md, third diagram (CC BY 4.0); original in otel-site-gateways.mmd
+title "Site-local gateways"
+direction down
+
+O: Observability backend
+frame S1 "Site or Business Unit A" {
+  A1: VM or Bare Metal Host
+  A2: VM or Bare Metal Host
+  A3: Host running directly managed containers
+  AC1: Host-level Collector
+  AC2: Host-level Collector
+  AC3: Host-level Collector
+  AG: Site-local Collector gateway
+  P1: Site-local processing and policy enforcement
+}
+frame S2 "Site or Business Unit B" {
+  B1: VM or Bare Metal Host
+  B2: Host running directly managed containers
+  BC1: Host-level Collector
+  BC2: Host-level Collector
+  BG: Site-local Collector gateway
+  P2: Site-local processing and policy enforcement
+}
+
+A1 -> AC1
+A2 -> AC2
+A3 -> AC3
+AC1 -> AG
+AC2 -> AG
+AC3 -> AG
+AG -> P1
+B1 -> BC1
+B2 -> BC2
+BC1 -> BG
+BC2 -> BG
+BG -> P2
+P1 -> O
+P2 -> O

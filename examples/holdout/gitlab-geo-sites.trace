@@ -1,0 +1,33 @@
+# Converted with tools/mermaid-to-trace.js from gitlab-org/gitlab, doc/development/geo.md, fourth diagram (CC BY-SA 4.0); original in gitlab-geo-sites.mmd
+title "Geo: primary and secondary sites"
+direction down
+
+pill Users: Users
+frame g0 "GitLab Secondary Site" {
+  2GitLabApp: GitLab Application
+  2Redis: Redis | • CI job trace chunks • User sessions • Background job queues • Temporary caches
+  2Elasticsearch: Elasticsearch
+  2Clickhouse: Clickhouse
+  2Prometheus: Prometheus | • Application metrics
+}
+frame g1 "GitLab Primary Site" {
+  GitLabApp: GitLab Application
+  Redis: Redis | • CI job trace chunks • User sessions • Background job queues • Temporary caches
+  Elasticsearch: Elasticsearch
+  Clickhouse: Clickhouse
+  IAMService: IAM services | • LDAP • SAML
+  Prometheus: Prometheus | • Application metrics
+}
+
+2GitLabApp -> 2Redis
+2GitLabApp -> 2Elasticsearch
+2GitLabApp -> 2Clickhouse
+2GitLabApp -> 2Prometheus
+GitLabApp -> Redis
+GitLabApp -> Elasticsearch
+GitLabApp -> Clickhouse
+GitLabApp -> IAMService
+GitLabApp -> Prometheus
+Users -> 2GitLabApp
+Users -> GitLabApp
+Users -> IAMService

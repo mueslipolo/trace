@@ -1,0 +1,37 @@
+flowchart TB
+    subgraph S1[Site or Business Unit A]
+        A1[VM or Bare Metal Host]
+        A2[VM or Bare Metal Host]
+        A3[Host running directly managed containers]
+
+        AC1[Host-level Collector]
+        AC2[Host-level Collector]
+        AC3[Host-level Collector]
+
+        A1 --> AC1
+        A2 --> AC2
+        A3 --> AC3
+
+        AC1 --> AG[Site-local Collector gateway]
+        AC2 --> AG
+        AC3 --> AG
+        AG --> P1[Site-local processing and policy enforcement]
+    end
+
+    subgraph S2[Site or Business Unit B]
+        B1[VM or Bare Metal Host]
+        B2[Host running directly managed containers]
+
+        BC1[Host-level Collector]
+        BC2[Host-level Collector]
+
+        B1 --> BC1
+        B2 --> BC2
+
+        BC1 --> BG[Site-local Collector gateway]
+        BC2 --> BG
+        BG --> P2[Site-local processing and policy enforcement]
+    end
+
+    P1 --> O[Observability backend]
+    P2 --> O

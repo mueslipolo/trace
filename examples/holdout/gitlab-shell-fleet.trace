@@ -1,0 +1,35 @@
+# Converted with tools/mermaid-to-trace.js from gitlab-org/gitlab, doc/development/gitlab_shell/_index.md, third diagram (CC BY-SA 4.0); original in gitlab-shell-fleet.mmd
+title "Git over SSH on GitLab.com"
+
+a2: TCP | load balancer
+e1: Git
+a1: Cloudflare
+frame g0 "HAProxy Fleet" {
+  b2: HAProxy
+  b3: HAProxy
+  b4: HAProxy
+}
+frame g1 "GKE" {
+  c1: Internal TCP | load balancer port 2222
+  c2: GitLab-shell | pods
+}
+frame g2 "Gitaly" {
+  d1: Gitaly
+  d2: Gitaly
+  d3: Gitaly
+}
+
+a2 -> b2
+a2 -> b3
+a2 -> b4
+b2 -> c1
+b3 -> c1
+b4 -> c1
+c2 -> d1
+c2 -> d2
+c2 -> d3
+d1 -> e1
+d2 -> e1
+d3 -> e1
+a1 -> a2
+c1 -> c2

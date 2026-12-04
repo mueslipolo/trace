@@ -1,0 +1,32 @@
+# Converted with tools/mermaid-to-trace.js from gitlab-org/gitlab, doc/topics/runner_fleet_design_guides/gitlab_runner_manager_performance.md, fourth diagram (CC BY-SA 4.0); original in runner-node-segregation.mmd
+title "Runner node segregation"
+direction down
+
+frame g0 "Kubernetes Cluster" {
+  frame g1 "Manager Nodes" {
+    MN1: Manager Node 1 | Taint: runner.gitlab.com/manager
+    MN2: Manager Node 2 | Taint: runner.gitlab.com/manager
+    MP1: Manager Pod 1
+    MP2: Manager Pod 2
+  }
+  frame g2 "Worker Nodes" {
+    WN1: Worker Node 1 | Taint: runner.gitlab.com/job
+    WN2: Worker Node 2 | Taint: runner.gitlab.com/job
+    WN3: Worker Node 3 | Taint: runner.gitlab.com/job
+    JP1: Job Pod 1
+    JP2: Job Pod 2
+    JP3: Job Pod 3
+    JP4: Job Pod 4
+  }
+}
+
+MN1 -> MP1
+MN2 -> MP2
+WN1 -> JP1
+WN1 -> JP2
+WN2 -> JP3
+WN3 -> JP4
+MP1 --> JP1 : Creates & Manages
+MP1 --> JP2 : Creates & Manages
+MP2 --> JP3 : Creates & Manages
+MP2 --> JP4 : Creates & Manages

@@ -1,0 +1,34 @@
+graph TB
+  Users((Users))
+
+  subgraph GitLab Secondary Site
+    2GitLabApp("GitLab Application")
+    2Redis("Redis<br>• CI job trace chunks<br>• User sessions<br>• Background job queues<br>• Temporary caches")
+    2Elasticsearch("Elasticsearch")
+    2Clickhouse("Clickhouse")
+    2Prometheus("Prometheus<br>• Application metrics")
+
+    2GitLabApp --> 2Redis
+    2GitLabApp --> 2Elasticsearch
+    2GitLabApp --> 2Clickhouse
+    2GitLabApp --> 2Prometheus
+  end
+
+  subgraph GitLab Primary Site
+    GitLabApp("GitLab Application")
+    Redis("Redis<br>• CI job trace chunks<br>• User sessions<br>• Background job queues<br>• Temporary caches")
+    Elasticsearch("Elasticsearch")
+    Clickhouse("Clickhouse")
+    IAMService("IAM services<br>• LDAP<br>• SAML")
+    Prometheus("Prometheus<br>• Application metrics")
+
+    GitLabApp --> Redis
+    GitLabApp --> Elasticsearch
+    GitLabApp --> Clickhouse
+    GitLabApp --> IAMService
+    GitLabApp --> Prometheus
+  end
+
+  Users --> 2GitLabApp
+  Users --> GitLabApp
+  Users --> IAMService

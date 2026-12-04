@@ -1,0 +1,41 @@
+graph TB
+    subgraph "Local Networks"
+        subgraph "Host 1"
+            App1[Application]
+            Agent1["Agent 1"]
+        end
+
+        subgraph "Host 2"
+            App2[Application]
+            Agent2["Agent 2"]
+        end
+
+        subgraph "Host N"
+            AppN[Application]
+            AgentN["Agent 3"]
+        end
+    end
+
+    subgraph "Cluster Network"
+        subgraph "Gateway Tier"
+            Gateway1["Gateway 1"]
+            Gateway2["Gateway 2"]
+        end
+    end
+
+    subgraph "External Network"
+        Backend["Observability<br/>backend"]
+    end
+
+    App1 -->|"OTLP<br/>(local)"| Agent1
+    App2 -->|"OTLP<br/>(local)"| Agent2
+    AppN -->|"OTLP<br/>(local)"| AgentN
+
+    Agent1 -->|"OTLP/gRPC<br/>(internal)"| Gateway1
+    Agent1 -.->|"load balancing<br/>for tail sampling"| Gateway2
+    Agent2 -->|"OTLP/gRPC<br/>(internal)"| Gateway1
+    Agent2 -.->|"load balancing<br/>for tail sampling"| Gateway2
+    AgentN -->|"OTLP/gRPC<br/>(internal)"| Gateway2
+
+    Gateway1 -->|"OTLP/gRPC<br/>(TLS)"| Backend
+    Gateway2 -->|"OTLP/gRPC<br/>(TLS)"| Backend

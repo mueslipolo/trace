@@ -1,0 +1,19 @@
+# Converted with tools/mermaid-to-trace.js from gitlab-org/gitlab, doc/install/aws/_index.md, second diagram (CC BY-SA 4.0); original in aws-hybrid-lb.mmd
+title "Hybrid NLB and ALB on AWS"
+direction down
+
+frame Diagram2 "Hybrid NLB/ALB" {
+  U2: Users
+  NLB2: Network Load Balancer | (Port 22, 443)
+  ALB: Application Load Balancer | (Port 443)
+  R2A: Rails Node 1 | (Port 22, 80)
+  R2B: Rails Node 2 | (Port 22, 80)
+}
+
+U2 -> NLB2 : SSH
+U2 -> NLB2 : HTTPS
+NLB2 -> R2A : Port 22
+NLB2 -> R2B : Port 22
+NLB2 -> ALB : Port 443
+ALB -> R2A : Port 80
+ALB -> R2B : Port 80

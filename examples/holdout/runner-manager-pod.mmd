@@ -1,0 +1,34 @@
+%%{init: { "fontFamily": "GitLab Sans" }}%%
+flowchart LR
+    accTitle: GitLab Runner manager pod architecture
+    accDescr: The manager pod polls GitLab for jobs, creates job pods through the Kubernetes API, manages the S3 cache, and forwards logs from job pods to GitLab.
+
+    subgraph "External Services"
+        GL[GitLab Instance]
+        S3[S3 Cache Storage]
+    end
+
+    subgraph "Manager Pod"
+        MP[Manager Process]
+        LB[Log Buffer]
+        CM[Cache Manager]
+    end
+
+    subgraph "Kubernetes API"
+        K8S[API Server]
+    end
+
+    subgraph "Job Pods"
+        JP1[Job Pod 1]
+        JP2[Job Pod 2]
+        JP3[Job Pod N]
+    end
+
+    GL <-->|Poll Jobs<br/>Update Status| MP
+    MP <-->|Create/Delete<br/>Monitor Pods| K8S
+    MP <-->|Cache Operations| S3
+    JP1 -->|Stream Logs| LB
+    JP2 -->|Stream Logs| LB
+    JP3 -->|Stream Logs| LB
+    LB -->|Forward Logs| GL
+    CM <-->|Manage Cache| S3

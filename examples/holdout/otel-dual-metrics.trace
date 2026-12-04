@@ -1,0 +1,21 @@
+# Converted with tools/mermaid-to-trace.js from open-telemetry/opentelemetry.io, content/en/blog/2026/dual-dotnet-metrics-export-with-otlp-and-prometheus.md, first diagram (CC BY 4.0); original in otel-dual-metrics.mmd
+title "Dual metrics export: OTLP and Prometheus"
+
+P: Prometheus (Client)
+OTB: OpenTelemetry Backend (Server)
+frame APP "Application" {
+  AC: Application code
+  SDK: OpenTelemetry SDK
+  PE: Prometheus exporter
+  OE: OTLP exporter (Client)
+  EP: GET /metrics HTTP endpoint (Server)
+}
+
+AC -> SDK : Generates metrics
+SDK -> PE : Feeds metrics
+PE -> EP : Serves metrics as text/plain
+SDK -> OE : Feeds metrics
+P -> EP : HTTP GET /metrics (scrape request)
+EP -> P : Metrics response (text format)
+OE -> OTB : OTLP export request
+OTB -> OE : OTLP response/ack

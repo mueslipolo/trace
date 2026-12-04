@@ -1,0 +1,30 @@
+%%{init: { "fontFamily": "GitLab Sans" }}%%
+graph TD;
+accTitle: v2 chart resource architecture
+accDescr: Shows the relationships between the components of the v2 chart.
+
+subgraph gl-managed-app
+  Z[Nginx Ingress]
+  end
+  Z[Nginx Ingress] --> A(Ingress);
+  Z[Nginx Ingress] --> B(Ingress);
+  Z[Nginx Ingress] --> |If canary is present or incremental rollout/|J(Canary Ingress);
+  subgraph stg namespace
+  B[Ingress] --> H(...);
+end
+
+subgraph prd namespace
+
+  subgraph stable track
+    A[Ingress] --> D[Service];
+    D[Service] --> E(Deployment:Pods:app:stable);
+  end
+
+  subgraph canary track
+    J(Canary Ingress) --> K[Service]
+    K[Service] --> F(Deployment:Pods:app:canary);
+  end
+
+E(Deployment:Pods:app:stable)---id1[(Pods:Postgres)]
+F(Deployment:Pods:app:canary)---id1[(Pods:Postgres)]
+end

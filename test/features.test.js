@@ -1007,6 +1007,43 @@ test('mermaid-to-trace: a link to a subgraph links the zone (no node of that nam
   assert.strictEqual(res.model.nodes.get('sw').name, 'Flex Mini #1');
 });
 
+test('mermaid-to-trace: accessible title and description left out, entity codes, markdown strings, \\n breaks, a quoted label with no spaces, a link going on to the next line, a subgraph named by its title', () => {
+  const { convert } = require('../tools/mermaid-to-trace.js');
+  const src = [
+    'flowchart LR',
+    '  accTitle: Not drawn',
+    '  accDescr: Not drawn either',
+    '  accDescr {',
+    '    over two lines',
+    '  }',
+    '  subgraph S1 ["#nbsp;"]',
+    '    a["`Process [Library]`"]',
+    '  end',
+    '  subgraph Store',
+    '    s[Disk]',
+    '  end',
+    '  subgraph "team-a/shared"',
+    '    t[Tools]',
+    '  end',
+    '  b["Loader()\\nloader.go"] --"reads"--> a',
+    '  a -->',
+    '  c[Pattern&nbsp;1]',
+    '  a -- writes --> Store',
+    '  c --> team-a/shared',
+  ].join('\n');
+  const out = convert(src, 'T');
+  assert.ok(!/acc|Not drawn|over two lines/.test(out), 'no accessibility text');
+  assert.match(out, /frame S1 "" \{/);
+  assert.match(out, /a: Process \[Library\]/);
+  assert.match(out, /b: Loader\(\) \| loader\.go/);
+  assert.match(out, /b -> a : reads/);
+  assert.match(out, /a -> c\n/);
+  assert.match(out, /c: Pattern 1/);
+  assert.match(out, /a -> g1 : writes/);
+  assert.match(out, /c -> g2\n/);
+  assert.ok(!/^\s*(Store|team-a):/m.test(out), 'no node named after a subgraph');
+});
+
 test('zones in a row put their titles in one corner, with their bottoms lined up (UniFi home network)', async () => {
   const res = await compileFile('examples/holdout/unifi-home-vlans.trace');
   const row = ['VLAN65W2', 'VLAN62', 'VLAN1W2', 'VLAN64W', 'VLAN1W', 'VLAN65W'].map(id => res.rm.frames.find(f => f.f.id === id));

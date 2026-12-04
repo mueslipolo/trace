@@ -1,0 +1,20 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/website, content/en/blog/_posts/2022/pod-scheduling-readiness.md, second diagram (CC BY 4.0); original in k8s-scheduling-gates.mmd
+title "Pod scheduling readiness"
+
+pill pod: New Pod
+frame g0 "Scheduler" {
+  queue: scheduler queue
+  sched_cycle: scheduling cycle
+  ask schedulable: schedulable?
+  ask popout: Pop out?
+  frame note "A knob to gate Pod's scheduling" {
+    note_empty: A knob to gate Pod's scheduling
+  }
+}
+
+pod -> queue
+queue -> popout : PreEnqueue check
+popout -> sched_cycle : Yes
+popout -> queue : No
+sched_cycle -> schedulable
+schedulable -> queue : No

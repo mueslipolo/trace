@@ -1,0 +1,27 @@
+# Converted with tools/mermaid-to-trace.js from open-telemetry/opentelemetry.io, content/en/blog/2026/agent-harness-genai-instrumentation/index.md, first diagram (CC BY 4.0); original in otel-agent-team.mmd
+title "Agent team for GenAI instrumentation"
+
+store repo: Target framework | repository
+pr: Pull request with | generated instrumentation
+semconv: GenAI semantic | conventions
+weaver: Weaver | live-check
+frame team "Agent team" {
+  lead: Team Lead
+  research: Research
+  plan: Plan Review
+  code: Coding
+  review: Code Review | & Tests
+  e2e: E2E & Deploy
+  observe: Observation
+}
+
+repo -> team
+lead -- research
+lead -- plan
+lead -- code
+lead -- review
+lead -- e2e
+lead -- observe
+team -> pr
+semconv --> team : target spec
+weaver --> team : conformance signal

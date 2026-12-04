@@ -1,0 +1,38 @@
+# Converted with tools/mermaid-to-trace.js from open-telemetry/opentelemetry.io, content/en/docs/collector/deploy/other/agent-to-gateway/_index.md, first diagram (CC BY 4.0); original in otel-agent-gateway.mmd
+title "Agent to gateway"
+direction down
+
+frame g0 "Local Networks" {
+  frame g1 "Host 1" {
+    App1: Application
+    Agent1: Agent 1
+  }
+  frame g2 "Host 2" {
+    App2: Application
+    Agent2: Agent 2
+  }
+  frame g3 "Host N" {
+    AppN: Application
+    AgentN: Agent 3
+  }
+}
+frame g4 "Cluster Network" {
+  frame g5 "Gateway Tier" {
+    Gateway1: Gateway 1
+    Gateway2: Gateway 2
+  }
+}
+frame g6 "External Network" {
+  Backend: Observability | backend
+}
+
+App1 -> Agent1 : OTLP (local)
+App2 -> Agent2 : OTLP (local)
+AppN -> AgentN : OTLP (local)
+Agent1 -> Gateway1 : OTLP/gRPC (internal)
+Agent1 --> Gateway2 : load balancing for tail sampling
+Agent2 -> Gateway1 : OTLP/gRPC (internal)
+Agent2 --> Gateway2 : load balancing for tail sampling
+AgentN -> Gateway2 : OTLP/gRPC (internal)
+Gateway1 -> Backend : OTLP/gRPC (TLS)
+Gateway2 -> Backend : OTLP/gRPC (TLS)

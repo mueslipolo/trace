@@ -1,0 +1,31 @@
+%%{init: { "fontFamily": "GitLab Sans" }}%%
+flowchart LR
+    accTitle: Gitaly client-server architecture
+    accDescr: GitLab clients connect to Gitaly server through gRPC to access local filesystem and object storage.
+
+  subgraph Gitaly clients
+    Rails[GitLab Rails]
+    Workhorse[GitLab Workhorse]
+    Shell[GitLab Shell]
+    Zoekt[Zoekt Indexer]
+    Elasticsearch[Elasticsearch Indexer]
+    KAS["GitLab Agent for Kubernetes (KAS)"]
+  end
+
+  subgraph Gitaly
+    GitalyServer[Gitaly server]
+  end
+
+  FS[Local filesystem]
+  ObjectStorage[Object storage]
+
+  Rails -- gRPC --> Gitaly
+  Workhorse -- gRPC --> Gitaly
+  Shell -- gRPC --> Gitaly
+  Zoekt -- gRPC --> Gitaly
+  Elasticsearch -- gRPC --> Gitaly
+  KAS -- gRPC --> Gitaly
+
+  GitalyServer --> FS
+  GitalyServer -- TCP --> Workhorse
+  GitalyServer -- TCP --> ObjectStorage

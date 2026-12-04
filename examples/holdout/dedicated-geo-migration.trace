@@ -1,0 +1,41 @@
+# Converted with tools/mermaid-to-trace.js from gitlab-org/gitlab, doc/administration/dedicated/migrate_with_geo/process.md, first diagram (CC BY-SA 4.0); original in dedicated-geo-migration.mmd
+title "GitLab Dedicated Geo migration connectivity"
+direction down
+
+frame customer "Customer AWS account" {
+  store primary: Primary database
+  store prod_replica: Production replica
+  store preprod_replica: Pre-production replica
+  gitlab: GitLab
+  nlb: Network Load Balancer
+  registry: Container registry
+  vpce_svc: VPC endpoint service
+}
+frame dedicated_prod "GitLab Dedicated production" {
+  prod_vpce: VPC endpoint
+  prod_rds: Database
+  prod_gl: GitLab
+  prod_reg: Container registry
+}
+frame dedicated_preprod "GitLab Dedicated pre-production" {
+  preprod_vpce: VPC endpoint
+  preprod_rds: Database
+  preprod_gl: GitLab
+  preprod_reg: Container registry
+}
+
+gitlab -> nlb
+registry -> nlb
+primary -> prod_replica
+prod_replica -> nlb
+primary -> preprod_replica
+preprod_replica -> nlb
+nlb -> vpce_svc
+prod_vpce -- prod_rds
+prod_vpce -- prod_gl
+prod_vpce -- prod_reg
+preprod_vpce -- preprod_rds
+preprod_vpce -- preprod_gl
+preprod_vpce -- preprod_reg
+vpce_svc -> prod_vpce
+vpce_svc -> preprod_vpce

@@ -1,0 +1,43 @@
+flowchart LR
+  subgraph S1 ["#nbsp;"]
+      subgraph S2 ["#nbsp;"]
+        subgraph VM [VM]
+            PR["Process [Library]"] -->|Push sample spans, metrics| AB[Agent Binary]
+            AB -->|Push configs| PR
+        end
+        subgraph K8s-pod [K8s Pod]
+            AC["`App Container [Library]`"] --> AS[Agent Sidecar]
+            AS --> AC
+        end
+        subgraph K8s-node [K8s Node]
+            subgraph Pod1 [Pod]
+                APP1[App] ~~~ APP2[App]
+            end
+            subgraph Pod2 [Pod]
+                APP3[App] ~~~ APP4[App]
+            end
+            subgraph Pod3 [Pod]
+                APP5[App] ~~~ APP6[App]
+            end
+            subgraph AD [Agent Daemonset]
+            end
+            APP1 --> AD
+            APP2 --> AD
+            APP4 --> AD
+            APP6 --> AD
+        end
+      end
+      subgraph Backends ["#nbsp;"]
+          AB --> BE[Backend]
+          AS --> PRM[Prometheus Backend]
+          AS --> JA[Jaeger Backend]
+          AD --> JA
+      end
+  end
+
+class S2 noLines;
+class VM,K8s-pod,K8s-node,Pod1,Pod2,Pod3,Backends withLines;
+class PR,AB,AC,AS,APP1,APP2,APP3,APP4,APP5,APP6,AD,BE,PRM,JA nodeStyle
+classDef noLines stroke:#fff,stroke-width:4px,color:#000000;
+classDef withLines fill:#fff,stroke:#4f62ad,color:#000000;
+classDef nodeStyle fill:#e3e8fc,stroke:#4f62ad,color:#000000;

@@ -1,0 +1,28 @@
+flowchart TD
+  subgraph "JiHuLab.com"
+    JH["gitlab-cn/gitlab"]
+  end
+
+  subgraph "GitLab.com"
+    Mirror["gitlab-org/gitlab-jh-mirrors/gitlab"]
+
+    subgraph MR["gitlab-org/gitlab merge request"]
+      Add["add-jh-files job"]
+      Prepare["prepare-as-if-jh-branch job"]
+      Add --"download artifacts"--> Prepare
+    end
+
+    subgraph "gitlab-org-sandbox/gitlab-jh-validation"
+      Sync["(*optional) sync-as-if-jh-branch job on branch as-if-jh-code-sync"]
+      Start["start-as-if-jh job on as-if-jh/* branch"]
+      AsIfJH["as-if-jh pipeline"]
+    end
+
+    Mirror --"pull mirror with master and main-jh"--> gitlab-org-sandbox/gitlab-jh-validation
+    Mirror --"download JiHu files with ADD_JH_FILES_TOKEN"--> Add
+    Prepare --"push as-if-jh branches with AS_IF_JH_TOKEN"--> Sync
+    Sync --"push as-if-jh branches with AS_IF_JH_TOKEN"--> Start
+    Start --> AsIfJH
+  end
+
+  JH --"pull mirror with corresponding JH branches"--> Mirror

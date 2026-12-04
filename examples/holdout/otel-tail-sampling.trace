@@ -1,0 +1,37 @@
+# Converted with tools/mermaid-to-trace.js from open-telemetry/opentelemetry.io, content/en/docs/collector/deploy/other/agent-to-gateway/_index.md, second diagram (CC BY 4.0); original in otel-tail-sampling.mmd
+title "Load balancing for tail sampling"
+
+frame g0 "Applications" {
+  A1: App 1
+  A2: App 2
+  A3: App 3
+}
+frame g1 "Agent Collectors (DaemonSet)" {
+  AC1: Agent 1 | load_balancing
+  AC2: Agent 2 | load_balancing
+  AC3: Agent 3 | load_balancing
+}
+frame g2 "Gateway Collectors" {
+  GC1: Gateway 1 | tail_sampling
+  GC2: Gateway 2 | tail_sampling
+  GC3: Gateway 3 | tail_sampling
+}
+frame g3 "Backends" {
+  B1: Observability | backend
+}
+
+A1 -> AC1 : OTLP
+A2 -> AC2 : OTLP
+A3 -> AC3 : OTLP
+AC1 -> GC1 : traceID 0xf39
+AC1 -> GC2 : traceID 0x9f2
+AC1 -> GC3 : traceID 0x31c
+AC2 -> GC1 : traceID 0xf39
+AC2 -> GC2 : traceID 0x9f2
+AC2 -> GC3 : traceID 0x31c
+AC3 -> GC1 : traceID 0xf39
+AC3 -> GC2 : traceID 0x9f2
+AC3 -> GC3 : traceID 0x31c
+GC1 -> B1 : OTLP
+GC2 -> B1 : OTLP
+GC3 -> B1 : OTLP

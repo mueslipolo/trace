@@ -10,11 +10,16 @@
 // edges). Styling (classDef, class, style, linkStyle, init blocks, comments) is dropped.
 const fs = require('fs');
 
-// a line break, written <br>, <br/> or (a common slip) </br>; HTML bold and italics become Trace's own
-const BR = /<\/?br\s*\/?>/gi;
-const clean = t => String(t || '').replace(/^["']|["']$/g, '').replace(BR, ' ').replace(/<\/?(b|strong)>/gi, '**').replace(/<\/?(i|em)>/gi, '*').replace(/\s+/g, ' ').trim();
+// a line break, written <br>, <br/>, (a common slip) </br>, or \n; HTML bold and italics become Trace's own
+const BR = /<\/?br\s*\/?>|\\n/gi;
+// Mermaid's entity codes (#nbsp; or &nbsp;, #35; or &#35;) are the characters they stand for; a markdown string
+// (`...`) is its text
+const ENTITY = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: "'", dollar: '$', semi: ';', colon: ':', num: '#' };
+const entities = t => String(t || '').replace(/[#&](#?)(\w+);/g, (all, hash, k) => /^\d+$/.test(k) ? String.fromCharCode(+k) : ENTITY[k.toLowerCase()] !== undefined ? ENTITY[k.toLowerCase()] : all);
+const unquote = t => entities(String(t || '').replace(/^["']|["']$/g, '').replace(/^`|`$/g, ''));
+const clean = t => unquote(t).replace(BR, ' ').replace(/<\/?(b|strong)>/gi, '**').replace(/<\/?(i|em)>/gi, '*').replace(/\s+/g, ' ').trim();
 // a node label: the first line break separates the name from the note under it
-const nodeLabel = t => { const [name, ...note] = String(t || '').replace(/^["']|["']$/g, '').split(BR); return clean(name) + (note.length ? ' | ' + clean(note.join(' ')) : ''); };
+const nodeLabel = t => { const [name, ...note] = unquote(t).split(BR); return clean(name) + (note.length ? ' | ' + clean(note.join(' ')) : ''); };
 const idOf = raw => raw.replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^[^A-Za-z0-9_]/, 'n');
 
 function flowchart(lines, title) {
@@ -29,6 +34,10 @@ function flowchart(lines, title) {
   // an id may hold - and . but not end with them, so a-->b reads as a, -->, b
   const SHAPE = /^([A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*)\s*(\(\[(.*?)\]\)|\[\((.*?)\)\]|\(\((.*?)\)\)|\{\{(.*?)\}\}|\[\[(.*?)\]\]|\[\/(.*?)\/\]|\[\\(.*?)\\\]|\["(.*?)"\]|\("(.*?)"\)|\[(.*?)\]|\((.*?)\)|\{(.*?)\}|>(.*?)\])?(:::[\w-]+)?/;
   const node = (txt, here) => {
+    // a subgraph written with a title only is named by that title, as in Mermaid: a link to it links the zone
+    const t0 = txt.trim();
+    const fr = frames.find(f => f.named && t0.startsWith(f.named) && !/^[\w.\-\/[({]/.test(t0.slice(f.named.length)));
+    if (fr) return { id: fr.id, rest: t0.slice(fr.named.length) };
     const m = SHAPE.exec(txt.trim());
     if (!m) return null;
     const id = idOf(m[1]);
@@ -59,9 +68,21 @@ function flowchart(lines, title) {
     }
     return { id, rest: txt.trim().slice(m[0].length) };
   };
-  for (let raw of lines) {
-    let line = raw.replace(/%%.*$/, '').trim().replace(/;$/, '');
+  // a link that ends a line goes on to the node that starts the next
+  const joined = [];
+  for (const raw of lines) {
+    const line = raw.replace(/%%.*$/, '').trim();
+    if (joined.length && /(-->|---|-\.->|==>|\|)\s*$/.test(joined[joined.length - 1]) && !/^end$/.test(line)) joined[joined.length - 1] += ' ' + line;
+    else joined.push(line);
+  }
+  let inDescr = false;
+  for (let line of joined) {
+    line = line.replace(/;$/, '');
     if (!line) continue;
+    // the accessible title and description are not drawn (accDescr { ... } may run over several lines)
+    if (inDescr) { if (line.includes('}')) inDescr = false; continue; }
+    if (/^accDescr\s*\{/.test(line)) { inDescr = !line.includes('}'); continue; }
+    if (/^acc(Title|Descr)\s*:/.test(line)) continue;
     let m;
     if ((m = line.match(/^(graph|flowchart)\s*(TD|TB|LR|RL|BT)?/i))) { dir = /LR|RL/i.test(m[2] || '') ? 'right' : 'down'; continue; }
     // a subgraph styled with no fill and no stroke is padding (a Mermaid trick against clashing titles): not a frame
@@ -70,7 +91,7 @@ function flowchart(lines, title) {
     if ((m = line.match(/^subgraph\s+(.*)$/))) {
       const t = m[1].trim();
       const mm = t.match(/^([A-Za-z0-9_.-]+)\s*\[(.*)\]$/);
-      const f = { id: mm ? idOf(mm[1]) : 'g' + frames.length, title: clean(mm ? mm[2] : t), items: [], kids: [], parent: stack[stack.length - 1] };
+      const f = { id: mm ? idOf(mm[1]) : 'g' + frames.length, named: mm ? null : t.replace(/^"(.*)"$/, '$1'), title: clean(mm ? mm[2] : t), items: [], kids: [], parent: stack[stack.length - 1] };
       frames.push(f); stack[stack.length - 1].kids.push(f); stack.push(f);
       continue;
     }
@@ -92,7 +113,7 @@ function flowchart(lines, title) {
       if (!rest) break;
       // a link: optional text between the dashes (-- text -->) or after (-->|text|)
       let label = '', em;
-      const inl = rest.match(/^(<?)(--|-\.|==)\s+(.+?)\s+(-->|---|-\.->|\.->|==>|===|--x|--o)/);
+      const inl = rest.match(/^(<?)(--|-\.|==)\s+(.+?)\s+(-->|---|-\.->|\.->|==>|===|--x|--o)/) || rest.match(/^(<?)(--|-\.|==)\s*("[^"]*")\s*(-->|---|-\.->|\.->|==>|===|--x|--o)/);
       if (inl) { em = inl; label = inl[3]; rest = rest.slice(inl[0].length).trim(); }
       else if ((em = rest.match(/^(<?)(-{2,}>|-{3,}|-\.+->|-\.+-|={2,}>|={3,}|--x|--o|~~~)(\s*\|([^|]*)\|)?/))) { label = em[4] || ''; rest = rest.slice(em[0].length).trim(); }
       else break;

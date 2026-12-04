@@ -1,0 +1,35 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/enhancements, keps/sig-node/6252-system-reserved-hugepages/README.md, first diagram (Apache 2.0); original in kep-hugepages-reserved.mmd
+title "Reserved hugepages in the kubelet"
+direction down
+
+cadvisor: CapacityFromMachineInfo() | cadvisor/util.go
+parse: parseResourceList() | server.go
+capacity: cm.capacity
+nodeConfig: NodeConfig.SystemReserved | NodeConfig.KubeReserved
+GNAR: GetNodeAllocatableReservation() | SystemReserved[k] + KubeReserved[k] + hardEvictionReservation[k] (hugepages eviction = 0)
+GNAA: GetNodeAllocatableAbsolute() | capacity - SystemReserved - KubeReserved (no eviction)
+nodeStatus: node.status.allocatable | scheduler accounting
+validate: validateNodeAllocatable() | capacity[k] - reservation[k] >= 0 (kubelet startup)
+internalAbs: getNodeAllocatableInternalAbsolute()
+enforceNA: enforceNodeAllocatableCgroups()
+getCgroup: getCgroupConfig() | getCgroupConfigInternal() └─► HugePageLimits(rl) no change needed
+enforceEC: enforceExistingCgroup()
+kubepods: kubepods cgroup | hugetlb limit
+reservedCgroups: system/kube-reserved cgroups | hugetlb limit
+
+cadvisor -> capacity
+parse -> nodeConfig
+capacity -> GNAR
+nodeConfig -> GNAR
+capacity -> GNAA
+nodeConfig -> GNAA
+GNAR -> nodeStatus
+GNAR -> validate
+GNAA -> internalAbs
+internalAbs -> enforceNA
+enforceNA -> getCgroup
+getCgroup -> kubepods
+enforceNA -> enforceEC
+enforceEC -> getCgroup
+nodeConfig -> enforceEC
+getCgroup -> reservedCgroups

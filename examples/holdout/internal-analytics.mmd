@@ -1,0 +1,22 @@
+flowchart LR;
+    feature-->track
+    track-->|send event record - GitLab.com, Self-Managed 18.0+ and Dedicated 18.0+|snowplow
+    track-->|increase metric counts|redis
+    database-->service_ping
+    redis-->service_ping
+    service_ping-->|json with metric values - weekly export|snowflake
+    snowplow-->|event records - continuous import|snowflake
+    snowflake-->vis
+
+    subgraph glb[Gitlab Application]
+        feature[Feature Code]
+        subgraph events[Internal Analytics Code]
+            track[track_event / trackEvent]
+            redis[(Redis)]
+            database[(Database)]
+            service_ping[\Service Ping Process\]
+        end
+    end
+    snowplow[\Snowplow Pipeline\]
+    snowflake[(Snowflake Data Warehouse)]
+    vis[Dashboards in Tableau]

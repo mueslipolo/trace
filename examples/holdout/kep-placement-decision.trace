@@ -1,0 +1,18 @@
+# Converted with tools/mermaid-to-trace.js from kubernetes/enhancements, keps/sig-multicluster/5313-placement-decision-api/README.md, first diagram (Apache 2.0); original in kep-placement-decision.mmd
+title "Placement decision API"
+
+Initiator: Initiator (Users, higher level systems)
+PL: Placement (concept/vendor-specific and not specified in this KEP)
+S: Scheduler/PlacementController
+PD: PlacementDecisions (this KEP)
+WL: Workload (with the placement key)
+Tools: AI/ML Pipeline | GitOps Engine Progressive Rollout Controller Workload Orchestrator
+Spokes: Spoke/Managed Clusters | - cluster1 - cluster2 - cluster3 - etc
+
+Initiator -> PL
+PL -> S
+S -> PD : writes
+Initiator -> WL
+WL -> Tools
+Tools -> PD : reads from
+Tools -> Spokes : performs actions on

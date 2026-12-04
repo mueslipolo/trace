@@ -1,0 +1,33 @@
+# Converted with tools/mermaid-to-trace.js from linkerd/website, linkerd.io/content/blog/2026/0209-protocol-detection/index.md, first diagram (Apache 2.0); original in linkerd-protocol-detection.mmd
+title "Protocol detection"
+direction down
+
+A: Incoming Connection
+B: Peek at Initial Bytes
+ask C: Check Protocol Signature
+D: HTTP/1.x Handler
+E: HTTP/2 Handler
+F: TLS Termination
+G: Opaque TCP Handler
+ask H: Peek After TLS
+I: Apply HTTP Features
+J: Apply HTTP/2 Features
+K: TCP Proxy Only
+L: Forward to Destination
+
+A -> B
+B -> C
+C -> D : HTTP/1.x Pattern
+C -> E : HTTP/2 Preface
+C -> F : TLS ClientHello
+C -> G : No Match / Timeout
+F -> H
+H -> D : HTTP/1.x
+H -> E : HTTP/2
+H -> G : No Match
+D -> I
+E -> J
+G -> K
+I -> L
+J -> L
+K -> L

@@ -1,0 +1,24 @@
+flowchart LR
+    repo[("Target framework<br/>repository")] --> team
+
+    subgraph team["Agent team"]
+        direction TB
+        lead["Team Lead"]
+        research["Research"]
+        plan["Plan Review"]
+        code["Coding"]
+        review["Code Review<br/>& Tests"]
+        e2e["E2E & Deploy"]
+        observe["Observation"]
+        lead --- research
+        lead --- plan
+        lead --- code
+        lead --- review
+        lead --- e2e
+        lead --- observe
+    end
+
+    team --> pr["Pull request with<br/>generated instrumentation"]
+
+    semconv["GenAI semantic<br/>conventions"] -.->|"target spec"| team
+    weaver["Weaver<br/>live-check"] -.->|"conformance signal"| team

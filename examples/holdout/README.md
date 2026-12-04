@@ -23,6 +23,15 @@ Added in November 2026, when the set had steered many decisions (CLAUDE.md: the 
 steer them): five diagrams from the Kubernetes documentation and four from its enhancement proposals, converted and
 committed before being drawn.
 
+Grown again in December 2026 (plan step 10), from 36 to 59: eleven from the GitLab documentation, seven from the
+OpenTelemetry documentation and blog, two from the Kubernetes documentation and blog, two Kubernetes enhancement
+proposals and one from the Linkerd blog, chosen among every Mermaid flowchart of those sources for being
+architecture, deployment or network diagrams (decision flows and straight lines left out, but for Linkerd's protocol
+detection, a network flow). Each `.mmd` is the block as published; each `.trace` is the converter's output, checked
+only by the parser and committed before being drawn. The converter learnt what these sources write: accessible titles and
+descriptions (left out), entity codes, markdown strings, `\n` breaks, a quoted label with no spaces round it, a link
+going on to the next line, a link to a subgraph named by its title only.
+
 When adding one: take a real diagram from a public source with a permissive licence, keep its nodes, links and
 labels, note the source and licence on the first line, and do not change it afterwards to suit the engine.
 
@@ -40,6 +49,11 @@ labels, note the source and licence on the first line, and do not change it afte
 | proxmox-homelab-vlans | idrisschen/homelab (github.com/idrisschen/homelab, README, first Mermaid diagram); converted, same hand edits | MIT |
 | k8s-socks5-proxy, k8s-metrics-pipeline, k8s-hpa, k8s-log-pipeline, k8s-trace-pipeline | Kubernetes documentation (github.com/kubernetes/website): tasks/extend-kubernetes/socks5-proxy-access-api.md, tasks/debug/debug-cluster/resource-metrics-pipeline.md (the empty box Mermaid uses as a spacer left out), concepts/workloads/autoscaling/horizontal-pod-autoscale.md, concepts/cluster-administration/observability.md (third and fourth diagrams) | CC BY 4.0 |
 | kep-composite-podgroup, kep-gang-scheduling, kep-dra-admin-access, kep-constrained-impersonation | Kubernetes enhancement proposals (github.com/kubernetes/enhancements, keps/): sig-scheduling/6012, sig-scheduling/4671, sig-auth/5018, sig-auth/5284 | Apache 2.0 |
+| gitlab-geo-sites, gitlab-shell-fleet, gitaly-clients, registry-geo, dedicated-geo-migration, internal-analytics, as-if-jh-pipeline, autodevops-v2-chart, runner-node-segregation, runner-manager-pod, aws-hybrid-lb | GitLab documentation (gitlab.com/gitlab-org/gitlab, `doc/`): development/geo.md, development/gitlab_shell/_index.md, administration/gitaly/_index.md, administration/packages/container_registry_metadata_database.md, administration/dedicated/migrate_with_geo/process.md, development/internal_analytics/_index.md, development/pipelines/_index.md, topics/autodevops/upgrading_auto_deploy_dependencies.md, topics/runner_fleet_design_guides/gitlab_runner_manager_performance.md (two), install/aws/_index.md (each file's first line names the diagram) | CC BY-SA 4.0 |
+| otel-agent-gateway, otel-tail-sampling, otel-opamp-hosts, otel-site-gateways, otel-collector-deployments, otel-agent-team, otel-dual-metrics | OpenTelemetry documentation and blog (github.com/open-telemetry/opentelemetry.io): docs/collector/deploy/other/agent-to-gateway (two), docs/guidance/blueprints/instrumenting-applications-and-processes-on-nonk8s-environments.md (two), docs/collector/architecture.md, blog/2026/agent-harness-genai-instrumentation, blog/2026/dual-dotnet-metrics-export-with-otlp-and-prometheus.md | CC BY 4.0 |
+| k8s-topology-spread, k8s-scheduling-gates | Kubernetes documentation and blog (github.com/kubernetes/website): concepts/scheduling-eviction/topology-spread-constraints.md, blog/_posts/2022/pod-scheduling-readiness.md | CC BY 4.0 |
+| kep-hugepages-reserved, kep-placement-decision | Kubernetes enhancement proposals (github.com/kubernetes/enhancements, keps/): sig-node/6252, sig-multicluster/5313 | Apache 2.0 |
+| linkerd-protocol-detection | Linkerd blog (github.com/linkerd/website, linkerd.io/content/blog/2026/0209-protocol-detection) | Apache 2.0 |
 | k8s-platform, office-network, event-driven-orders, security-operations, file-backup, multi-region-saas | Written for Trace, modelled on common production setups (see each file's first line); frozen at the first draft | this repository's licence |
 
 Left out: the full GitLab component diagram from the same page (about 80 links). It draws, but takes over four

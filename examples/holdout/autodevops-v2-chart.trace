@@ -1,0 +1,35 @@
+# Converted with tools/mermaid-to-trace.js from gitlab-org/gitlab, doc/topics/autodevops/upgrading_auto_deploy_dependencies.md, second diagram (CC BY-SA 4.0); original in autodevops-v2-chart.mmd
+title "Auto Deploy v2 chart resources"
+direction down
+
+frame g0 "gl-managed-app" {
+  Z: Nginx Ingress
+}
+frame g1 "stg namespace" {
+  B: Ingress
+  H: ...
+}
+frame g2 "prd namespace" {
+  store id1: Pods:Postgres
+  frame g3 "stable track" {
+    A: Ingress
+    D: Service
+    E: Deployment:Pods:app:stable
+  }
+  frame g4 "canary track" {
+    J: Canary Ingress
+    K: Service
+    F: Deployment:Pods:app:canary
+  }
+}
+
+Z -> A
+Z -> B
+Z -> J : If canary is present or incremental rollout/
+B -> H
+A -> D
+D -> E
+J -> K
+K -> F
+E -- id1
+F -- id1

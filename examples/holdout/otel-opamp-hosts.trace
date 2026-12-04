@@ -1,0 +1,31 @@
+# Converted with tools/mermaid-to-trace.js from open-telemetry/opentelemetry.io, content/en/docs/guidance/blueprints/instrumenting-applications-and-processes-on-nonk8s-environments.md, second diagram (CC BY 4.0); original in otel-opamp-hosts.mmd
+title "OpAMP-managed collectors"
+direction down
+
+M: Central OpAMP management service
+O: Observability backend
+frame H1 "Host or VM" {
+  S1: OpAMP Supervisor
+  A1: OpenTelemetry agent or Collector
+}
+frame H2 "Host or VM" {
+  S2: OpAMP Supervisor
+  A2: OpenTelemetry agent or Collector
+}
+frame H3 "Host or VM" {
+  S3: OpAMP Supervisor
+  A3: OpenTelemetry agent or Collector
+}
+
+S1 -> A1
+S2 -> A2
+S3 -> A3
+M -> S1 : Configuration and lifecycle management
+M -> S2 : Configuration and lifecycle management
+M -> S3 : Configuration and lifecycle management
+S1 -> M : Status, health, and capabilities
+S2 -> M : Status, health, and capabilities
+S3 -> M : Status, health, and capabilities
+A1 -> O
+A2 -> O
+A3 -> O

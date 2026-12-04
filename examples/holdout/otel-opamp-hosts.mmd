@@ -1,0 +1,32 @@
+flowchart TB
+    M[Central OpAMP management service]
+
+    subgraph H1[Host or VM]
+        S1[OpAMP Supervisor]
+        A1[OpenTelemetry agent or Collector]
+        S1 --> A1
+    end
+
+    subgraph H2[Host or VM]
+        S2[OpAMP Supervisor]
+        A2[OpenTelemetry agent or Collector]
+        S2 --> A2
+    end
+
+    subgraph H3[Host or VM]
+        S3[OpAMP Supervisor]
+        A3[OpenTelemetry agent or Collector]
+        S3 --> A3
+    end
+
+    M -->|Configuration and lifecycle management| S1
+    M -->|Configuration and lifecycle management| S2
+    M -->|Configuration and lifecycle management| S3
+
+    S1 -->|Status, health, and capabilities| M
+    S2 -->|Status, health, and capabilities| M
+    S3 -->|Status, health, and capabilities| M
+
+    A1 --> O[Observability backend]
+    A2 --> O
+    A3 --> O

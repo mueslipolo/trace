@@ -1,0 +1,34 @@
+%%{init: { "fontFamily": "GitLab Sans" }}%%
+graph TB
+    accTitle: Kubernetes node segregation architecture
+    accDescr: Node segregation with manager pods on dedicated manager nodes and job pods on worker nodes, separated by taints.
+
+    subgraph "Kubernetes Cluster"
+        subgraph "Manager Nodes"
+            MN1[Manager Node 1<br/>Taint: runner.gitlab.com/manager]
+            MN2[Manager Node 2<br/>Taint: runner.gitlab.com/manager]
+            MP1[Manager Pod 1]
+            MP2[Manager Pod 2]
+            MN1 --> MP1
+            MN2 --> MP2
+        end
+
+        subgraph "Worker Nodes"
+            WN1[Worker Node 1<br/>Taint: runner.gitlab.com/job]
+            WN2[Worker Node 2<br/>Taint: runner.gitlab.com/job]
+            WN3[Worker Node 3<br/>Taint: runner.gitlab.com/job]
+            JP1[Job Pod 1]
+            JP2[Job Pod 2]
+            JP3[Job Pod 3]
+            JP4[Job Pod 4]
+            WN1 --> JP1
+            WN1 --> JP2
+            WN2 --> JP3
+            WN3 --> JP4
+        end
+    end
+
+    MP1 -.->|Creates & Manages| JP1
+    MP1 -.->|Creates & Manages| JP2
+    MP2 -.->|Creates & Manages| JP3
+    MP2 -.->|Creates & Manages| JP4

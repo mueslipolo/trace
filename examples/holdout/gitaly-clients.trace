@@ -1,0 +1,26 @@
+# Converted with tools/mermaid-to-trace.js from gitlab-org/gitlab, doc/administration/gitaly/_index.md, first diagram (CC BY-SA 4.0); original in gitaly-clients.mmd
+title "Gitaly client-server architecture"
+
+FS: Local filesystem
+ObjectStorage: Object storage
+frame g0 "Gitaly clients" {
+  Rails: GitLab Rails
+  Workhorse: GitLab Workhorse
+  Shell: GitLab Shell
+  Zoekt: Zoekt Indexer
+  Elasticsearch: Elasticsearch Indexer
+  KAS: GitLab Agent for Kubernetes (KAS)
+}
+frame g1 "Gitaly" {
+  GitalyServer: Gitaly server
+}
+
+Rails -> g1 : gRPC
+Workhorse -> g1 : gRPC
+Shell -> g1 : gRPC
+Zoekt -> g1 : gRPC
+Elasticsearch -> g1 : gRPC
+KAS -> g1 : gRPC
+GitalyServer -> FS
+GitalyServer -> Workhorse : TCP
+GitalyServer -> ObjectStorage : TCP

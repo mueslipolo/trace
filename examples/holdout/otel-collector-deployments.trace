@@ -1,0 +1,50 @@
+# Converted with tools/mermaid-to-trace.js from open-telemetry/opentelemetry.io, content/en/docs/collector/architecture.md, sixth diagram (CC BY 4.0); original in otel-collector-deployments.mmd
+title "Collector deployments"
+
+frame S1 "" {
+  frame S2 "" {
+    frame VM "VM" {
+      PR: Process [Library]
+      AB: Agent Binary
+    }
+    frame K8s-pod "K8s Pod" {
+      AC: App Container [Library]
+      AS: Agent Sidecar
+    }
+    frame K8s-node "K8s Node" {
+      frame Pod1 "Pod" {
+        APP1: App
+        APP2: App
+      }
+      frame Pod2 "Pod" {
+        APP3: App
+        APP4: App
+      }
+      frame Pod3 "Pod" {
+        APP5: App
+        APP6: App
+      }
+      frame AD "Agent Daemonset" {
+        AD_empty: Agent Daemonset
+      }
+    }
+  }
+  frame Backends "" {
+    BE: Backend
+    PRM: Prometheus Backend
+    JA: Jaeger Backend
+  }
+}
+
+PR -> AB : Push sample spans, metrics
+AB -> PR : Push configs
+AC -> AS
+AS -> AC
+APP1 -> AD
+APP2 -> AD
+APP4 -> AD
+APP6 -> AD
+AB -> BE
+AS -> PRM
+AS -> JA
+AD -> JA

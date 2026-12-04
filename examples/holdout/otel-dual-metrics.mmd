@@ -1,0 +1,22 @@
+flowchart LR
+    subgraph APP["Application"]
+        AC["Application code"]
+        SDK["OpenTelemetry SDK"]
+        PE["Prometheus exporter"]
+        OE["OTLP exporter (Client)"]
+        EP["GET /metrics HTTP endpoint (Server)"]
+
+        AC -->|"Generates metrics"| SDK
+        SDK -->|"Feeds metrics"| PE
+        PE -->|"Serves metrics as text/plain"| EP
+        SDK -->|"Feeds metrics"| OE
+    end
+
+    P["Prometheus (Client)"]
+    OTB["OpenTelemetry Backend (Server)"]
+
+    P -->|"HTTP GET /metrics (scrape request)"| EP
+    EP -->|"Metrics response (text format)"| P
+
+    OE -->|"OTLP export request"| OTB
+    OTB -->|"OTLP response/ack"| OE

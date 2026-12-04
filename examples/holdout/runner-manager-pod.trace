@@ -1,0 +1,29 @@
+# Converted with tools/mermaid-to-trace.js from gitlab-org/gitlab, doc/topics/runner_fleet_design_guides/gitlab_runner_manager_performance.md, first diagram (CC BY-SA 4.0); original in runner-manager-pod.mmd
+title "Runner manager pod"
+
+frame g0 "External Services" {
+  GL: GitLab Instance
+  S3: S3 Cache Storage
+}
+frame g1 "Manager Pod" {
+  MP: Manager Process
+  LB: Log Buffer
+  CM: Cache Manager
+}
+frame g2 "Kubernetes API" {
+  K8S: API Server
+}
+frame g3 "Job Pods" {
+  JP1: Job Pod 1
+  JP2: Job Pod 2
+  JP3: Job Pod N
+}
+
+GL <-> MP : Poll Jobs Update Status
+MP <-> K8S : Create/Delete Monitor Pods
+MP <-> S3 : Cache Operations
+JP1 -> LB : Stream Logs
+JP2 -> LB : Stream Logs
+JP3 -> LB : Stream Logs
+LB -> GL : Forward Logs
+CM <-> S3 : Manage Cache

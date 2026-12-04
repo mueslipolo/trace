@@ -1,0 +1,17 @@
+flowchart TD
+    A[Incoming Connection] --> B[Peek at Initial Bytes]
+    B --> C{Check Protocol Signature}
+    C -->|HTTP/1.x Pattern| D[HTTP/1.x Handler]
+    C -->|HTTP/2 Preface| E[HTTP/2 Handler]
+    C -->|TLS ClientHello| F[TLS Termination]
+    C -->|No Match / Timeout| G[Opaque TCP Handler]
+    F --> H{Peek After TLS}
+    H -->|HTTP/1.x| D
+    H -->|HTTP/2| E
+    H -->|No Match| G
+    D --> I[Apply HTTP Features]
+    E --> J[Apply HTTP/2 Features]
+    G --> K[TCP Proxy Only]
+    I --> L[Forward to Destination]
+    J --> L
+    K --> L

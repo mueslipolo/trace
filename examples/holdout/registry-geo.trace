@@ -1,0 +1,24 @@
+# Converted with tools/mermaid-to-trace.js from gitlab-org/gitlab, doc/administration/packages/container_registry_metadata_database.md, first diagram (CC BY-SA 4.0); original in registry-geo.mmd
+title "Container registry metadata database with Geo"
+direction down
+
+frame g0 "Primary site" {
+  P_Rails: GitLab Rails
+  P_Reg: Container registry
+  store P_RegDB: Registry database
+  store P_Obj: Object storage
+}
+frame g1 "Secondary site" {
+  S_Rails: GitLab Rails
+  S_Reg: Container registry
+  store S_RegDB: Registry database
+  store S_Obj: Object storage
+}
+
+P_Reg -> P_RegDB
+P_RegDB -> P_Obj
+S_Reg -> S_RegDB
+S_RegDB -> S_Obj
+P_Reg -> P_Rails : Notifications
+P_Rails -> S_Rails : Events
+S_Rails -> S_Reg
