@@ -28,7 +28,11 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
 6. Done (December 2026). The renderer builds shapes (`el` in `src/engine/svg-util.mjs`: an element, its attributes in
    order, what it holds) and prints them as SVG once (`printSVG`); the hand style redraws the shapes (`sketchShapes`)
    instead of rewriting the SVG text with regular expressions. Output byte-identical, plain and hand.
-7. Speed I: cache ELK runs, stop tidying a candidate that cannot win (target: 25 nodes under 4s, output identical).
+7. Done in part (December 2026). Measured first: ELK is a tenth of the time and is never asked the same graph twice in
+   one compile (a cache would not hit); the tidy-up is the rest, two thirds of it in the router. The winning candidate
+   is now put back as its tidy-up left it instead of being placed and tidied again (`tidy.reuse`), and rip-up-and-reroute
+   no longer routes each link alone twice: about 20% faster on the slowest diagrams (event-driven-orders 30s to 24s),
+   output identical. The 4s target needs the router (step 8).
 8. Speed II: the router (target: 30 nodes under 2s).
 9. The layout in a Web Worker in the pages.
 10. The held-out set grown to about 60 diagrams.

@@ -273,9 +273,12 @@ function ripUpReroute(rm) {
   // (only a link whose route costs more than any route between its two ends could, two bends' worth over the straight
   // distance and one bend, is routed alone to see: the others are on their way already)
   const bound = r => { const a = r.pts[0], b = r.pts[r.pts.length - 1]; return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + (Math.abs(a.x - b.x) > 0.5 && Math.abs(a.y - b.y) > 0.5 ? 60 : 0); };
-  const worst = rm.edges.filter(r => live(r) && price(r.pts) - bound(r) > 120).map(r => ({ r, gain: price(r.pts) - price(alone(r)) })).filter(c => c.gain > 120).sort((a, b) => b.gain - a.gain).slice(0, 6);
-  for (const { r } of worst) {
-    const ideal = alone(r);
+  const worst = rm.edges.filter(r => live(r) && price(r.pts) - bound(r) > 120).map(r => { const ideal = alone(r); return { r, ideal, gain: price(r.pts) - price(ideal) }; }).filter(c => c.gain > 120).sort((a, b) => b.gain - a.gain).slice(0, 6);
+  // (a link's route alone depends on its own ends only, the other links out of the drawing: it is routed again only
+  // once a rip-up was kept, which may have moved them)
+  let kept = false;
+  for (const w of worst) {
+    const r = w.r, ideal = kept ? alone(r) : w.ideal;
     if (price(r.pts) - price(ideal) <= 120) continue;
     const blockers = rm.edges.filter(o => o !== r && live(o) && o.pts.some((p, j) => j && ideal.some((q, i) => i && overlapSeg(ideal[i - 1], q, o.pts[j - 1], p, 8))));
     if (!blockers.length) continue;
@@ -284,6 +287,7 @@ function ripUpReroute(rm) {
     rerouteBlocked(rm, new Set(blockers));
     const f1 = drawingFaults(rm);
     if (Object.keys(f1).some(k => f1[k] > f0[k]) || overlapsLinks(rm, r.pts, new Set([r]), 8) || drawingCost(rm) >= c0 - 0.5) restoreDrawing(snap);
+    else kept = true;
   }
 }
 export { rerouteBlocked };

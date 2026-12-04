@@ -77,6 +77,7 @@ async function layout(model, measure, ELK, opts) {
   // steps switched off to measure what each one is worth (TRACE_SKIP=name,name)
   const skipped = new Set(((typeof process !== 'undefined' && process.env && process.env.TRACE_SKIP) || '').split(',').filter(Boolean));
   const finish = rm => {
+    if (rm.reused) { delete rm.reused; return rm; }
     if (onStage) onStage('layout', rm);
     for (const [name, step] of steps) { if (!skipped.has(name) && !(curved && RIGHT_ANGLED.has(name))) guarded(name, step, rm); if (onStage) onStage(name, rm); }
     return rm;
@@ -98,11 +99,25 @@ async function layout(model, measure, ELK, opts) {
     restoreDrawing(snap);
     (rm.undone = rm.undone || []).push(`${name}: ${broke.map(k => `${k} ${before[k]} to ${after[k]}`).join(', ')}`);
   };
+  // (a candidate's drawing lives partly on the model's own objects, its boxes, links and zones, which the next
+  // candidate overwrites: the state each tidied candidate leaves there is kept with it, so the winner is put back as
+  // it was, instead of being placed and tidied again)
+  const objects = () => [model, ...model.nodes.values(), ...model.edges, ...model.frames.values(), ...model.groups];
   const tidied = rm => {
     const labs = model.edges.map(e => [e, e.lab]), sizes = [...model.nodes.values()].map(n => [n, n.w, n.h]);
     for (const [name, step] of steps) if (!skipped.has(name) && !(curved && RIGHT_ANGLED.has(name))) guarded(name, step, rm);
+    if (!onStage) rm.finished = { snap: snapshotDrawing(rm, model), objs: objects().map(o => [o, { ...o }]) };
     for (const [e, lab] of labs) e.lab = lab;
     for (const [n, w, h] of sizes) { n.w = w; n.h = h; }
+    return rm;
+  };
+  // the winner, as its tidy-up left it
+  tidied.reuse = onStage ? null : rm => {
+    const { snap, objs } = rm.finished;
+    delete rm.finished;
+    for (const [o, was] of objs) { for (const k of Object.keys(o)) if (!(k in was)) delete o[k]; Object.assign(o, was); }
+    restoreDrawing(snap);
+    rm.reused = true;
     return rm;
   };
   // every run starts from the sizes the diagram had before the first (a finished drawing resizes its boxes: lines

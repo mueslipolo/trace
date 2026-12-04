@@ -2089,9 +2089,12 @@ function ripUpReroute(rm) {
   // (only a link whose route costs more than any route between its two ends could, two bends' worth over the straight
   // distance and one bend, is routed alone to see: the others are on their way already)
   const bound = r => { const a = r.pts[0], b = r.pts[r.pts.length - 1]; return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + (Math.abs(a.x - b.x) > 0.5 && Math.abs(a.y - b.y) > 0.5 ? 60 : 0); };
-  const worst = rm.edges.filter(r => live(r) && price(r.pts) - bound(r) > 120).map(r => ({ r, gain: price(r.pts) - price(alone(r)) })).filter(c => c.gain > 120).sort((a, b) => b.gain - a.gain).slice(0, 6);
-  for (const { r } of worst) {
-    const ideal = alone(r);
+  const worst = rm.edges.filter(r => live(r) && price(r.pts) - bound(r) > 120).map(r => { const ideal = alone(r); return { r, ideal, gain: price(r.pts) - price(ideal) }; }).filter(c => c.gain > 120).sort((a, b) => b.gain - a.gain).slice(0, 6);
+  // (a link's route alone depends on its own ends only, the other links out of the drawing: it is routed again only
+  // once a rip-up was kept, which may have moved them)
+  let kept = false;
+  for (const w of worst) {
+    const r = w.r, ideal = kept ? alone(r) : w.ideal;
     if (price(r.pts) - price(ideal) <= 120) continue;
     const blockers = rm.edges.filter(o => o !== r && live(o) && o.pts.some((p, j) => j && ideal.some((q, i) => i && overlapSeg(ideal[i - 1], q, o.pts[j - 1], p, 8))));
     if (!blockers.length) continue;
@@ -2100,6 +2103,7 @@ function ripUpReroute(rm) {
     rerouteBlocked(rm, new Set(blockers));
     const f1 = drawingFaults(rm);
     if (Object.keys(f1).some(k => f1[k] > f0[k]) || overlapsLinks(rm, r.pts, new Set([r]), 8) || drawingCost(rm) >= c0 - 0.5) restoreDrawing(snap);
+    else kept = true;
   }
 }
 
@@ -3372,6 +3376,7 @@ async function layout(model, measure, ELK, opts) {
   // steps switched off to measure what each one is worth (TRACE_SKIP=name,name)
   const skipped = new Set(((typeof process !== 'undefined' && process.env && process.env.TRACE_SKIP) || '').split(',').filter(Boolean));
   const finish = rm => {
+    if (rm.reused) { delete rm.reused; return rm; }
     if (onStage) onStage('layout', rm);
     for (const [name, step] of steps) { if (!skipped.has(name) && !(curved && RIGHT_ANGLED.has(name))) guarded(name, step, rm); if (onStage) onStage(name, rm); }
     return rm;
@@ -3393,11 +3398,25 @@ async function layout(model, measure, ELK, opts) {
     restoreDrawing(snap);
     (rm.undone = rm.undone || []).push(`${name}: ${broke.map(k => `${k} ${before[k]} to ${after[k]}`).join(', ')}`);
   };
+  // (a candidate's drawing lives partly on the model's own objects, its boxes, links and zones, which the next
+  // candidate overwrites: the state each tidied candidate leaves there is kept with it, so the winner is put back as
+  // it was, instead of being placed and tidied again)
+  const objects = () => [model, ...model.nodes.values(), ...model.edges, ...model.frames.values(), ...model.groups];
   const tidied = rm => {
     const labs = model.edges.map(e => [e, e.lab]), sizes = [...model.nodes.values()].map(n => [n, n.w, n.h]);
     for (const [name, step] of steps) if (!skipped.has(name) && !(curved && RIGHT_ANGLED.has(name))) guarded(name, step, rm);
+    if (!onStage) rm.finished = { snap: snapshotDrawing(rm, model), objs: objects().map(o => [o, { ...o }]) };
     for (const [e, lab] of labs) e.lab = lab;
     for (const [n, w, h] of sizes) { n.w = w; n.h = h; }
+    return rm;
+  };
+  // the winner, as its tidy-up left it
+  tidied.reuse = onStage ? null : rm => {
+    const { snap, objs } = rm.finished;
+    delete rm.finished;
+    for (const [o, was] of objs) { for (const k of Object.keys(o)) if (!(k in was)) delete o[k]; Object.assign(o, was); }
+    restoreDrawing(snap);
+    rm.reused = true;
     return rm;
   };
   // every run starts from the sizes the diagram had before the first (a finished drawing resizes its boxes: lines
@@ -3903,8 +3922,9 @@ async function chooseLayout(model, measure, ELK, tidy) {
       const back = rm.edges.filter(({ e }) => { const A = at.get(e.a), B = at.get(e.b); if (!A || !B || e.a === e.b || isReference(e) || order.indexOf(e.a) > order.indexOf(e.b)) return false; return flowH ? B.x + B.w <= A.x : B.y + B.h <= A.y; }).length;
       const bends = rm.edges.reduce((t, e) => t + Math.max(0, e.pts.length - 2), 0);
       // judged by the drawing's own cost once tidied up, as every other choice of the engine (it used to count
-      // bends only): the candidate itself is tidied, once its bends and back links are counted (the winner is placed
-      // again and tidied for good)
+      // bends only): the candidate itself is tidied, once its bends and back links are counted (the winner is put back
+      // as its tidy-up left it, tidy.reuse; placed and tidied again only where that cannot be, as for the pictures of
+      // each step in docs/how-it-works.md)
       const old = cost(rm, bends), w0 = rm.width, h0 = rm.height;
       const judged = tidy ? drawingCost(tidy(rm)) : drawingCost(rm);
       tried.push({ m, cyc, id: m + '|' + (cyc || ''), rm, bends, back, cost: judged, old, w0, h0 });
@@ -3921,6 +3941,8 @@ async function chooseLayout(model, measure, ELK, tidy) {
   for (const c of tried.slice(1)) if (wins(c) || (c.cost <= best.cost && c.back < best.back)) best = c;
   // the model carries the state of the last run, so run the winner again if it was not last
   if (key) memo.set(key, { m: best.m, cyc: best.cyc });
+  for (const c of tried) if (c !== best) delete c.rm.finished;
+  if (tidy && tidy.reuse && best.rm.finished) return tidy.reuse(best.rm);
   return best.id === last && !tidy ? best.rm : layoutOnce(model, measure, ELK, modes[best.m][0], modes[best.m][1], modes[best.m][2], best.cyc);
 }
 

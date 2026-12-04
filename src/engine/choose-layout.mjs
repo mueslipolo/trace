@@ -98,8 +98,9 @@ async function chooseLayout(model, measure, ELK, tidy) {
       const back = rm.edges.filter(({ e }) => { const A = at.get(e.a), B = at.get(e.b); if (!A || !B || e.a === e.b || isReference(e) || order.indexOf(e.a) > order.indexOf(e.b)) return false; return flowH ? B.x + B.w <= A.x : B.y + B.h <= A.y; }).length;
       const bends = rm.edges.reduce((t, e) => t + Math.max(0, e.pts.length - 2), 0);
       // judged by the drawing's own cost once tidied up, as every other choice of the engine (it used to count
-      // bends only): the candidate itself is tidied, once its bends and back links are counted (the winner is placed
-      // again and tidied for good)
+      // bends only): the candidate itself is tidied, once its bends and back links are counted (the winner is put back
+      // as its tidy-up left it, tidy.reuse; placed and tidied again only where that cannot be, as for the pictures of
+      // each step in docs/how-it-works.md)
       const old = cost(rm, bends), w0 = rm.width, h0 = rm.height;
       const judged = tidy ? drawingCost(tidy(rm)) : drawingCost(rm);
       tried.push({ m, cyc, id: m + '|' + (cyc || ''), rm, bends, back, cost: judged, old, w0, h0 });
@@ -116,6 +117,8 @@ async function chooseLayout(model, measure, ELK, tidy) {
   for (const c of tried.slice(1)) if (wins(c) || (c.cost <= best.cost && c.back < best.back)) best = c;
   // the model carries the state of the last run, so run the winner again if it was not last
   if (key) memo.set(key, { m: best.m, cyc: best.cyc });
+  for (const c of tried) if (c !== best) delete c.rm.finished;
+  if (tidy && tidy.reuse && best.rm.finished) return tidy.reuse(best.rm);
   return best.id === last && !tidy ? best.rm : layoutOnce(model, measure, ELK, modes[best.m][0], modes[best.m][1], modes[best.m][2], best.cyc);
 }
 
