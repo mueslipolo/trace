@@ -18,8 +18,8 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
    the drawing checks; each cause found has a fixture (`test/fixtures/fuzz-<seed>.trace`). Mended: `alignJogs` moving
    one link of a tree's bar, joints closer than two switch curves, `sameSizeLines` growing a box over a zone not its
    own, `alignTierColumns` sliding a box into a zone it touched or leaving a link turning at a box, `simplifyPts`
-   leaving a slanted stretch, a 10px stretch read as 9.99999. Left for step 12: seed 215 (a link slanted where zones
-   laid out apart are put together, widened by `resolveOverlaps`); and some diagrams of 18 boxes take 50 to 85s.
+   leaving a slanted stretch, a 10px stretch read as 9.99999. Seed 215 was mended in step 12; some diagrams of 18
+   boxes take 50 to 85s.
 4. Done (December 2026). `src/trace.js` split into modules (parser, model, layout, one file per tidy-up step, router, score, renderer,
    sheet, hand style), bundled into one script for the pages; output byte-identical.
 5. Done (December 2026). JSDoc types for the model and the drawing (`src/engine/types.d.ts`, checked by `npm run types`)
@@ -73,7 +73,18 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
    were shown before and after (https://claude.ai/artifact/ETeU4wLqXeKPMegD2MUKnw), and the owner kept all five:
    they make the drawing nicer. The score does not see what squareUp and alignTitleEdges do (same cost either way).
 12. The stress gallery's faults and the fuzzer's seed 215, mended at their source (the white gap at a joint was
-   mended in step 2).
+   mended in step 2). Done (December 2026): the gallery went from six drawings with a fault to two, and now counts
+   slanted links too. Mended, each with its fixture (`test/fixtures/stress-*.trace`, `fuzz-215`, `fuzz-255`) and a test:
+   the router, when the route it finds lies on another link, searches again with lanes 10px beside the other links
+   and may set off from a free place on a side where another link already leaves or arrives; on a side crowded with
+   ends it may arrive in the middle of the widest gap (it found no place at all before); `spreadEnds` slides an end only
+   when the stretch after it runs along the side (seed 215: ELK hands over a link half a pixel off at a zone border it
+   crosses, and the slide slanted it by the whole slide); a concentrator's trunk leaving its bar along it stays straight
+   when its end is put on the bar's middle line; `uncrossSteps` keeps every leg 10px long (seed 255, beyond the 100
+   seeds run before). Tried and dropped, as no test showed the fault they prevent and the held-out set did not gain:
+   squaring ELK's half pixel when its points are read back, `alignJogs` giving a step back, `spreadEnds` refusing a
+   slide onto another link. Held-out cost 7420 (−5), cases −7. Left: a hub whose 36px side has no room for one more end
+   (in-and-out, 12) and a span box whose links ELK sends from one point (mix-network, 9).
 13. Mermaid's drawings scored with `drawingCost` (Playwright, dev only).
 14. Fonts embedded in standalone SVGs; hand fonts in PNGs; `lineOffset`; the engine version on a `tuned` line.
 15. MIT licence, the npm package and CLI, a Markdown plugin (markdown-it, remark), a VS Code preview.

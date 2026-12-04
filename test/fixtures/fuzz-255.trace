@@ -1,0 +1,54 @@
+# found by tools/fuzz.js, seed 255: uncrossSteps swapped two links' steps leaving a leg 8px long, a link turning within
+# 10px of its box (the safety net undid it): a swap keeps every leg 10px long
+direction down
+engine worker9: worker
+state audit14: audit
+box billing16: billing | nginx, TLS
+frame zone0 "ledger zone" [blue] {
+  auth1: auth | Python, FastAPI
+  pill login3: login | Kafka topic
+  pill cache5: cache | nginx, TLS
+  box mail6: mail
+  store export10: export | Redis 7
+  frame zone1 "proxy zone" [orange] {
+    proxy2: proxy | S3 bucket
+    cart7: cart
+    notify15: notify
+  }
+  frame zone2 "stock zone" [grey] {
+    engine ship0: ship
+    backup8: backup | S3 bucket
+    state stock11: stock | Kafka topic
+    gateway13: gateway
+  }
+}
+frame zone3 "worker zone" [green] {
+  state metrics4: metrics
+  web12: web
+  pill ledger17: ledger
+}
+ship0 --> auth1
+auth1 -x proxy2 : gRPC 50051/tcp
+proxy2 -> login3
+proxy2 <-> metrics4
+metrics4 ==> cache5 : 514/udp
+proxy2 -> mail6
+login3 <- cart7 : 22/tcp
+cache5 ==> backup8
+cache5 <- worker9 : [label-start]
+ship0 ==> export10 : [bad]
+cart7 --> stock11 : 5432/tcp
+worker9 -> web12
+worker9 -> gateway13 : [label-start]
+web12 -> audit14 : 8443/tcp, mTLS [gather]
+cache5 ==> notify15 : 8443/tcp, mTLS
+proxy2 -x billing16 : 80/tcp
+auth1 -x ledger17
+login3 -> ship0
+mail6 --> notify15
+metrics4 -> auth1 : 443/tcp [muted gather]
+auth1 -> worker9
+cache5 -- login3 : gRPC 50051/tcp
+auth1 -> gateway13 : 9092/tcp [muted]
+ship0 -> ledger17 : 80/tcp
+

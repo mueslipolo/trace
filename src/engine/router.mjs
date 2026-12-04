@@ -108,6 +108,25 @@ function rerouteBlocked(rm, force, siblingsOnly) {
       if (nearB(p0[along], !!dy0)) for (const v of [16, -16, 28, -28, 40, -40].map(k => p0[along] + k).filter(v => v >= lo && v <= hi).concat(endOnBorder(rm, S, p0) ? [0.25, 0.75, 1 / 3, 2 / 3, 0.15, 0.85].map(k => lo2 + span2 * k).sort((u, w) => Math.abs(u - towards) - Math.abs(w - towards)) : [])) { if (!nearB(v, !!dy0)) { p0 = { ...p0, [along]: v }; break; } }
     }
     // it may also leave from the middle of another side of its source (a little dearer than where it was)
+    // the other links' ends on one side of a box, and the places on it clear of them: a quarter of the side away from
+    // them, or when both are taken (a side crowded with ends) the middle of the widest gap between them, if it leaves
+    // 7px either side (with no place at all to arrive, the link could not be routed again)
+    const endsOn = (B, dx, dy) => rm.edges.filter(o => o !== r && o.pts && o.pts.length > 1).flatMap(o => [o.pts[0], o.pts[o.pts.length - 1]]).filter(q => dx ? Math.abs(q.x - (dx < 0 ? B.x : B.x + B.w)) < 2 && q.y > B.y - 1 && q.y < B.y + B.h + 1 : Math.abs(q.y - (dy < 0 ? B.y : B.y + B.h)) < 2 && q.x > B.x - 1 && q.x < B.x + B.w + 1);
+    const clearOn = (B, dx, dy, ends) => {
+      const out = [];
+      for (const k of [0.25, 0.75]) {
+        const p = dx ? { x: dx < 0 ? B.x : B.x + B.w, y: B.y + B.h * k } : { x: B.x + B.w * k, y: dy < 0 ? B.y : B.y + B.h };
+        if (!ends.some(q => Math.abs(dx ? q.y - p.y : q.x - p.x) < 10)) out.push(p);
+      }
+      if (!out.length) {
+        const lo = (dx ? B.y : B.x) + 6, hi = (dx ? B.y + B.h : B.x + B.w) - 6;
+        const at = [lo, ...ends.map(q => dx ? q.y : q.x).filter(v => v > lo && v < hi).sort((a, b) => a - b), hi];
+        let w = 0, mid = 0;
+        for (let i = 1; i < at.length; i++) if (at[i] - at[i - 1] > w) { w = at[i] - at[i - 1]; mid = (at[i] + at[i - 1]) / 2; }
+        if (w >= 14) out.push(dx ? { x: dx < 0 ? B.x : B.x + B.w, y: mid } : { x: mid, y: dy < 0 ? B.y : B.y + B.h });
+      }
+      return out;
+    };
     const starts = stubOuts(p0, dx0, dy0).map(o => ({ p: p0, s: o.s, d: [dx0, dy0], extra: o.cost }));
     // a [span] node keeps the side a link leaves from, but the link may leave near either end of it, past the links
     // to its stack, instead of between them
@@ -141,105 +160,130 @@ function rerouteBlocked(rm, force, siblingsOnly) {
         if (dx && p0.y > T.y + 10 && p0.y < T.y + T.h - 10) cands.push({ x: dx < 0 ? T.x : T.x + T.w, y: p0.y });
       }
       // a side where other links already arrive costs more: arrowheads side by side read as one
-      const ends = rm.edges.filter(o => o !== r && o.pts && o.pts.length > 1).flatMap(o => [o.pts[0], o.pts[o.pts.length - 1]]).filter(q => dx ? Math.abs(q.x - (dx < 0 ? T.x : T.x + T.w)) < 2 && q.y > T.y - 1 && q.y < T.y + T.h + 1 : Math.abs(q.y - (dy < 0 ? T.y : T.y + T.h)) < 2 && q.x > T.x - 1 && q.x < T.x + T.w + 1);
+      const ends = endsOn(T, dx, dy);
       // and where one already arrives, the new one takes a quarter of the side away from it
-      if (ends.length && !T.cols && !T.span && T.kind !== 'junction') {
-        cands.length = 0;
-        for (const k of [0.25, 0.75]) {
-          const p = dx ? { x: dx < 0 ? T.x : T.x + T.w, y: T.y + T.h * k } : { x: T.x + T.w * k, y: dy < 0 ? T.y : T.y + T.h };
-          if (!ends.some(q => Math.abs(dx ? q.y - p.y : q.x - p.x) < 10)) cands.push(p);
-        }
-      }
+      if (ends.length && !T.cols && !T.span && T.kind !== 'junction') cands.splice(0, cands.length, ...clearOn(T, dx, dy, ends));
       // and not where the link would run along a frame border
       for (const p of cands) if (T.cols || T.span || T.kind === 'junction' || !nearB(dx ? p.y : p.x, !dx)) for (const o of stubOuts(p, dx, dy)) ports.push({ p, q: o.s, d: [dx, dy], extra: ends.length * 150 + o.cost });
     }
-    const xs = new Set([...starts.map(o => o.s.x), ...ports.map(o => o.q.x)]), ys = new Set([...starts.map(o => o.s.y), ...ports.map(o => o.q.y)]);
-    for (const b of others.concat([S, T])) { xs.add(b.x - M - 2); xs.add(b.x + b.w + M + 2); ys.add(b.y - M - 2); ys.add(b.y + b.h + M + 2); }
-    // lines that stay clear of the frame borders: a route is not drawn along a border
-    for (const f of rm.frames) { for (const v of [f.x - 14, f.x + 14, f.x + f.w - 14, f.x + f.w + 14]) xs.add(v); for (const v of [f.y - 14, f.y + 14, f.y + f.h - 14, f.y + f.h + 14]) ys.add(v); }
-    const keep = new Set([...starts.flatMap(o => [o.s.x, o.s.y]), ...ports.flatMap(o => [o.q.x, o.q.y])]);
-    const nearX = v => rm.frames.some(f => Math.abs(v - f.x) < 8 || Math.abs(v - f.x - f.w) < 8), nearY = v => rm.frames.some(f => Math.abs(v - f.y) < 8 || Math.abs(v - f.y - f.h) < 8);
-    const X = [...xs].filter(v => keep.has(v) || !nearX(v)).sort((a, b) => a - b), Y = [...ys].filter(v => keep.has(v) || !nearY(v)).sort((a, b) => a - b);
-    const all = others.concat([S, T]);
-    // nodes and the other links in a coarse grid of cells, so each test below looks only at what is near (the
-    // tests are the same; a box or segment far from a move can neither block it nor cross it)
-    const boxIx = cellIndex(all.map(b => ({ x0: b.x - M - 1, y0: b.y - M - 1, x1: b.x + b.w + M + 1, y1: b.y + b.h + M + 1, v: b })));
-    const NY = Y.length, NK = X.length * NY;
-    const key = (i, j) => i * NY + j;
-    // whether a grid point is clear of every box, worked out once per point (0 not yet, 1 clear, 2 in a box)
-    const freeAt = new Uint8Array(NK);
-    const free = (i, j) => {
-      const k = key(i, j);
-      if (!freeAt[k]) { const x = X[i], y = Y[j]; freeAt[k] = boxIx.some(x, y, x, y, b => inside(b, x, y, M - 1)) ? 2 : 1; }
-      return freeAt[k] === 1;
+    // the search: a grid of the lines a route may take (beside the boxes, clear of the zone borders, out of its ends,
+    // and the lanes it is given), Dijkstra over it
+    const search = (lanes, more) => {
+      const from0 = starts.concat(more);
+      const xs = new Set([...from0.map(o => o.s.x), ...ports.map(o => o.q.x), ...lanes.x]), ys = new Set([...from0.map(o => o.s.y), ...ports.map(o => o.q.y), ...lanes.y]);
+      for (const b of others.concat([S, T])) { xs.add(b.x - M - 2); xs.add(b.x + b.w + M + 2); ys.add(b.y - M - 2); ys.add(b.y + b.h + M + 2); }
+      // lines that stay clear of the frame borders: a route is not drawn along a border
+      for (const f of rm.frames) { for (const v of [f.x - 14, f.x + 14, f.x + f.w - 14, f.x + f.w + 14]) xs.add(v); for (const v of [f.y - 14, f.y + 14, f.y + f.h - 14, f.y + f.h + 14]) ys.add(v); }
+      const keep = new Set([...from0.flatMap(o => [o.s.x, o.s.y]), ...ports.flatMap(o => [o.q.x, o.q.y])]);
+      const nearX = v => rm.frames.some(f => Math.abs(v - f.x) < 8 || Math.abs(v - f.x - f.w) < 8), nearY = v => rm.frames.some(f => Math.abs(v - f.y) < 8 || Math.abs(v - f.y - f.h) < 8);
+      const X = [...xs].filter(v => keep.has(v) || !nearX(v)).sort((a, b) => a - b), Y = [...ys].filter(v => keep.has(v) || !nearY(v)).sort((a, b) => a - b);
+      const all = others.concat([S, T]);
+      // nodes and the other links in a coarse grid of cells, so each test below looks only at what is near (the
+      // tests are the same; a box or segment far from a move can neither block it nor cross it)
+      const boxIx = cellIndex(all.map(b => ({ x0: b.x - M - 1, y0: b.y - M - 1, x1: b.x + b.w + M + 1, y1: b.y + b.h + M + 1, v: b })));
+      const NY = Y.length, NK = X.length * NY;
+      const key = (i, j) => i * NY + j;
+      // whether a grid point is clear of every box, worked out once per point (0 not yet, 1 clear, 2 in a box)
+      const freeAt = new Uint8Array(NK);
+      const free = (i, j) => {
+        const k = key(i, j);
+        if (!freeAt[k]) { const x = X[i], y = Y[j]; freeAt[k] = boxIx.some(x, y, x, y, b => inside(b, x, y, M - 1)) ? 2 : 1; }
+        return freeAt[k] === 1;
+      };
+      const ix = new Map(X.map((v, i) => [v, i])), iy = new Map(Y.map((v, j) => [v, j]));
+      // (each search prices its own copies of the starts and the ports: a second search starts from the same prices)
+      const sts = from0.map(o => ({ ...o })), pls = ports.map(o => ({ ...o }));
+      const startAt = new Map(sts.map(o => [key(ix.get(o.s.x), iy.get(o.s.y)), o]));
+      const goals = new Map(pls.map(o => [key(ix.get(o.q.x), iy.get(o.q.y)), o]));
+      // Dijkstra over (grid point, direction): length plus a price per bend
+      // (cost and previous state per state, in flat arrays: -1 for none)
+      const BEND = 60, dist = new Float64Array(NK * 4).fill(Infinity), prev = new Int32Array(NK * 4).fill(-1), heap = minHeap();
+      const occupied = rm.edges.filter(o => o !== r && o.pts && !o.e.rail && !o.e.lifeline).flatMap(o => o.pts.slice(1).map((p, i) => [o.pts[i], p]));
+      const segIx = cellIndex(occupied.map(sg => ({ x0: Math.min(sg[0].x, sg[1].x) - 9, y0: Math.min(sg[0].y, sg[1].y) - 9, x1: Math.max(sg[0].x, sg[1].x) + 9, y1: Math.max(sg[0].y, sg[1].y) + 9, v: sg })));
+      const push = (k, d, c) => { const id = k * 4 + d; if (c < dist[id]) { dist[id] = c; heap.push(c, id); } };
+      // what a move from one grid point to the next costs, beyond its length (Infinity when a node is in the way);
+      // the same whatever direction the route arrived from, so it is worked out once per move
+      const moveCost = new Float64Array(NK * 2).fill(NaN);
+      const costOf = (i, j, ni, nj) => {
+        const mk = Math.min(key(i, j), key(ni, nj)) * 2 + (i === ni ? 1 : 0);
+        let v = moveCost[mk];
+        if (v === v) return v;
+        const P = { x: X[i], y: Y[j] }, Q = { x: X[ni], y: Y[nj] };
+        const x0 = Math.min(P.x, Q.x), y0 = Math.min(P.y, Q.y), x1 = Math.max(P.x, Q.x), y1 = Math.max(P.y, Q.y);
+        if (boxIx.some(x0, y0, x1, y1, bx => segHits(P, Q, bx, M - 2))) v = Infinity;
+        else {
+          // running on top of another link is never wanted: it costs as much as a long detour
+          let over = false, crossed = 0;
+          segIx.some(x0, y0, x1, y1, ([u, w]) => { if (!over && overlapSeg(P, Q, u, w, 8)) over = true; if (crossSeg(P, Q, u, w)) crossed++; return false; });
+          v = (over ? 600 : 0) + 40 * crossed;
+        }
+        moveCost[mk] = v;
+        return v;
+      };
+      const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      // a start whose first stub already lies on another link (the trunk of a bus) is as dear as running on one
+      // (closer than 8px counts, as everywhere: two lines that near read as one)
+      for (const o of sts) if (occupied.some(([u, w]) => overlapSeg(o.p, o.s, u, w, 8))) o.extra += 600;
+      for (const o of pls) if (occupied.some(([u, w]) => overlapSeg(o.q, o.p, u, w, 8))) o.extra = (o.extra || 0) + 600;
+      for (const [k, o] of startAt) { const d0 = DIRS.findIndex(([a, b]) => a === o.d[0] && b === o.d[1]); push(k, d0 < 0 ? 0 : d0, o.extra); }
+      let best = null;
+      while (heap.size()) {
+        const id = heap.take(), c = heap.cost;
+        // (every state still to come costs at least c, and every move adds to it: once c reaches the best route found,
+        // none can be cheaper, nor change the way back along it)
+        if (best && c >= best.c) break;
+        if (c > dist[id]) continue;
+        const k = id >> 2, d = id & 3, i = Math.floor(k / NY), j = k % NY;
+        if (goals.has(k)) {
+          const o = goals.get(k);
+          // arrive straight: the last stretch runs into the side, so the direction must point at the node
+          const need = DIRS.findIndex(([a, b]) => a === -o.d[0] && b === -o.d[1]);
+          const back = DIRS[d][0] === o.d[0] && DIRS[d][1] === o.d[1];      // arriving the wrong way round
+          const total = c + (d === need ? 0 : BEND) + (o.extra || 0);
+          if (!back && (!best || total < best.c)) best = { c: total, id, o };
+        }
+        for (let nd = 0; nd < 4; nd++) {
+          const ni = i + DIRS[nd][0], nj = j + DIRS[nd][1];
+          if (ni < 0 || nj < 0 || ni >= X.length || nj >= NY) continue;
+          const nk = key(ni, nj);
+          if (!free(ni, nj) && !goals.has(nk)) continue;
+          const onLink = costOf(i, j, ni, nj);
+          if (onLink === Infinity) continue;
+          const nc = c + Math.abs(X[ni] - X[i]) + Math.abs(Y[nj] - Y[j]) + (nd === d ? 0 : BEND) + onLink, nid = nk * 4 + nd;
+          push(nk, nd, nc);
+          if (prev[nid] === -1 || dist[nid] === nc) prev[nid] = id;
+        }
+      }
+      if (!best) return null;
+      const path = [];
+      let from = sts[0];
+      for (let id = best.id; id !== -1; id = prev[id]) { const k = id >> 2; path.unshift({ x: X[Math.floor(k / NY)], y: Y[k % NY] }); if (startAt.has(k) && prev[id] === -1) { from = startAt.get(k); break; } if (startAt.has(k) && dist[id] === startAt.get(k).extra) { from = startAt.get(k); break; } }
+      return simplifyPts([from.p, ...path, best.o.p]);
     };
-    const ix = new Map(X.map((v, i) => [v, i])), iy = new Map(Y.map((v, j) => [v, j]));
-    const startAt = new Map(starts.map(o => [key(ix.get(o.s.x), iy.get(o.s.y)), o]));
-    const goals = new Map(ports.map(o => [key(ix.get(o.q.x), iy.get(o.q.y)), o]));
-    // Dijkstra over (grid point, direction): length plus a price per bend
-    // (cost and previous state per state, in flat arrays: -1 for none)
-    const BEND = 60, dist = new Float64Array(NK * 4).fill(Infinity), prev = new Int32Array(NK * 4).fill(-1), heap = minHeap();
-    const occupied = rm.edges.filter(o => o !== r && o.pts && !o.e.rail && !o.e.lifeline).flatMap(o => o.pts.slice(1).map((p, i) => [o.pts[i], p]));
-    const segIx = cellIndex(occupied.map(sg => ({ x0: Math.min(sg[0].x, sg[1].x) - 9, y0: Math.min(sg[0].y, sg[1].y) - 9, x1: Math.max(sg[0].x, sg[1].x) + 9, y1: Math.max(sg[0].y, sg[1].y) + 9, v: sg })));
-    const push = (k, d, c) => { const id = k * 4 + d; if (c < dist[id]) { dist[id] = c; heap.push(c, id); } };
-    // what a move from one grid point to the next costs, beyond its length (Infinity when a node is in the way);
-    // the same whatever direction the route arrived from, so it is worked out once per move
-    const moveCost = new Float64Array(NK * 2).fill(NaN);
-    const costOf = (i, j, ni, nj) => {
-      const mk = Math.min(key(i, j), key(ni, nj)) * 2 + (i === ni ? 1 : 0);
-      let v = moveCost[mk];
-      if (v === v) return v;
-      const P = { x: X[i], y: Y[j] }, Q = { x: X[ni], y: Y[nj] };
-      const x0 = Math.min(P.x, Q.x), y0 = Math.min(P.y, Q.y), x1 = Math.max(P.x, Q.x), y1 = Math.max(P.y, Q.y);
-      if (boxIx.some(x0, y0, x1, y1, bx => segHits(P, Q, bx, M - 2))) v = Infinity;
-      else {
-        // running on top of another link is never wanted: it costs as much as a long detour
-        let over = false, crossed = 0;
-        segIx.some(x0, y0, x1, y1, ([u, w]) => { if (!over && overlapSeg(P, Q, u, w, 8)) over = true; if (crossSeg(P, Q, u, w)) crossed++; return false; });
-        v = (over ? 600 : 0) + 40 * crossed;
+    let pts = search({ x: [], y: [] }, []);
+    if (!pts) continue;
+    // a route found only on top of another link (the grid had no free line where it runs) is searched for again with
+    // a lane on either side of every other link's stretches, 10px off it, as a hand draws a line beside one; and where
+    // another link already leaves or arrives at the point a start sets off from (two lines from one point read as
+    // one), from the places on that side clear of the other ends as well
+    if (overlapsLinks(rm, pts, new Set([r]), 8)) {
+      const more = [];
+      if (!S.cols && !S.span && S.kind !== 'junction') for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const own = dx === dx0 && dy === dy0;
+        const p = own ? p0 : { x: dx < 0 ? S.x : dx > 0 ? S.x + S.w : S.x + S.w / 2, y: dy < 0 ? S.y : dy > 0 ? S.y + S.h : S.y + S.h / 2 };
+        const ends = endsOn(S, dx, dy);
+        if (!ends.some(q => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) < 4)) continue;
+        for (const c of clearOn(S, dx, dy, ends)) if (!nearB(dx ? c.y : c.x, !dx)) for (const o of stubOuts(c, dx, dy)) more.push({ p: c, s: o.s, d: [dx, dy], extra: (own ? 20 : 40) + o.cost });
       }
-      moveCost[mk] = v;
-      return v;
-    };
-    const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    // a start whose first stub already lies on another link (the trunk of a bus) is as dear as running on one
-    // (closer than 8px counts, as everywhere: two lines that near read as one)
-    for (const o of starts) if (occupied.some(([u, w]) => overlapSeg(o.p, o.s, u, w, 8))) o.extra += 600;
-    for (const o of ports) if (occupied.some(([u, w]) => overlapSeg(o.q, o.p, u, w, 8))) o.extra = (o.extra || 0) + 600;
-    for (const [k, o] of startAt) { const d0 = DIRS.findIndex(([a, b]) => a === o.d[0] && b === o.d[1]); push(k, d0 < 0 ? 0 : d0, o.extra); }
-    let best = null;
-    while (heap.size()) {
-      const id = heap.take(), c = heap.cost;
-      // (every state still to come costs at least c, and every move adds to it: once c reaches the best route found,
-      // none can be cheaper, nor change the way back along it)
-      if (best && c >= best.c) break;
-      if (c > dist[id]) continue;
-      const k = id >> 2, d = id & 3, i = Math.floor(k / NY), j = k % NY;
-      if (goals.has(k)) {
-        const o = goals.get(k);
-        // arrive straight: the last stretch runs into the side, so the direction must point at the node
-        const need = DIRS.findIndex(([a, b]) => a === -o.d[0] && b === -o.d[1]);
-        const back = DIRS[d][0] === o.d[0] && DIRS[d][1] === o.d[1];      // arriving the wrong way round
-        const total = c + (d === need ? 0 : BEND) + (o.extra || 0);
-        if (!back && (!best || total < best.c)) best = { c: total, id, o };
+      const lx = [], ly = [];
+      for (const o of rm.edges) if (o !== r && o.pts && !o.e.rail && !o.e.lifeline) for (let i = 1; i < o.pts.length; i++) {
+        const a = o.pts[i - 1], b = o.pts[i];
+        if (Math.abs(a.x - b.x) < 0.5) lx.push(a.x - 10, a.x + 10);
+        if (Math.abs(a.y - b.y) < 0.5) ly.push(a.y - 10, a.y + 10);
       }
-      for (let nd = 0; nd < 4; nd++) {
-        const ni = i + DIRS[nd][0], nj = j + DIRS[nd][1];
-        if (ni < 0 || nj < 0 || ni >= X.length || nj >= NY) continue;
-        const nk = key(ni, nj);
-        if (!free(ni, nj) && !goals.has(nk)) continue;
-        const onLink = costOf(i, j, ni, nj);
-        if (onLink === Infinity) continue;
-        const nc = c + Math.abs(X[ni] - X[i]) + Math.abs(Y[nj] - Y[j]) + (nd === d ? 0 : BEND) + onLink, nid = nk * 4 + nd;
-        push(nk, nd, nc);
-        if (prev[nid] === -1 || dist[nid] === nc) prev[nid] = id;
-      }
+      const again = search({ x: lx, y: ly }, more);
+      if (again && !overlapsLinks(rm, again, new Set([r]), 8)) pts = again;
     }
-    if (!best) continue;
-    const path = [];
-    let from = starts[0];
-    for (let id = best.id; id !== -1; id = prev[id]) { const k = id >> 2; path.unshift({ x: X[Math.floor(k / NY)], y: Y[k % NY] }); if (startAt.has(k) && prev[id] === -1) { from = startAt.get(k); break; } if (startAt.has(k) && dist[id] === startAt.get(k).extra) { from = startAt.get(k); break; } }
-    const pts = simplifyPts([from.p, ...path, best.o.p]);
     // a route on top of another link is refused, unless the old one runs right through a node: a link through a
     // box reads as joining it, which is worse than two links side by side
     const through = r.pts.some((p, i) => i && others.some(b => segHits(r.pts[i - 1], p, b, -2)));

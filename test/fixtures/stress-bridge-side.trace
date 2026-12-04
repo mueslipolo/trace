@@ -1,0 +1,29 @@
+# from the stress gallery (bridge-side, 4): a link from a bridge rerouted on top of another left on a zone's border
+# (the router's second search may start from a free place on that side)
+direction down
+client: Client
+frame front "front network" [blue] {
+  api: api
+}
+frame back "back network" [green] {
+  row {
+    store pg [bridge]: postgres
+    store s3 [bridge]: s3 | forwarder
+  }
+  workers: workers
+}
+frame obs "monitoring" [grey side] {
+  m1: monitor 1
+  m2: monitor 2
+  m3: monitor 3
+  m4: monitor 4
+}
+client -> api
+api -> pg
+api -> s3
+pg <- workers
+s3 <- workers
+s3 -> m1
+s3 -> m2
+m3 -> s3
+s3 -> m4

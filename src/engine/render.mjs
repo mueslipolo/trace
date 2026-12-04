@@ -182,7 +182,11 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
       for (const i of [0, r.pts.length - 1]) {
         const p = r.pts[i];
         if (p.x < j.x - 1.5 || p.x > j.x + j.w + 1.5 || p.y < j.y - 1.5 || p.y > j.y + j.h + 1.5) continue;
-        if (v) p.x = c; else p.y = c;
+        // (a link that leaves the bar along it, from one of its ends, moves with its end as far as it runs straight,
+        // so its first stretch stays straight)
+        const k = v ? 'x' : 'y', was = p[k], dir = i ? -1 : 1;
+        for (let m = i + dir; m >= 0 && m < r.pts.length && Math.abs(r.pts[m][k] - was) < 0.5; m += dir) r.pts[m][k] = c;
+        p[k] = c;
         meets.push(v ? p.y : p.x);
       }
     }

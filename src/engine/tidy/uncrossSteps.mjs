@@ -24,8 +24,9 @@ function uncrossSteps(rm) {
     const A = a.A, ca = a.q[1][A], cb = b.q[1][A];
     const move = (q, c) => q.map((p, k) => k === 1 || k === 2 ? { ...p, [A]: c } : { ...p });
     const na = move(a.q, cb), nb = move(b.q, ca);
-    // the legs must keep their direction (the new step between each link's two ends)
-    const okDir = (q, n) => Math.sign(n[1][A] - n[0][A]) === Math.sign(q[1][A] - q[0][A]) && Math.sign(n[3][A] - n[2][A]) === Math.sign(q[3][A] - q[2][A]) && Math.abs(n[1][A] - n[0][A]) >= 8 && Math.abs(n[3][A] - n[2][A]) >= 8;
+    // the legs must keep their direction (the new step between each link's two ends), and run at least 10px from their
+    // boxes before they turn, as every link does (drawingFaults; fuzz seed 255)
+    const okDir = (q, n) => Math.sign(n[1][A] - n[0][A]) === Math.sign(q[1][A] - q[0][A]) && Math.sign(n[3][A] - n[2][A]) === Math.sign(q[3][A] - q[2][A]) && Math.abs(n[1][A] - n[0][A]) >= 10 && Math.abs(n[3][A] - n[2][A]) >= 10;
     if (!okDir(a.q, na) || !okDir(b.q, nb) || cross(na, nb) !== 0 || hitsNode(na, a.r) || hitsNode(nb, b.r)) continue;
     // and add no crossing with the other links
     const others = rm.edges.filter(o => o !== a.r && o !== b.r && o.pts);

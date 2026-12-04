@@ -1,0 +1,38 @@
+# a hub whose sides are crowded with ends (the stress gallery's in-and-out, smaller): a link to be routed again found no
+# place to arrive, both quarters of each side being taken, and stayed on top of another (the middle of the widest gap)
+direction down
+hub: Message hub
+p1: Producer 1
+p2: Producer 2
+p3: Producer 3
+c1: Consumer 1
+c2: Consumer 2
+c3: Consumer 3
+c4: Consumer 4
+c5: Consumer 5
+c6: Consumer 6
+c7: Consumer 7
+c8: Consumer 8
+c9: Consumer 9
+c10: Consumer 10
+c11: Consumer 11
+p1 -> hub
+p2 -> hub
+p3 -> hub
+hub -> c1
+hub -> c2
+hub -> c3
+hub -> c4
+hub -> c5
+hub -> c6
+hub -> c7
+hub -> c8
+hub -> c9
+hub -> c10
+hub -> c11
+c1 -> hub : ack
+c3 -> hub : ack
+c5 -> hub : ack
+c7 -> hub : ack
+c9 -> hub : ack
+c11 -> hub : ack

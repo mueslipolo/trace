@@ -1,0 +1,92 @@
+# from the stress gallery (mix-network, 6): a link leaving where another arrives ran back over it; and a concentrator's
+# trunk leaving the bar along it, from its end, slanted when its end was put on the bar's middle line
+direction down
+row {
+  pill users [user]: Customers
+  pill partners [handshake]: Partners
+}
+frame dmz "DMZ" [orange] {
+  fw1 [bridge span firewall]: Edge firewall
+  row {
+    px1: proxy 1
+    px2: proxy 2
+    px3: proxy 3
+    px4: proxy 4
+    px5: proxy 5
+    px6: proxy 6
+  }
+}
+frame app "services" [blue] {
+  fw2 [bridge span firewall]: Internal firewall
+  row {
+    svc1: service 1
+    svc2: service 2
+    svc3: service 3
+    svc4: service 4
+    svc5: service 5
+    svc6: service 6
+  }
+}
+frame data "data" [purple] {
+  row {
+    store db1: store 1
+    store db2: store 2
+    store db3: store 3
+    store db4: store 4
+    store db5: store 5
+    store db6: store 6
+  }
+}
+frame obs "observability" [green side] {
+  otel: collector
+  siem: SIEM
+}
+rail mgmt "management" [left] {
+  bastion: bastion
+}
+users -> fw1 : 443/tcp
+partners -> fw1 : 8443/tcp, mTLS
+fw1 -> px1 : 443/tcp
+fw1 -> px2 : 443/tcp
+fw1 -> px3 : 443/tcp
+fw1 -> px4 : 443/tcp
+fw1 -> px5 : 443/tcp
+fw1 -> px6 : 443/tcp
+px1 -> fw2
+px2 -> fw2
+px3 -> fw2
+px4 -> fw2
+px5 -> fw2
+px6 -> fw2
+fw2 -> svc1 : 8080/tcp
+fw2 -> svc2 : 8080/tcp
+fw2 -> svc3 : 8080/tcp
+fw2 -> svc4 : 8080/tcp
+fw2 -> svc5 : 8080/tcp
+fw2 -> svc6 : 8080/tcp
+svc1 -> db1 : 5432/tcp
+svc2 -> db2 : 5432/tcp
+svc3 -> db3 : 5432/tcp
+svc4 -> db4 : 5432/tcp
+svc5 -> db5 : 5432/tcp
+svc6 -> db6 : 5432/tcp
+svc1 -> svc2 : grpc
+svc2 -> svc3 : grpc
+svc3 -> svc4 : grpc
+svc4 -> svc5 : grpc
+svc5 -> svc6 : grpc
+fw1 --> otel : logs
+fw2 --> otel : logs
+svc1 --> otel : logs
+svc2 --> otel : logs
+svc3 --> otel : logs
+svc4 --> otel : logs
+svc5 --> otel : logs
+svc6 --> otel : logs
+otel -> siem
+bastion --> svc1
+bastion --> svc2
+bastion --> svc3
+bastion --> svc4
+bastion --> svc5
+bastion --> svc6

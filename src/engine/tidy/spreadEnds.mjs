@@ -31,10 +31,13 @@ function spreadEnds(rm, gap0 = 20) {
         if (!c.length) continue;
         if (r.merged && n.id === r.mergeHub && !r.mergeRep) break;
         const side = c[0][0], pos = c[0][3];
-        // the stretch leaving the node must run across the side, and a stretch before it must exist
+        // the stretch leaving the node must run across the side, and a stretch before it must exist and run along the
+        // side, so both stay straight as they slide (ELK can hand over one a fraction of a pixel off, at a zone border
+        // its link crosses: slid, it would slant by the whole slide; fuzz seed 215)
         const nx = q[end ? i - 1 : i + 1], nn = q[end ? i - 2 : i + 2];
         const across = (side === 'top' || side === 'bottom') ? eq(p.x, nx.x) : eq(p.y, nx.y);
-        ends.push({ r, n, side, pos, i, nx, nn, movable: !!(across && nn) && !r.merged, end });
+        const along = !!nn && ((side === 'top' || side === 'bottom') ? eq(nx.y, nn.y) : eq(nx.x, nn.x));
+        ends.push({ r, n, side, pos, i, nx, nn, movable: across && along && !r.merged, end });
         break;
       }
     }

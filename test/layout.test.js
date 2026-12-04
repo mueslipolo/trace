@@ -246,3 +246,27 @@ test('every merged line is unbroken: each end of a drawn line touches a box, a z
   }
   assert.deepStrictEqual(bad, []);
 });
+
+test('crowded drawings from the stress gallery keep their links apart and straight (test/fixtures/stress-*.trace)', async () => {
+  // (a link rerouted where the router's grid had one free line, or set off from where another link leaves or arrives,
+  // or found no place to arrive on a side crowded with ends; a concentrator's trunk leaving its bar along it)
+  const ov = (a, b, c, d) => {
+    if (Math.abs(a.y - b.y) < 0.5 && Math.abs(c.y - d.y) < 0.5) return Math.abs(a.y - c.y) < 7 && Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) > 8;
+    if (Math.abs(a.x - b.x) < 0.5 && Math.abs(c.x - d.x) < 0.5) return Math.abs(a.x - c.x) < 7 && Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)) > 8;
+    return false;
+  };
+  const bad = [];
+  for (const f of fs.readdirSync(path.join(root, 'test/fixtures')).filter(n => /^stress-.*\.trace$/.test(n))) {
+    const file = 'test/fixtures/' + f, res = await compileFile(file);
+    const E = res.rm.edges.filter(r => r.pts && !r.e.rail && !r.e.lifeline && !r.e.divider);
+    for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) {
+      const A = E[i], B = E[j];
+      if (A.merged && B.merged && A.mergeHub === B.mergeHub) continue;
+      if ((A.e.a === B.e.a && A.e.b === B.e.b) || (A.e.a === B.e.b && A.e.b === B.e.a)) continue;
+      if (A.pts.some((p, a) => a && B.pts.some((q, b) => b && ov(A.pts[a - 1], p, B.pts[b - 1], q)))) bad.push(`${file}: ${A.e.a}->${A.e.b} on ${B.e.a}->${B.e.b}`);
+    }
+    for (const r of E) if (!r.bez && r.pts.some((p, i) => i && !(Math.abs(p.x - r.pts[i - 1].x) < 0.5 || Math.abs(p.y - r.pts[i - 1].y) < 0.5))) bad.push(`${file}: ${r.e.a}->${r.e.b} slanted`);
+    for (const s of endsOnBorder(res)) bad.push(`${file}: ${s}`);
+  }
+  assert.deepStrictEqual(bad, []);
+});

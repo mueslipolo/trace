@@ -1,0 +1,43 @@
+# found by tools/fuzz.js, seed 215: a link leaving nested zones (compound layout) came back from ELK half a pixel off
+# at a zone's border, and spreadEnds slid its end with the stretch before that point: slanted by the whole slide
+import1: import
+ship2: ship
+proxy4: proxy | Redis 7
+state login5: login | Redis 7
+worker11: worker
+web14: web | cron, nightly
+frame zone0 "queue zone" [blue] {
+  mail8: mail
+  engine backup10: backup
+  stock13: stock
+}
+frame zone1 "orders zone" [blue] {
+  box cache7: cache
+  frame zone2 "web zone" [blue] {
+    frame zone3 "catalog zone" [purple] {
+      store search0: search | Postgres 16
+      auth3: auth
+      pill metrics6: metrics
+      engine cart9: cart | two replicas
+      export12: export
+    }
+  }
+}
+search0 -> import1 : gRPC 50051/tcp
+search0 ==> ship2 : eth0 | 443/tcp | eth1 [muted]
+search0 -- auth3 : 5432/tcp
+auth3 <-> proxy4 : 443/tcp [label-end]
+auth3 -> login5 : 80/tcp
+proxy4 <-> metrics6 : 22/tcp [muted]
+auth3 -> cache7
+metrics6 ==> mail8 : [label-end]
+cache7 -> cart9 : 514/udp
+import1 -x backup10
+cart9 -> worker11 : gRPC 50051/tcp
+metrics6 -> export12
+cart9 <-> stock13
+cart9 <- web14 : 6379/tcp
+export12 -> mail8 : 514/udp
+login5 -> cache7
+cache7 --> metrics6 : 9092/tcp [bad]
+

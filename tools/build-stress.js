@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const ELK = require('elkjs/lib/elk.bundled.js');
-const { compile, drawingCost } = require('../src/trace.js');
+const { compile, drawingCost, drawingFaults } = require('../src/trace.js');
 const { measure } = require('./measure.js');
 const { measureOne } = require('./metrics.js');
 const { endsOnBorder } = require('../test/helpers.js');
@@ -119,7 +119,7 @@ const SCENARIOS = [...MIXED,
 // the faults counted in each cell; any of them marks the cell
 const FAULTS = [
   ['crash', 'cannot be drawn'], ['through', 'link through a box'], ['nodeOverlap', 'boxes on top of each other'], ['frameCover', 'zone over a box not its own'],
-  ['outside', 'box outside its own zone'], ['overlap', 'links on top of each other'], ['labels', 'label crossed by a link'], ['onBorder', 'link leaving a box on a zone border'],
+  ['outside', 'box outside its own zone'], ['overlap', 'links on top of each other'], ['labels', 'label crossed by a link'], ['onBorder', 'link leaving a box on a zone border'], ['slanted', 'slanted link'],
   ['undone', 'tidy-up step undone'],
 ];
 
@@ -141,6 +141,7 @@ async function cell(src) {
     const m = measureOne(res);
     m.outside = outsideOwnZone(res.rm);
     m.onBorder = endsOnBorder(res).length;
+    m.slanted = drawingFaults(res.rm).slanted;
     m.undone = (res.rm.undone || []).length;
     return { m, cost: drawingCost(res.rm), svg: res.standalone(), undone: res.rm.undone || [], ms: Date.now() - t0, src, boxes: res.rm.nodes.filter(n => n.x !== undefined && n.kind !== 'junction').length };
   } catch (e) { return { m: { crash: 1 }, error: String(e.message || e).slice(0, 200), src }; }

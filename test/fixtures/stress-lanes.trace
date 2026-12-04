@@ -1,0 +1,66 @@
+# from the stress gallery (mix-platform, 9): three links rerouted round blocked boxes found one free line between the
+# zones and all took it, on top of each other (the router searches again with lanes beside the other links)
+direction right
+pill dev [user]: Developer
+git: Git repository
+frame cluster "Kubernetes cluster" [blue] {
+  ingress: ingress
+  frame ns1 "namespace 1" [green] {
+    ns1s1: app 1.1
+    ns1s2: app 1.2
+    ns1s3: app 1.3
+  }
+  frame ns2 "namespace 2" [orange] {
+    ns2s1: app 2.1
+    ns2s2: app 2.2
+    ns2s3: app 2.3
+  }
+  frame ns3 "namespace 3" [purple] {
+    ns3s1: app 3.1
+    ns3s2: app 3.2
+    ns3s3: app 3.3
+  }
+}
+frame ext "external services" [grey] {
+  engine ext1: SaaS 1
+  engine ext2: SaaS 2
+  engine ext3: SaaS 3
+  engine ext4: SaaS 4
+  engine ext5: SaaS 5
+}
+ask gate: checks green?
+idp: Identity provider
+kafka: Kafka
+dev -> git : push
+git -> gate : webhook
+gate -> ingress [ok] : yes, deploy
+gate -> dev [bad] : no, notify the author
+ingress -> ns1s1
+ingress -> ns1s2
+ingress -> ns1s3
+ingress -> ns2s1
+ingress -> ns2s2
+ingress -> ns2s3
+ingress -> ns3s1
+ingress -> ns3s2
+ingress -> ns3s3
+ns1s1 -> idp : validate token
+ns1s2 -> idp : validate token
+ns1s3 -> idp : validate token
+ns2s1 -> idp : validate token
+ns2s2 -> idp : validate token
+ns2s3 -> idp : validate token
+ns3s1 -> idp : validate token
+ns3s2 -> idp : validate token
+ns3s3 -> idp : validate token
+ns1s1 -> kafka : publish events of app 1
+ns1s3 -> kafka : publish events of app 1
+ns2s1 -> kafka : publish events of app 2
+ns2s3 -> kafka : publish events of app 2
+ns3s1 -> kafka : publish events of app 3
+ns3s3 -> kafka : publish events of app 3
+ns1s1 -> ext1 : 443/tcp, an API call with a long description
+ns1s2 -> ext2 : 443/tcp, an API call with a long description
+ns1s3 -> ext3 : 443/tcp, an API call with a long description
+ns1s1 -> ext4 : 443/tcp, an API call with a long description
+ns1s2 -> ext5 : 443/tcp, an API call with a long description
