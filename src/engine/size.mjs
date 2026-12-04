@@ -114,6 +114,7 @@ function sizeTable(n, measure) {
   n.h = even(n.headH + n.cols.length * n.rowH + (n.cols.length ? 6 : 0) + n.footH);
   n.ports = [];
 }
+const SCREEN_BAR = 12;
 function sizeNode(n, measure) {
   if (n.kind === 'table') return sizeTable(n, measure);
   if (n.kind === 'start') { n.w = 18; n.h = 18; n.nameLines = []; n.noteLines = []; return; }
@@ -146,6 +147,8 @@ function sizeNode(n, measure) {
   n.w = even(Math.max(72, Math.max(tw, tw2) + 2 * padX + slot + n.markW));
   n.h = even(Math.max(36, n.textH + 16 + ((n.iconMarkup || n.logoMain) && n.iconTop ? ICON_SIZE + 4 : 0)));
   if (n.kind === 'final') { n.w += 8; n.h += 8; }
+  // a screen: a window's bar over the text
+  if (n.kind === 'screen') n.h += SCREEN_BAR;
 }
 
 function sizeLabel(text, measure) {
@@ -153,4 +156,4 @@ function sizeLabel(text, measure) {
   const lines = wrap(text, FONT_NOTE, 150, measure, true);
   return { lines, w: Math.ceil(Math.max(...lines.map(l => measure(l, FONT_NOTE)))) + 6, h: lines.length * 13 + 2 };
 }
-export { FONT_CAP, FONT_CK, FONT_CV, FONT_HEAD, FONT_NAME, FONT_NOTE, FONT_TITLE, layoutNotes, sizeLabel, sizeNode, wrap };
+export { SCREEN_BAR, FONT_CAP, FONT_CK, FONT_CV, FONT_HEAD, FONT_NAME, FONT_NOTE, FONT_TITLE, layoutNotes, sizeLabel, sizeNode, wrap };

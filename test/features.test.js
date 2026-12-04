@@ -1401,3 +1401,65 @@ test('a tree’s bars part as railway switches: a joint at the stem’s foot and
   assert.ok(at(boss[A] + boss[S] / 2));
   assert.deepStrictEqual(looseEnds(res), []);
 });
+
+// ---- user journeys and lanes (the owner's design A, December 2026)
+const JOURNEY = fs.readFileSync(path.join(root, 'examples/features/journey.after.trace'), 'utf8');
+
+test('journey: steps numbered in reading order, the main path first; a link back is not followed', () => {
+  const m = parse(JOURNEY);
+  assert.deepStrictEqual(m.errors, []);
+  const num = id => m.nodes.get(id).step;
+  assert.deepStrictEqual(['e01', 'e02', 'controle', 'complet', 'examen', 'e05'].map(num), [1, 2, 3, 4, 5, 6]);
+  assert.strictEqual(num('s'), undefined);
+  assert.strictEqual(num('fin'), undefined);
+  // a step reached only after a branch that rejoins comes before the step it rejoins; [no-number] has none
+  const m2 = parse('journey\nlane a "A" {\n  start s\n  x\n  y\n  w [no-number]\n  end z\n}\ns ==> x ==> z\nx --> y\ny --> z\nx --> w');
+  assert.deepStrictEqual(m2.errors, []);
+  assert.deepStrictEqual(['x', 'y'].map(id => m2.nodes.get(id).step), [1, 2]);
+  assert.strictEqual(m2.nodes.get('w').step, undefined);
+  // without the journey line, lanes number nothing
+  assert.strictEqual(parse(JOURNEY.replace(/^journey\n/, '')).nodes.get('e01').step, undefined);
+});
+
+test('lanes: errors say what to write', () => {
+  const err = src => { const m = parse(src); return m.errors[0] || null; };
+  let e = err('lane a "A" {\n  x\n}\ny\nx -> y');
+  assert.match(e.msg, /every step goes in a lane: put "y" in one/);
+  assert.strictEqual(e.line, 4);
+  e = err('frame f {\n  lane a "A" {\n    x\n  }\n}');
+  assert.match(e.msg, /top level/);
+  e = err('lane a "A" {\n  frame f {\n    x\n  }\n}');
+  assert.match(e.msg, /A lane holds steps only/);
+  e = err('lane a "A" {\n  x\n}\nlane b "B" {\n  y\n}\nx -> b');
+  assert.match(e.msg, /"b" is a lane/);
+  e = err('lane a "A" [side] {\n  x\n}');
+  assert.match(e.msg, /Unknown tag "side"/);
+  assert.strictEqual(parse('lane a "A" {\n  screen x\n  system y\n}\nx -> y').nodes.get('y').kind, 'engine');
+});
+
+for (const dir of ['right', 'down']) test(`lanes (${dir}): each step in its own lane's band, the lanes the whole length, in the order written, the flow in reading order`, async () => {
+  const res = await compile(JOURNEY.replace(/^journey\n/, `journey\ndirection ${dir}\n`), measure, ELK, {});
+  assert.deepStrictEqual(res.errors, []);
+  const rm = res.rm, flowH = dir === 'right';
+  const C = flowH ? 'y' : 'x', SC = flowH ? 'h' : 'w', A = flowH ? 'x' : 'y', SA = flowH ? 'w' : 'h';
+  const lanes = ['usager', 'portail', 'greffe'].map(id => frameBox(res, id));
+  for (let i = 1; i < lanes.length; i++) assert.ok(lanes[i][C] >= lanes[i - 1][C] + lanes[i - 1][SC], 'the lanes one after the other, in the order written');
+  for (const l of lanes) assert.ok(Math.abs(l[SA] - lanes[0][SA]) < 0.5 && Math.abs(l[A] - lanes[0][A]) < 0.5, 'every lane the same length');
+  for (const n of rm.nodes) {
+    const own = lanes.find(l => l.f === n.parent);
+    assert.ok(own && n[C] >= own[C] && n[C] + n[SC] <= own[C] + own[SC], `${n.id} inside its lane`);
+    for (const l of lanes) if (l !== own) assert.ok(n[C] + n[SC] <= l[C] || n[C] >= l[C] + l[SC], `${n.id} outside the lane ${l.f.id}`);
+  }
+  const at = id => rm.nodes.find(n => n.id === id);
+  const order = ['s', 'e01', 'e02', 'controle', 'complet', 'examen', 'e05', 'fin'].map(at);
+  for (let i = 1; i < order.length; i++) assert.ok(order[i][A] > order[i - 1][A], `${order[i].id} after ${order[i - 1].id}`);
+  // a lane's steps that stand alone in their layer are level, so the links between them run straight (within the
+  // pixel slideToStraighten may move one by)
+  const mid = n => n[C] + n[SC] / 2;
+  assert.ok(Math.abs(mid(at('e01')) - mid(at('e02'))) < 1.5);
+  assert.deepStrictEqual(rm.undone || [], []);
+  // drawn: the lanes' titles, the numbers, the screens' bars
+  assert.strictEqual((res.svg.match(/<g class="step">/g) || []).length, 6);
+  assert.strictEqual((res.svg.match(/class="sbar"/g) || []).length, 3);
+  assert.match(res.svg, />Portail<\/text>/);
+});

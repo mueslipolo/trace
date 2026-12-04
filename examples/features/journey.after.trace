@@ -1,0 +1,24 @@
+journey
+title "Dépôt d'une demande d'attestation"
+lane usager "Usager" [green] {
+  start s
+  screen e01: Accueil | E01
+  screen e02: Formulaire | E02 · identité, pièces
+  screen e05: Décision | E05 · par courriel
+  end fin
+}
+lane portail "Portail" [blue] {
+  system controle: Contrôle des pièces | automatique
+  ask complet: Complet ?
+}
+lane greffe "Greffe" [orange] {
+  examen: Examen du dossier | greffier·ère, 5 jours
+}
+s ==> e01
+e01 ==> e02 : Commencer
+e02 ==> controle : Envoyer
+controle ==> complet
+complet ==> examen : oui
+complet --> e02 : non, pièce manquante
+examen ==> e05 : décision rendue
+e05 ==> fin

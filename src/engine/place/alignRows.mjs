@@ -146,7 +146,8 @@ function alignRows(rm, model, HIER) {
     };
     const byParent = new Map();
     for (const F of model.frames.values()) {
-      if (F.side || F.id.startsWith('_')) continue;
+      // (a lane runs the whole length of the drawing: its steps stand where ELK put them along the flow)
+      if (F.side || F.swim || F.id.startsWith('_')) continue;
       const b = boxOf(F);
       if (!b) continue;
       if (!byParent.has(F.parent)) byParent.set(F.parent, []);

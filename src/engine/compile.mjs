@@ -65,7 +65,7 @@ async function compile(src, measure, ELK, opts) {
   // room is shared on both sides instead of left on one, and straight links count for less (the owner, December
   // 2026). The whole drawing is made both ways, as the tidy-up after ELK often decides which reads better. A tree is
   // always placed so; a flowchart (decisions) keeps its straight main path; a tuned placement is the author's.
-  if (!off.includes('balance') && !env.TRACE_NOBALANCE && model.mode !== 'sequence' && !isTree(model) && !(model.tuned && model.tuned.place) && ![...model.nodes.values()].some(n => n.kind === 'ask')) {
+  if (!off.includes('balance') && !env.TRACE_NOBALANCE && model.mode !== 'sequence' && !isTree(model) && !model.swim && !(model.tuned && model.tuned.place) && ![...model.nodes.values()].some(n => n.kind === 'ask')) {
     const alt = parse(src);
     alt.balanced = true;
     await prepare(alt);

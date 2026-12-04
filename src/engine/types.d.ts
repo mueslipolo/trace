@@ -16,7 +16,7 @@ declare global {
 
 // ---- the model: the diagram as written ------------------------------------------------------------------------
 export interface Item { type: 'node' | 'frame' | 'group' | 'lane' | string; id?: string; parent?: Container | null; items?: Item[]; line?: number }
-export interface Container extends Item { items: Item[]; title?: string; tags?: string[]; kind?: string }
+export interface Container extends Item { items: Item[]; title?: string; tags?: string[]; kind?: string; swim?: boolean }
 
 /** A box, as declared (kind, text, tags), then sized (w, h) and, in a drawing, placed (x, y). */
 export interface ModelNode extends Item {
@@ -43,7 +43,9 @@ export interface ModelEdge {
 }
 
 /** A zone, as written: its title, colour tags and what it holds. */
-export interface ModelFrame extends Container { type: 'frame'; id: string; title: string; tags: string[]; line: number; textW?: number; titleW?: number; side?: string; spanSide?: boolean; logo?: string }
+export interface ModelFrame extends Container { type: 'frame'; id: string; title: string; tags: string[]; line: number; textW?: number; titleW?: number; side?: string; spanSide?: boolean; logo?: string;
+  /** a lane (swimlane): a band the whole length of the diagram */
+  swim?: boolean }
 
 export interface Model {
   mode: 'flow' | 'sequence' | string; direction: string; directionSet?: number; spacing: number; gather: number;
@@ -51,6 +53,8 @@ export interface Model {
   nodes: Map<string, ModelNode>; frames: Map<string, ModelFrame>; rails: Map<string, any>; groups: any[]; edges: ModelEdge[]; root: Container;
   keys: any[]; marks: any[]; aligns: any[]; sameSize: any[]; events: any[]; parseNotes: any[]; annotations: any[]; noteStyle: string;
   errors: TraceError[]; tuned?: any; tree?: number; treeShape?: boolean;
+  /** a journey line (its line number): the steps numbered; swim: the diagram has lanes */
+  journey?: number; swim?: boolean;
   [more: string]: any;
 }
 

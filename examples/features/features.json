@@ -420,6 +420,20 @@
     "wide": false
   },
   {
+    "id": "journey",
+    "title": "User journeys and lanes",
+    "group": "Other diagram types",
+    "does": "`lane id \"Title\" [colour] { ... }` draws a band the whole length of the diagram for one actor (the user, a portal, a back office), the lanes in the order written and the flow running across them: every step goes in a lane. A `journey` line numbers the steps in the order a reader follows them (from the start, the main path `==>` first), so a specification can refer to them; `[no-number]` leaves one out. `screen` is a step on a screen (a box with a window's bar), `system` the grey box of an automatic step.",
+    "effect": "ELK orders and places the whole flow at once, then each step is put in its lane's band, level with the other steps of its lane, and ELK routes the links. A link back to an earlier step (a loop) is the one drawn going back.",
+    "beforeLabel": "Zones",
+    "afterLabel": "journey, lanes",
+    "beforeOff": [],
+    "afterOff": [],
+    "syntax": "journey\nlane usager \"Usager\" [green] {\n  screen e01: Accueil | E01\n}\nlane portail \"Portail\" [blue] {\n  system controle: Contrôle des pièces\n}\ne01 ==> controle : Envoyer",
+    "use": "A user journey (\"parcours utilisateur\") in a functional specification: who does what, in what order, on which screen. Lanes alone, without the journey line, for any process across teams.",
+    "wide": true
+  },
+  {
     "id": "bus",
     "title": "Merged links",
     "group": "Automatic",

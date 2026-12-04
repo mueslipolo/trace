@@ -115,6 +115,8 @@ function parse(src) {
       return;
     }
     if (/^sequence$/i.test(line)) { model.mode = 'sequence'; return; }
+    // journey: a user journey ("parcours utilisateur"), its steps numbered in the order of the main path
+    if (/^journey$/i.test(line)) { model.journey = ln; return; }
     // tree: draw the hierarchy as an org chart (each parent centred over its children; stem, bar and drops)
     if (/^tree$/i.test(line)) { model.tree = ln || true; return; }
     if ((m = line.match(/^note\s+(over|left\s+of|right\s+of)\s+([^:]+?)\s*:\s*(.+)$/i))) {
@@ -242,7 +244,7 @@ function parse(src) {
       const shape = rest.trim();
       const ok = KINDS.has(shape) || ['->', '-->', '--', 'frame'].includes(shape);
       if (!ok) throw new TraceError(`A key shows a shape (${[...KINDS].join(', ')}, frame) or an arrow (->, -->)`);
-      model.keys.push({ shape, tags, text: m[1].slice(c + 1).trim(), line: ln });
+      model.keys.push({ shape: shape === 'system' ? 'engine' : shape, tags, text: m[1].slice(c + 1).trim(), line: ln });
       return;
     }
     if (line.endsWith('{')) {
@@ -280,8 +282,8 @@ function parse(src) {
         return;
       }
       if (model.mode === 'sequence') throw new TraceError('A sequence diagram has no frames, rows or columns: group messages with loop, alt, opt or par');
-      const hm = head.match(/^(frame|column|row|rail)\b\s*(.*)$/i);
-      if (!hm) throw new TraceError('Only frame, column, row and rail open a block with {');
+      const hm = head.match(/^(frame|column|row|rail|lane)\b\s*(.*)$/i);
+      if (!hm) throw new TraceError('Only frame, column, row, rail and lane open a block with {');
       const kind = hm[1].toLowerCase();
       const parent = cur();
       if (parent.type === 'rail') throw new TraceError('A rail holds nodes only: they are what its links feed into');
@@ -309,6 +311,8 @@ function parse(src) {
         stack.push(rl);
         return;
       }
+      if (kind === 'lane' && (parent.type !== 'root')) throw new TraceError('A lane runs the whole length of the diagram: put it at the top level, outside every frame, row and column');
+      if (parent.type === 'frame' && parent.swim) throw new TraceError(`A lane holds steps only: put the ${kind} outside the lane "${parent.id}"`);
       if (parent.type === 'group') {
         // a row or column that holds frames or other blocks is a lane: it places them side by side or
         // one above the other, and draws nothing itself
@@ -316,8 +320,8 @@ function parse(src) {
         parent.type = 'lane';
         model.groups.splice(model.groups.indexOf(parent), 1);
       }
-      if (kind === 'frame') {
-        let { rest, tags } = takeTags(hm[2], FRAME_TAG_SET, 'frame');
+      if (kind === 'frame' || kind === 'lane') {
+        let { rest, tags } = takeTags(hm[2], kind === 'lane' ? FRAME_TAGS : FRAME_TAG_SET, kind);
         let title = '';
         let qm = rest.match(/"([^"]*)"\s*$/);
         if (qm) { title = qm[1]; rest = rest.slice(0, qm.index).trim(); }
@@ -344,6 +348,8 @@ function parse(src) {
         // a title written "" means none; no title written shows the name
         const f = { type: 'frame', id, title: qm ? title : (id.startsWith('_') ? '' : id), tags, items: [], parent, line: ln };
         if (flogo) f.logo = flogo;
+        // a lane: a band the whole length of the diagram, one per actor, the flow running across the lanes
+        if (kind === 'lane') f.swim = true;
         model.frames.set(id, f);
         parent.items.push(f);
         stack.push(f);
@@ -418,7 +424,7 @@ function parse(src) {
       n = { type: 'node', id, kind: 'box', name: id, note: '', tags: [], parent: null, line: ln };
       model.nodes.set(id, n);
     }
-    if (kind) n.kind = kind === 'end' ? 'final' : kind;
+    if (kind) n.kind = kind === 'end' ? 'final' : kind === 'system' ? 'engine' : kind;
     if (label !== null) Object.assign(n, splitLabel(label));
     n.tags = [...new Set(n.tags.concat(tags))];
     if (icon) n.icon = icon;
@@ -449,7 +455,7 @@ function parse(src) {
   if (inTitleBlock) model.errors.push({ line: src.split('\n').findIndex(l => /^\s*title-block\b[^{]*\{\s*$/i.test(l)) + 1, msg: 'The title-block is never closed with }' });
   if (stack.length > 1) {
     const open = stack[stack.length - 1];
-    model.errors.push({ line: open.line, msg: `This ${open.type === 'frame' ? 'frame' : open.axis === 'v' ? 'column' : 'row'} is never closed with }` });
+    model.errors.push({ line: open.line, msg: `This ${open.swim ? 'lane' : open.type === 'frame' ? 'frame' : open.axis === 'v' ? 'column' : 'row'} is never closed with }` });
   }
   // orders.user_id: a column of a table. Reading a link made a node of that name; turn it back into
   // the table and the column.
@@ -511,10 +517,78 @@ function parse(src) {
     mk.rest = model.edges.filter(e => e.a === mk.id || e.b === mk.id).length;
     t.markTarget = mk;
   }
+  if (!model.errors.length) swimlanes(model);
   if (!model.errors.length) desugarSides(model);
+  if (!model.errors.length && model.journey) numberSteps(model);
   return model;
 }
 
+
+// ---------------------------------------------------------------- lanes and journeys
+// Lanes (swimlanes): one band per actor, the whole length of the diagram, in the order written, the flow running
+// across them. Every step goes in a lane, and a lane holds steps only.
+function swimlanes(model) {
+  const lanes = [...model.frames.values()].filter(f => f.swim);
+  if (!lanes.length) return;
+  model.swim = true;
+  if (model.mode === 'sequence') { model.errors.push({ line: lanes[0].line, msg: 'A sequence diagram has its participants side by side already: lanes go in a flow diagram' }); return; }
+  for (const it of model.root.items) {
+    if (it.type === 'frame' && it.swim) continue;
+    if (it.type === 'rail') continue;
+    const where = it.type === 'node' ? (it.line || (model.edges.find(e => e.a === it.id || e.b === it.id) || {}).line) : it.line;
+    const what = it.type === 'node' ? `"${it.id}"` : it.type === 'frame' ? `the frame "${it.id}"` : `this ${it.axis === 'v' ? 'column' : 'row'}`;
+    model.errors.push({ line: where, msg: `With lanes, every step goes in a lane: put ${what} in one (lane usager "Usager" { ${it.type === 'node' ? it.id : '...'} })` });
+    return;
+  }
+  for (const l of lanes) for (const it of l.items) if (it.type !== 'node') { model.errors.push({ line: it.line || l.line, msg: `A lane holds steps only: put the ${it.type === 'frame' ? 'frame' : 'row or column'} outside the lane "${l.id}"` }); return; }
+  const toLane = model.edges.find(e => (model.frames.has(e.a) && model.frames.get(e.a).swim) || (model.frames.has(e.b) && model.frames.get(e.b).swim));
+  if (toLane) { const z = model.frames.has(toLane.a) ? toLane.a : toLane.b; model.errors.push({ line: toLane.line, msg: `A link goes between steps: "${z}" is a lane. Link one of its steps instead` }); }
+}
+// the order a reader follows a flow in: from its start (or the boxes nothing leads to), the main path (==>) first,
+// then the other links in the order written. A link that closes a loop (back to a step the walk is still inside)
+// goes back; every other link goes forward, so a step comes after every step that leads to it, and of the steps
+// that could come next, the one the walk met first. A journey's steps are numbered in it, and lanes hand it to ELK,
+// so the links that go back are the ones it turns round
+function readingOrder(model) {
+  const flowsTo = new Map();
+  const ordered = [...model.edges.filter(e => e.tags.includes('main')), ...model.edges.filter(e => !e.tags.includes('main'))];
+  for (const e of ordered) {
+    const [a, b] = e.start && !e.end ? [e.b, e.a] : [e.a, e.b];
+    if (a === b) continue;
+    if (!flowsTo.has(a)) flowsTo.set(a, []);
+    flowsTo.get(a).push(b);
+  }
+  const all = [...model.nodes.values()];
+  const into = new Set(model.edges.map(e => e.start && !e.end ? e.a : e.b));
+  const starts = all.filter(n => n.kind === 'start');
+  const roots = starts.length ? starts : all.filter(n => !into.has(n.id));
+  // the walk: the order it meets the steps in, and the links that close a loop
+  const met = new Map(), inside = new Set(), back = new Set();
+  const walk = id => {
+    if (met.has(id) || !model.nodes.has(id)) return;
+    met.set(id, met.size); inside.add(id);
+    for (const b of flowsTo.get(id) || []) { if (inside.has(b)) back.add(id + '>' + b); else walk(b); }
+    inside.delete(id);
+  };
+  for (const r of roots) walk(r.id);
+  for (const n of all) walk(n.id);
+  // then every step after those that lead to it (the links that go back left out)
+  const need = new Map(all.map(n => [n.id, 0]));
+  for (const [a, bs] of flowsTo) for (const b of bs) if (!back.has(a + '>' + b) && need.has(b)) need.set(b, need.get(b) + 1);
+  const ready = all.filter(n => !need.get(n.id)), order = [];
+  while (ready.length) {
+    ready.sort((p, q) => met.get(p.id) - met.get(q.id));
+    const n = ready.shift();
+    order.push(n);
+    for (const b of flowsTo.get(n.id) || []) if (!back.has(n.id + '>' + b) && need.has(b)) { need.set(b, need.get(b) - 1); if (!need.get(b)) ready.push(model.nodes.get(b)); }
+  }
+  return order;
+}
+// a journey's steps numbered in reading order; starts, ends, junctions and steps tagged [no-number] have none
+function numberSteps(model) {
+  let k = 0;
+  for (const n of readingOrder(model)) if (!['start', 'final', 'junction'].includes(n.kind) && !n.tags.includes('no-number')) n.step = ++k;
+}
 
 // ---------------------------------------------------------------- side zones
 // A frame tagged [side] (or [left] [right] [top] [bottom], with [span]) is a zone that stands beside the main
@@ -582,4 +656,4 @@ function desugarSides(model) {
   outer.parent = root;
   root.items = [outer, ...root.items.filter(i => i.type === 'rail')];
 }
-export { parse };
+export { parse, readingOrder };

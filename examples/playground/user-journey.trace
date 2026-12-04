@@ -1,0 +1,34 @@
+# A user journey ("parcours utilisateur"): one lane per actor, the steps numbered as a reader follows them
+journey
+title "Inscription à une formation"
+lane candidat "Candidat·e" [green] {
+  start s
+  screen catalogue: Catalogue | E01
+  screen inscription: Inscription | E02
+  screen paiement: Paiement en ligne | E03
+  screen attente: Liste d'attente | E06
+  screen confirmation: Confirmation | E04 · courriel
+  end fin
+}
+lane systeme "Système" [blue] {
+  system places: Vérifie les places
+  ask reste: Place libre ?
+  system facture: Émet la facture
+}
+lane secretariat "Secrétariat" [purple] {
+  valide: Valide le dossier | 2 jours
+  ask complet: Dossier complet ?
+  relance: Relance le candidat [no-number]
+}
+s ==> catalogue
+catalogue ==> inscription : S'inscrire
+inscription ==> places
+places ==> reste
+reste ==> valide : oui
+reste --> attente : non
+valide ==> complet
+complet ==> facture : oui
+complet --> relance : non
+relance --> inscription : complète
+facture ==> paiement ==> confirmation ==> fin
+attente --> fin

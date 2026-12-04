@@ -1,5 +1,6 @@
 import { ICON_SIZE, LOGO_SMALL, MARK_SIZE } from './assets.mjs';
 import { esc, r1 } from './svg-util.mjs';
+import { SCREEN_BAR } from './size.mjs';
 
 
 // hops: for each stretch of the original points, the x positions where it hops over another link (in the order
@@ -118,6 +119,12 @@ function nodeSVG(n) {
   } else {
     const rx = { store: 8, state: 12, pill: h / 2, ask: h / 2 }[n.kind] ?? 6;
     out.push(`<rect class="${c}" x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="${r1(rx)}"/>`);
+    // a screen: a window's bar across its top, three dots at its right end; the text below it
+    if (n.kind === 'screen') {
+      out.push(`<path class="sbar" d="M${r1(x)} ${r1(y + SCREEN_BAR)}H${r1(x + w)}"/>`);
+      for (const d of [8, 14, 20]) out.push(`<circle class="sdot" cx="${r1(x + w - d)}" cy="${r1(y + SCREEN_BAR / 2)}" r="1.6"/>`);
+      y += SCREEN_BAR; h -= SCREEN_BAR;
+    }
   }
   let cx = r1(x + w / 2);
   let top = y + (h - n.textH) / 2;

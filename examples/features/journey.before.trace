@@ -1,0 +1,23 @@
+title "Dépôt d'une demande d'attestation"
+frame usager "Usager" [green] {
+  start s
+  e01: Accueil | E01
+  e02: Formulaire | E02 · identité, pièces
+  e05: Décision | E05 · par courriel
+  end fin
+}
+frame portail "Portail" [blue] {
+  engine controle: Contrôle des pièces | automatique
+  ask complet: Complet ?
+}
+frame greffe "Greffe" [orange] {
+  examen: Examen du dossier | greffier·ère, 5 jours
+}
+s ==> e01
+e01 ==> e02 : Commencer
+e02 ==> controle : Envoyer
+controle ==> complet
+complet ==> examen : oui
+complet --> e02 : non, pièce manquante
+examen ==> e05 : décision rendue
+e05 ==> fin

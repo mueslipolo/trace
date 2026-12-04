@@ -40,6 +40,8 @@ async function chooseLayout(model, measure, ELK, tidy) {
   // cost: link bends, plus how small the text gets when the drawing is fitted to a page 1100px wide
   const cost = (rm, bends) => bends + 160 * (1 - Math.min(1, 1100 / rm.width));
   const bendsOf = rm => rm.edges.reduce((t, e) => t + Math.max(0, e.pts.length - 2), 0);
+  // lanes (swimlanes) are laid out flat: the whole flow at once, each box then in its lane's band
+  if (model.swim) return layoutOnce(model, measure, ELK, true, false, false, 'MODEL_ORDER');
   const hasLane = (function f(c) { return c.items.some(i => i.type === 'lane' || (i.items && f(i))); })(model.root);
   if (hasLane && !env.TRACE_LAYOUT) {
     // A block is a grid, so its children are placed simply (no sliding to straighten links). When the

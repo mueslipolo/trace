@@ -94,7 +94,7 @@ function sketchSVG(svg) {
   // the numbered notes
   // (a link's markers say how far its heads reach back: as headBack, a main link's 11px, a refused link's cross 15px)
   const reachOf = m => !m ? 0 : /X$/.test(m[1]) ? 15 : /Ms?$/.test(m[1]) ? 11 : 8.6;
-  return svg.replace(/<path class="((?:arrow|tsep|card|nline|nrule)\b[^"]*)" d="([^"]*)"([^>]*)>/g, (all, cls, d, rest) => {
+  return svg.replace(/<path class="((?:arrow|tsep|sbar|card|nline|nrule)\b[^"]*)" d="([^"]*)"([^>]*)>/g, (all, cls, d, rest) => {
     const heads = /^arrow/.test(cls) ? { a: reachOf(/marker-start="url\(#([^)]*)\)"/.exec(rest)), z: reachOf(/marker-end="url\(#([^)]*)\)"/.exec(rest)) } : null;
     return `<path class="${cls}" d="${sketchD(d, handRand(d), 0, heads)}"${rest}>`;
   });

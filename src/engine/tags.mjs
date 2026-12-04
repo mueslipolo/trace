@@ -1,8 +1,11 @@
 // Trace — a small diagram language that draws in the "redrawn docs" style.
 // Parser → model → ELK layout (with hand-stacked column/row groups) → SVG.
 
-const KINDS = new Set(['box', 'store', 'engine', 'state', 'pill', 'ask', 'start', 'final', 'end']);
-const NODE_TAGS = new Set(['ok', 'bad', 'dashed', 'muted', 'span', 'bridge', 'gather', 'join']);   // join: the older name of gather
+// screen: a step on a screen of a user journey (a box with a window's bar); system: the grey engine box, by the name a
+// journey gives it
+const KINDS = new Set(['box', 'store', 'engine', 'state', 'pill', 'ask', 'start', 'final', 'end', 'screen', 'system']);
+// join: the older name of gather; no-number: a step of a journey left without its number
+const NODE_TAGS = new Set(['ok', 'bad', 'dashed', 'muted', 'span', 'bridge', 'gather', 'join', 'no-number']);
 const EDGE_TAGS = new Set(['ok', 'bad', 'dashed', 'muted', 'gather', 'main', 'refused', 'label-start', 'label-end', 'label-above', 'label-below', 'label-left', 'label-right']);
 const CARD_RE = /^(1|n|01|0n)-(1|n|01|0n)$/;
 // the tags a link accepts: the fixed ones, and a cardinality for its two ends (n-1, 1-1, 0n-1, n-01 ...)

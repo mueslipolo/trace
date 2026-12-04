@@ -15,7 +15,7 @@ function roomForTitles(rm) {
   const ov = (a, b, m) => a.x < b.x + b.w + m && b.x - m < a.x + a.w && a.y < b.y + b.h + m && b.y - m < a.y + a.h;
   const labBox = r => labelBox(r);
   for (const fr of rm.frames) {
-    if (!fr.f.title || titleSpot(rm, fr, null, undefined, false)) continue;
+    if (!fr.f.title || fr.lane || titleSpot(rm, fr, null, undefined, false)) continue;
     const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
     // first, a link that drops through the title's strip onto a node in this zone slides along that node's side, far
     // enough that the title fits beside it (its stretch before keeps its height: only where it turns down moves)

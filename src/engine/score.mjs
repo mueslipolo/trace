@@ -13,6 +13,7 @@ function placementHinted(model) {
   // links to table rows reach the rows from the side, so a data model flows right (going down they would all reach
   // the table's top edge)
   if (model.edges.some(e => e.aCol || e.bCol)) return true;
+  if (model.swim) return true;   // lanes, one per actor
   if (model.groups.length || model.aligns.length || model.sameSize.length || model.rails.size) return true;
   if ((function lane(c) { return (c.items || []).some(i => i.type === 'lane' || lane(i)); })(model.root)) return true;   // a row or column of zones
   if (model.edges.some(e => e.start && !e.end)) return true;
@@ -220,7 +221,7 @@ function drawingCost(rm) {
   }
   // a zone title with no place with room round it (in a corner, or turned up the side)
   // (with no place at all it is drawn over the links on its own ground: as dear as a crossing)
-  for (const fr of rm.frames) if (fr.f && fr.f.title && !titleSpot(rm, fr, null, false)) cost += titleSpot(rm, fr) ? 3 : 5;
+  for (const fr of rm.frames) if (fr.f && fr.f.title && !fr.lane && !titleSpot(rm, fr, null, false)) cost += titleSpot(rm, fr) ? 3 : 5;
   // a link written forward (its source declared first) that the drawing runs backward reads against the story as
   // written (the owner, part 2 rule 8): as dear as a link through a box, as both stop the reader
   if (rm.model && rm.model.nodes) {

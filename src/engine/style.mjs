@@ -68,7 +68,7 @@ function baseCSS(p, s) {
     `@media (prefers-reduced-motion:reduce){${s}.nnote *{transition:none}}` +
     `${s}.sheet{fill:none;stroke:${p.soft};stroke-width:1.1}${s}.sheeto{fill:none;stroke:${p.soft};stroke-width:0.6;opacity:.6}${s}.tbcell{fill:${p.panel};stroke:${p.soft};stroke-width:0.8}` +
     `${s}.card{fill:none;stroke:${p.line};stroke-width:1.2}${s}.cardo{fill:${p.panel};stroke:${p.line};stroke-width:1.2}` +
-    `${s}.thead{fill:${p.engine}}${s}.tsep{fill:none;stroke:${p.soft};stroke-width:1}${s}.tframe{fill:none;stroke:${p.line};stroke-width:1.2}` +
+    `${s}.thead{fill:${p.engine}}${s}.tsep{fill:none;stroke:${p.soft};stroke-width:1}${s}.sbar{fill:none;stroke:${p.soft};stroke-width:1}${s}.sdot{fill:${p.soft}}${s}.tframe{fill:none;stroke:${p.line};stroke-width:1.2}` +
     `${s}.tframe.ok{stroke:${p.ok};stroke-width:1.6}${s}.tframe.bad{stroke:${p.bad};stroke-width:1.6}${s}.tframe.muted{stroke:${p.soft}}` +
     `${s}.mk{font-size:9px;font-weight:700;letter-spacing:.03em}${s}.cn{font-size:12px;font-weight:400}${s}.cn.pk{font-weight:700}${s}.ct{font-size:11px}` +
     `${s}.keyf circle{fill:${p.line};stroke:${p.line};stroke-width:1.2}${s}.keyo circle{fill:${p.panel};stroke:${p.line};stroke-width:1.2}${s}.keyf path,${s}.keyo path{fill:none;stroke:${p.line};stroke-width:1.3}` +

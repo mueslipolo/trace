@@ -10,7 +10,7 @@ import { canGrowForTurn, growForTurn, turnedSpot } from '../title-spots.mjs';
 // the other orientation when that gives it one
 /** @param {import('../types').Drawing} rm */
 function sameTitleCorners(rm) {
-  const list = rm.frames.filter(f => f.f.title);
+  const list = rm.frames.filter(f => f.f.title && !f.lane);
   for (const f of list) { delete f.titleCorner; delete f.titleSide; delete f.titleTurn; delete f.titleLevel; delete f.titleEdge; }
   const inside = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
   const depth = f => rm.frames.filter(g => inside(g, f)).length;

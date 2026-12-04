@@ -22,7 +22,15 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     const t = fr.f.tags;
     const color = (t.find(x => PALETTE.light.zones[x === 'gray' ? 'grey' : x]) || 'green').replace('gray', 'grey');
     body.push(`<rect class="zone zone-${color}${t.includes('dashed') ? ' dashed' : ''}" x="${r1(fr.x)}" y="${r1(fr.y)}" width="${r1(fr.w)}" height="${r1(fr.h)}" rx="10"/>`);
-    if (fr.f.title) {
+    if (fr.lane && fr.f.title) {
+      // a lane's title in its header: at its start, level with its middle going right, at its top going down; a title
+      // longer than the header is cut short (the whole title is its tooltip)
+      const room = fr.lane.head - 28, long = (fr.f.titleW || 0) > room + 0.5 && fr.lane.flowH;
+      const n = long ? Math.max(4, Math.floor(fr.f.title.length * room / fr.f.titleW) - 1) : 0;
+      const text = long ? `${esc(fr.f.title.slice(0, n).trimEnd())}…<title>${esc(fr.f.title)}</title>` : esc(fr.f.title);
+      body.push(fr.lane.flowH ? `<text class="ztitle muted" x="${r1(fr.x + 14)}" y="${r1(fr.y + fr.h / 2 + 4)}">${text}</text>`
+        : `<text class="ztitle muted" x="${r1(fr.x + fr.w / 2)}" y="${r1(fr.y + 20)}" text-anchor="middle">${text}</text>`);
+    } else if (fr.f.title) {
       const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
       let sp = (fr.titleEdge && titleSpot(rm, fr, fr.titleEdge)) || titleSpot(rm, fr), out = body;
       if (!sp) {
@@ -430,6 +438,8 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   }
   for (const rl of rm.rails || []) for (const d of rl.dots || []) body.push(`<circle class="dot" cx="${r1(d.x)}" cy="${r1(d.y)}" r="2.6"/>`);
   for (const n of rm.nodes) body.push(nodeSVG(n));
+  // a journey's steps, numbered on their top left corner (the order a reader follows them in)
+  for (const n of rm.nodes) if (n.step && n.x !== undefined) body.push(`<g class="step"><circle class="nnum" cx="${r1(n.x + 2)}" cy="${r1(n.y + 2)}" r="8"/><text class="nnumt" x="${r1(n.x + 2)}" y="${r1(n.y + 5.2)}" text-anchor="middle">${n.step}</text></g>`);
   body.push(...late, ...labels, ...noteTop);
 
   // legend
@@ -588,6 +598,7 @@ function keySVG(k, x, y, pfx) {
     for (const v of t) if (NODE_TAGS.has(v)) cls.push(v);
     const rx = { store: 5, state: 7, pill: 9, ask: 9, final: 5 }[k.shape] ?? 4;
     out.push(`<rect class="${cls.join(' ')}" x="${x}" y="${y + 1}" width="34" height="18" rx="${rx}"/>`);
+    if (k.shape === 'screen') out.push(`<path class="sbar" d="M${x} ${y + 6}H${x + 34}"/>`);
     if (k.shape === 'final' || k.shape === 'end') out.push(`<rect class="${cls.join(' ')}" x="${x + 3}" y="${y + 4}" width="28" height="12" rx="3"/>`);
   }
   out.push(`<text class="note muted" x="${x + 42}" y="${y + 14}">${esc(k.text)}</text>`);

@@ -12,6 +12,9 @@ import { sameSizeFrames } from './place/sameSizeFrames.mjs';
 import { placeRails } from './place/placeRails.mjs';
 import { straightenSpans } from './place/straightenSpans.mjs';
 import { fitFrames } from './place/fitFrames.mjs';
+import { laneGraph, placeLanes } from './place/placeLanes.mjs';
+import { readingOrder } from './parse.mjs';
+import { rerouteBlocked } from './router.mjs';
 
 
 async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
@@ -448,9 +451,18 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
     children: build(model.root),
     edges: elkEdges,
   };
+  // lanes: the boxes in reading order (ELK's model order breaks the loops there: a link back to an earlier step turns)
+  if (model.swim) { const at = new Map(readingOrder(model).map((n, i) => [n.id, i])); graph.children.sort((a, b) => (at.get(a.id) ?? 1e9) - (at.get(b.id) ?? 1e9)); }
   const elk = new ELK();
-  const res = HIER ? await hierLayout() : await elkLayout(model, elk, graph);
+  let res = HIER ? await hierLayout() : await elkLayout(model, elk, graph);
   if (!res) return null;
+  // lanes: ELK is given each box in its lane's band, to route the links (place/placeLanes.mjs)
+  let swim = null;
+  if (model.swim && FLAT) {
+    swim = laneGraph(model, graph, res, flowH);
+    res = await elkLayout(model, elk, swim.graph);
+    if (!res) return null;
+  }
 
   // ---- read positions back
   const rm = { nodes: [], frames: [], edges: [], width: res.width, height: res.height, model };
@@ -537,6 +549,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
   if (!HIER) straightenSpans(rm, model, flowH);
   alignRows(rm, model, HIER);
   fitFrames(rm, model, flowH);
+  if (swim) { const back = placeLanes(rm, swim, flowH); if (back.size) rerouteBlocked(rm, back); }
   sameSizeFrames(rm, model);
   placeRails(rm, model, flowH);
   // a strip folded into rows reads like lines of text (the score reads it so)

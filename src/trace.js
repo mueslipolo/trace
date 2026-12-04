@@ -2,8 +2,11 @@
 // Trace — a small diagram language that draws in the "redrawn docs" style.
 // Parser → model → ELK layout (with hand-stacked column/row groups) → SVG.
 
-const KINDS = new Set(['box', 'store', 'engine', 'state', 'pill', 'ask', 'start', 'final', 'end']);
-const NODE_TAGS = new Set(['ok', 'bad', 'dashed', 'muted', 'span', 'bridge', 'gather', 'join']);   // join: the older name of gather
+// screen: a step on a screen of a user journey (a box with a window's bar); system: the grey engine box, by the name a
+// journey gives it
+const KINDS = new Set(['box', 'store', 'engine', 'state', 'pill', 'ask', 'start', 'final', 'end', 'screen', 'system']);
+// join: the older name of gather; no-number: a step of a journey left without its number
+const NODE_TAGS = new Set(['ok', 'bad', 'dashed', 'muted', 'span', 'bridge', 'gather', 'join', 'no-number']);
 const EDGE_TAGS = new Set(['ok', 'bad', 'dashed', 'muted', 'gather', 'main', 'refused', 'label-start', 'label-end', 'label-above', 'label-below', 'label-left', 'label-right']);
 const CARD_RE = /^(1|n|01|0n)-(1|n|01|0n)$/;
 // the tags a link accepts: the fixed ones, and a cardinality for its two ends (n-1, 1-1, 0n-1, n-01 ...)
@@ -566,6 +569,8 @@ function parse(src) {
       return;
     }
     if (/^sequence$/i.test(line)) { model.mode = 'sequence'; return; }
+    // journey: a user journey ("parcours utilisateur"), its steps numbered in the order of the main path
+    if (/^journey$/i.test(line)) { model.journey = ln; return; }
     // tree: draw the hierarchy as an org chart (each parent centred over its children; stem, bar and drops)
     if (/^tree$/i.test(line)) { model.tree = ln || true; return; }
     if ((m = line.match(/^note\s+(over|left\s+of|right\s+of)\s+([^:]+?)\s*:\s*(.+)$/i))) {
@@ -693,7 +698,7 @@ function parse(src) {
       const shape = rest.trim();
       const ok = KINDS.has(shape) || ['->', '-->', '--', 'frame'].includes(shape);
       if (!ok) throw new TraceError(`A key shows a shape (${[...KINDS].join(', ')}, frame) or an arrow (->, -->)`);
-      model.keys.push({ shape, tags, text: m[1].slice(c + 1).trim(), line: ln });
+      model.keys.push({ shape: shape === 'system' ? 'engine' : shape, tags, text: m[1].slice(c + 1).trim(), line: ln });
       return;
     }
     if (line.endsWith('{')) {
@@ -731,8 +736,8 @@ function parse(src) {
         return;
       }
       if (model.mode === 'sequence') throw new TraceError('A sequence diagram has no frames, rows or columns: group messages with loop, alt, opt or par');
-      const hm = head.match(/^(frame|column|row|rail)\b\s*(.*)$/i);
-      if (!hm) throw new TraceError('Only frame, column, row and rail open a block with {');
+      const hm = head.match(/^(frame|column|row|rail|lane)\b\s*(.*)$/i);
+      if (!hm) throw new TraceError('Only frame, column, row, rail and lane open a block with {');
       const kind = hm[1].toLowerCase();
       const parent = cur();
       if (parent.type === 'rail') throw new TraceError('A rail holds nodes only: they are what its links feed into');
@@ -760,6 +765,8 @@ function parse(src) {
         stack.push(rl);
         return;
       }
+      if (kind === 'lane' && (parent.type !== 'root')) throw new TraceError('A lane runs the whole length of the diagram: put it at the top level, outside every frame, row and column');
+      if (parent.type === 'frame' && parent.swim) throw new TraceError(`A lane holds steps only: put the ${kind} outside the lane "${parent.id}"`);
       if (parent.type === 'group') {
         // a row or column that holds frames or other blocks is a lane: it places them side by side or
         // one above the other, and draws nothing itself
@@ -767,8 +774,8 @@ function parse(src) {
         parent.type = 'lane';
         model.groups.splice(model.groups.indexOf(parent), 1);
       }
-      if (kind === 'frame') {
-        let { rest, tags } = takeTags(hm[2], FRAME_TAG_SET, 'frame');
+      if (kind === 'frame' || kind === 'lane') {
+        let { rest, tags } = takeTags(hm[2], kind === 'lane' ? FRAME_TAGS : FRAME_TAG_SET, kind);
         let title = '';
         let qm = rest.match(/"([^"]*)"\s*$/);
         if (qm) { title = qm[1]; rest = rest.slice(0, qm.index).trim(); }
@@ -795,6 +802,8 @@ function parse(src) {
         // a title written "" means none; no title written shows the name
         const f = { type: 'frame', id, title: qm ? title : (id.startsWith('_') ? '' : id), tags, items: [], parent, line: ln };
         if (flogo) f.logo = flogo;
+        // a lane: a band the whole length of the diagram, one per actor, the flow running across the lanes
+        if (kind === 'lane') f.swim = true;
         model.frames.set(id, f);
         parent.items.push(f);
         stack.push(f);
@@ -869,7 +878,7 @@ function parse(src) {
       n = { type: 'node', id, kind: 'box', name: id, note: '', tags: [], parent: null, line: ln };
       model.nodes.set(id, n);
     }
-    if (kind) n.kind = kind === 'end' ? 'final' : kind;
+    if (kind) n.kind = kind === 'end' ? 'final' : kind === 'system' ? 'engine' : kind;
     if (label !== null) Object.assign(n, splitLabel(label));
     n.tags = [...new Set(n.tags.concat(tags))];
     if (icon) n.icon = icon;
@@ -900,7 +909,7 @@ function parse(src) {
   if (inTitleBlock) model.errors.push({ line: src.split('\n').findIndex(l => /^\s*title-block\b[^{]*\{\s*$/i.test(l)) + 1, msg: 'The title-block is never closed with }' });
   if (stack.length > 1) {
     const open = stack[stack.length - 1];
-    model.errors.push({ line: open.line, msg: `This ${open.type === 'frame' ? 'frame' : open.axis === 'v' ? 'column' : 'row'} is never closed with }` });
+    model.errors.push({ line: open.line, msg: `This ${open.swim ? 'lane' : open.type === 'frame' ? 'frame' : open.axis === 'v' ? 'column' : 'row'} is never closed with }` });
   }
   // orders.user_id: a column of a table. Reading a link made a node of that name; turn it back into
   // the table and the column.
@@ -962,10 +971,78 @@ function parse(src) {
     mk.rest = model.edges.filter(e => e.a === mk.id || e.b === mk.id).length;
     t.markTarget = mk;
   }
+  if (!model.errors.length) swimlanes(model);
   if (!model.errors.length) desugarSides(model);
+  if (!model.errors.length && model.journey) numberSteps(model);
   return model;
 }
 
+
+// ---------------------------------------------------------------- lanes and journeys
+// Lanes (swimlanes): one band per actor, the whole length of the diagram, in the order written, the flow running
+// across them. Every step goes in a lane, and a lane holds steps only.
+function swimlanes(model) {
+  const lanes = [...model.frames.values()].filter(f => f.swim);
+  if (!lanes.length) return;
+  model.swim = true;
+  if (model.mode === 'sequence') { model.errors.push({ line: lanes[0].line, msg: 'A sequence diagram has its participants side by side already: lanes go in a flow diagram' }); return; }
+  for (const it of model.root.items) {
+    if (it.type === 'frame' && it.swim) continue;
+    if (it.type === 'rail') continue;
+    const where = it.type === 'node' ? (it.line || (model.edges.find(e => e.a === it.id || e.b === it.id) || {}).line) : it.line;
+    const what = it.type === 'node' ? `"${it.id}"` : it.type === 'frame' ? `the frame "${it.id}"` : `this ${it.axis === 'v' ? 'column' : 'row'}`;
+    model.errors.push({ line: where, msg: `With lanes, every step goes in a lane: put ${what} in one (lane usager "Usager" { ${it.type === 'node' ? it.id : '...'} })` });
+    return;
+  }
+  for (const l of lanes) for (const it of l.items) if (it.type !== 'node') { model.errors.push({ line: it.line || l.line, msg: `A lane holds steps only: put the ${it.type === 'frame' ? 'frame' : 'row or column'} outside the lane "${l.id}"` }); return; }
+  const toLane = model.edges.find(e => (model.frames.has(e.a) && model.frames.get(e.a).swim) || (model.frames.has(e.b) && model.frames.get(e.b).swim));
+  if (toLane) { const z = model.frames.has(toLane.a) ? toLane.a : toLane.b; model.errors.push({ line: toLane.line, msg: `A link goes between steps: "${z}" is a lane. Link one of its steps instead` }); }
+}
+// the order a reader follows a flow in: from its start (or the boxes nothing leads to), the main path (==>) first,
+// then the other links in the order written. A link that closes a loop (back to a step the walk is still inside)
+// goes back; every other link goes forward, so a step comes after every step that leads to it, and of the steps
+// that could come next, the one the walk met first. A journey's steps are numbered in it, and lanes hand it to ELK,
+// so the links that go back are the ones it turns round
+function readingOrder(model) {
+  const flowsTo = new Map();
+  const ordered = [...model.edges.filter(e => e.tags.includes('main')), ...model.edges.filter(e => !e.tags.includes('main'))];
+  for (const e of ordered) {
+    const [a, b] = e.start && !e.end ? [e.b, e.a] : [e.a, e.b];
+    if (a === b) continue;
+    if (!flowsTo.has(a)) flowsTo.set(a, []);
+    flowsTo.get(a).push(b);
+  }
+  const all = [...model.nodes.values()];
+  const into = new Set(model.edges.map(e => e.start && !e.end ? e.a : e.b));
+  const starts = all.filter(n => n.kind === 'start');
+  const roots = starts.length ? starts : all.filter(n => !into.has(n.id));
+  // the walk: the order it meets the steps in, and the links that close a loop
+  const met = new Map(), inside = new Set(), back = new Set();
+  const walk = id => {
+    if (met.has(id) || !model.nodes.has(id)) return;
+    met.set(id, met.size); inside.add(id);
+    for (const b of flowsTo.get(id) || []) { if (inside.has(b)) back.add(id + '>' + b); else walk(b); }
+    inside.delete(id);
+  };
+  for (const r of roots) walk(r.id);
+  for (const n of all) walk(n.id);
+  // then every step after those that lead to it (the links that go back left out)
+  const need = new Map(all.map(n => [n.id, 0]));
+  for (const [a, bs] of flowsTo) for (const b of bs) if (!back.has(a + '>' + b) && need.has(b)) need.set(b, need.get(b) + 1);
+  const ready = all.filter(n => !need.get(n.id)), order = [];
+  while (ready.length) {
+    ready.sort((p, q) => met.get(p.id) - met.get(q.id));
+    const n = ready.shift();
+    order.push(n);
+    for (const b of flowsTo.get(n.id) || []) if (!back.has(n.id + '>' + b) && need.has(b)) { need.set(b, need.get(b) - 1); if (!need.get(b)) ready.push(model.nodes.get(b)); }
+  }
+  return order;
+}
+// a journey's steps numbered in reading order; starts, ends, junctions and steps tagged [no-number] have none
+function numberSteps(model) {
+  let k = 0;
+  for (const n of readingOrder(model)) if (!['start', 'final', 'junction'].includes(n.kind) && !n.tags.includes('no-number')) n.step = ++k;
+}
 
 // ---------------------------------------------------------------- side zones
 // A frame tagged [side] (or [left] [right] [top] [bottom], with [span]) is a zone that stands beside the main
@@ -1146,6 +1223,7 @@ function sizeTable(n, measure) {
   n.h = even(n.headH + n.cols.length * n.rowH + (n.cols.length ? 6 : 0) + n.footH);
   n.ports = [];
 }
+const SCREEN_BAR = 12;
 function sizeNode(n, measure) {
   if (n.kind === 'table') return sizeTable(n, measure);
   if (n.kind === 'start') { n.w = 18; n.h = 18; n.nameLines = []; n.noteLines = []; return; }
@@ -1178,6 +1256,8 @@ function sizeNode(n, measure) {
   n.w = even(Math.max(72, Math.max(tw, tw2) + 2 * padX + slot + n.markW));
   n.h = even(Math.max(36, n.textH + 16 + ((n.iconMarkup || n.logoMain) && n.iconTop ? ICON_SIZE + 4 : 0)));
   if (n.kind === 'final') { n.w += 8; n.h += 8; }
+  // a screen: a window's bar over the text
+  if (n.kind === 'screen') n.h += SCREEN_BAR;
 }
 
 function sizeLabel(text, measure) {
@@ -3765,6 +3845,8 @@ async function chooseLayout(model, measure, ELK, tidy) {
   // cost: link bends, plus how small the text gets when the drawing is fitted to a page 1100px wide
   const cost = (rm, bends) => bends + 160 * (1 - Math.min(1, 1100 / rm.width));
   const bendsOf = rm => rm.edges.reduce((t, e) => t + Math.max(0, e.pts.length - 2), 0);
+  // lanes (swimlanes) are laid out flat: the whole flow at once, each box then in its lane's band
+  if (model.swim) return layoutOnce(model, measure, ELK, true, false, false, 'MODEL_ORDER');
   const hasLane = (function f(c) { return c.items.some(i => i.type === 'lane' || (i.items && f(i))); })(model.root);
   if (hasLane && !env.TRACE_LAYOUT) {
     // A block is a grid, so its children are placed simply (no sliding to straighten links). When the
@@ -4404,9 +4486,18 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
     children: build(model.root),
     edges: elkEdges,
   };
+  // lanes: the boxes in reading order (ELK's model order breaks the loops there: a link back to an earlier step turns)
+  if (model.swim) { const at = new Map(readingOrder(model).map((n, i) => [n.id, i])); graph.children.sort((a, b) => (at.get(a.id) ?? 1e9) - (at.get(b.id) ?? 1e9)); }
   const elk = new ELK();
-  const res = HIER ? await hierLayout() : await elkLayout(model, elk, graph);
+  let res = HIER ? await hierLayout() : await elkLayout(model, elk, graph);
   if (!res) return null;
+  // lanes: ELK is given each box in its lane's band, to route the links (place/placeLanes.mjs)
+  let swim = null;
+  if (model.swim && FLAT) {
+    swim = laneGraph(model, graph, res, flowH);
+    res = await elkLayout(model, elk, swim.graph);
+    if (!res) return null;
+  }
 
   // ---- read positions back
   const rm = { nodes: [], frames: [], edges: [], width: res.width, height: res.height, model };
@@ -4493,6 +4584,7 @@ async function layoutOnce(model, measure, ELK, FLAT, HIER, WRAP, CYC, LANEP) {
   if (!HIER) straightenSpans(rm, model, flowH);
   alignRows(rm, model, HIER);
   fitFrames(rm, model, flowH);
+  if (swim) { const back = placeLanes(rm, swim, flowH); if (back.size) rerouteBlocked(rm, back); }
   sameSizeFrames(rm, model);
   placeRails(rm, model, flowH);
   // a strip folded into rows reads like lines of text (the score reads it so)
@@ -5398,7 +5490,8 @@ function alignRows(rm, model, HIER) {
     };
     const byParent = new Map();
     for (const F of model.frames.values()) {
-      if (F.side || F.id.startsWith('_')) continue;
+      // (a lane runs the whole length of the drawing: its steps stand where ELK put them along the flow)
+      if (F.side || F.swim || F.id.startsWith('_')) continue;
       const b = boxOf(F);
       if (!b) continue;
       if (!byParent.has(F.parent)) byParent.set(F.parent, []);
@@ -5718,6 +5811,107 @@ function straightenSpans(rm, model, flowH) {
       if (r.lab) r.lab[X] = (a2[X] + b[X]) / 2;
     }
   }
+}// Lanes (swimlanes, the owner's design A for user journeys, December 2026): one band per actor, the whole length of
+// the diagram, stacked in the order written, the flow running across them. ELK has no lanes: its layered layout
+// orders and places the boxes of the whole flow at once, and is then given each box in its lane's band (along the
+// flow where it put it, across it in the band) to route the links with its interactive strategies, which keep the
+// places they are given. Each lane is as deep as its deepest layer; boxes alone in their layer stand in the middle
+// of their band, so a lane's steps line up and the links between them run straight. Lanes keep LANE_GAP apart.
+// The lane's title stands in a header at its start. ELK's interactive placement keeps a box where it is given unless
+// something of its own (the placeholder of a long link) stands in the way: such a box is put back in its band, and its
+// links get new routes from the router (rerouteBlocked), the one router there is.
+
+const LANE_GAP = 8, LANE_PAD = 18, EDGE = 16;
+// the room a lane's title takes at its start: beside it going right (the widest title, 180px at most, then cut
+// short), above it going down
+const laneHeader = (model, flowH) => flowH
+  ? Math.min(180, Math.max(0, ...[...model.frames.values()].filter(f => f.swim).map(f => f.titleW || 0))) + 28
+  : 30;
+
+/**
+ * The ELK graph again, each box in its lane's band, for ELK to route; and the bands, in the drawing's coordinates.
+ * @param {import('../types').Model} model
+ * @param {any} graph the graph ELK laid out
+ * @param {any} res ELK's result
+ * @param {boolean} flowH
+ */
+function laneGraph(model, graph, res, flowH) {
+  const A = flowH ? 'x' : 'y', C = flowH ? 'y' : 'x', SA = flowH ? 'width' : 'height', SC = flowH ? 'height' : 'width';
+  const lanes = /** @type {import('../types').ModelFrame[]} */ (model.root.items.filter(it => it.type === 'frame' && /** @type {any} */ (it).swim));
+  const laneOf = new Map();
+  for (const l of lanes) for (const it of l.items) laneOf.set(it.id, l);
+  // a box the author did not write (a concentrator) goes in the lane of the first box it links
+  const lane = id => { const e = model.edges.find(e => e.a === id || e.b === id); return laneOf.get(id) || (e && laneOf.get(e.a === id ? e.b : e.a)) || lanes[0]; };
+  // the layers: boxes whose spans along the flow overlap stand in one
+  const items = res.children.map(c => ({ c, l: lane(c.id) })).sort((p, q) => p.c[A] - q.c[A]);
+  let layer = -1, end = -Infinity;
+  for (const it of items) { if (it.c[A] >= end - 0.5) layer++; it.k = layer; end = Math.max(end, it.c[A] + it.c[SA]); }
+  const GAP = Math.round(30 * model.spacing);
+  const stacks = new Map();
+  for (const it of items) { const key = it.l.id + '|' + it.k; if (!stacks.has(key)) stacks.set(key, []); stacks.get(key).push(it); }
+  const depth = new Map(lanes.map(l => [l, 0]));
+  for (const st of stacks.values()) { st.sort((p, q) => p.c[C] - q.c[C]); st.size = st.reduce((t, it) => t + it.c[SC], 0) + GAP * (st.length - 1); depth.set(st[0].l, Math.max(depth.get(st[0].l), st.size)); }
+  const head = laneHeader(model, flowH);
+  // the bands, from EDGE across; each box in the middle of its band, a layer's boxes one after the other
+  const bands = [];
+  let at = EDGE;
+  for (const l of lanes) { const size = depth.get(l) + 2 * LANE_PAD; bands.push({ f: l, c0: at, size }); at += size + LANE_GAP; }
+  const bandOf = new Map(bands.map(b => [b.f, b]));
+  const want = new Map();
+  for (const st of stacks.values()) {
+    const b = bandOf.get(st[0].l);
+    let c = b.c0 + (b.size - st.size) / 2;
+    for (const it of st) { want.set(it.c.id, c); c += it.c[SC] + GAP; }
+  }
+  const minC = Math.min(...want.values()), maxC = Math.max(...items.map(it => want.get(it.c.id) + it.c[SC]));
+  const last = bands[bands.length - 1], farC = last.c0 + last.size;
+  // ELK keeps the places given (up to a shift of the whole): the padding puts the first band's edge at EDGE
+  const pad = flowH
+    ? `[top=${minC},left=${EDGE + head + LANE_PAD},bottom=${farC - maxC + EDGE},right=${EDGE + LANE_PAD}]`
+    : `[top=${EDGE + head + LANE_PAD},left=${minC},bottom=${EDGE + LANE_PAD},right=${farC - maxC + EDGE}]`;
+  const children = graph.children.map(ch => {
+    const r = res.children.find(c => c.id === ch.id);
+    return r ? { ...ch, [A]: r[A], [C]: want.get(ch.id) } : ch;
+  });
+  const g2 = {
+    ...graph, children,
+    layoutOptions: {
+      ...graph.layoutOptions, 'elk.padding': pad,
+      'elk.layered.layering.strategy': 'INTERACTIVE', 'elk.layered.crossingMinimization.strategy': 'INTERACTIVE',
+      'elk.layered.nodePlacement.strategy': 'INTERACTIVE', 'elk.layered.cycleBreaking.strategy': 'INTERACTIVE',
+    },
+  };
+  return { graph: g2, bands, want, head };
+}
+
+/**
+ * The lanes as zones: each band the whole length of the drawing; a box ELK moved out of its place in its band is put
+ * back. Returns the links of the boxes put back, to be routed again.
+ * @param {import('../types').Drawing} rm
+ * @param {{ bands: any[], head: number, want: Map<string, number> }} lanes
+ * @param {boolean} flowH
+ */
+function placeLanes(rm, lanes, flowH) {
+  const len = flowH ? rm.width : rm.height, C = flowH ? 'y' : 'x';
+  // ELK keeps the places given up to a shift of the whole (room for the labels over the first band's links): the
+  // bands move with it
+  const shifts = rm.nodes.filter(n => lanes.want.has(n.id)).map(n => n[C] - lanes.want.get(n.id)).sort((a, b) => a - b);
+  const shift = shifts.length ? shifts[Math.floor(shifts.length / 2)] : 0;
+  const back = new Set();
+  for (const n of rm.nodes) {
+    if (!lanes.want.has(n.id) || Math.abs(n[C] - lanes.want.get(n.id) - shift) < 0.5) continue;
+    n[C] = lanes.want.get(n.id) + shift;
+    for (const r of rm.edges) if (r.e.a === n.id || r.e.b === n.id) back.add(r);
+  }
+  for (const b of lanes.bands) {
+    const fr = rm.frames.find(f => f.f === b.f);
+    if (!fr) continue;
+    if (flowH) Object.assign(fr, { x: EDGE, y: b.c0 + shift, w: len - 2 * EDGE, h: b.size });
+    else Object.assign(fr, { x: b.c0 + shift, y: EDGE, w: b.size, h: len - 2 * EDGE });
+    fr.lane = { head: lanes.head, flowH };
+    fr.widen = null;
+  }
+  return back;
 }
 
 // A link with one step (down, across, down; or right, up/down, right) has its step wherever ELK's
@@ -6081,7 +6275,7 @@ function baseCSS(p, s) {
     `@media (prefers-reduced-motion:reduce){${s}.nnote *{transition:none}}` +
     `${s}.sheet{fill:none;stroke:${p.soft};stroke-width:1.1}${s}.sheeto{fill:none;stroke:${p.soft};stroke-width:0.6;opacity:.6}${s}.tbcell{fill:${p.panel};stroke:${p.soft};stroke-width:0.8}` +
     `${s}.card{fill:none;stroke:${p.line};stroke-width:1.2}${s}.cardo{fill:${p.panel};stroke:${p.line};stroke-width:1.2}` +
-    `${s}.thead{fill:${p.engine}}${s}.tsep{fill:none;stroke:${p.soft};stroke-width:1}${s}.tframe{fill:none;stroke:${p.line};stroke-width:1.2}` +
+    `${s}.thead{fill:${p.engine}}${s}.tsep{fill:none;stroke:${p.soft};stroke-width:1}${s}.sbar{fill:none;stroke:${p.soft};stroke-width:1}${s}.sdot{fill:${p.soft}}${s}.tframe{fill:none;stroke:${p.line};stroke-width:1.2}` +
     `${s}.tframe.ok{stroke:${p.ok};stroke-width:1.6}${s}.tframe.bad{stroke:${p.bad};stroke-width:1.6}${s}.tframe.muted{stroke:${p.soft}}` +
     `${s}.mk{font-size:9px;font-weight:700;letter-spacing:.03em}${s}.cn{font-size:12px;font-weight:400}${s}.cn.pk{font-weight:700}${s}.ct{font-size:11px}` +
     `${s}.keyf circle{fill:${p.line};stroke:${p.line};stroke-width:1.2}${s}.keyo circle{fill:${p.panel};stroke:${p.line};stroke-width:1.2}${s}.keyf path,${s}.keyo path{fill:none;stroke:${p.line};stroke-width:1.3}` +
@@ -6196,7 +6390,7 @@ function sketchSVG(svg) {
   // the numbered notes
   // (a link's markers say how far its heads reach back: as headBack, a main link's 11px, a refused link's cross 15px)
   const reachOf = m => !m ? 0 : /X$/.test(m[1]) ? 15 : /Ms?$/.test(m[1]) ? 11 : 8.6;
-  return svg.replace(/<path class="((?:arrow|tsep|card|nline|nrule)\b[^"]*)" d="([^"]*)"([^>]*)>/g, (all, cls, d, rest) => {
+  return svg.replace(/<path class="((?:arrow|tsep|sbar|card|nline|nrule)\b[^"]*)" d="([^"]*)"([^>]*)>/g, (all, cls, d, rest) => {
     const heads = /^arrow/.test(cls) ? { a: reachOf(/marker-start="url\(#([^)]*)\)"/.exec(rest)), z: reachOf(/marker-end="url\(#([^)]*)\)"/.exec(rest)) } : null;
     return `<path class="${cls}" d="${sketchD(d, handRand(d), 0, heads)}"${rest}>`;
   });
@@ -6318,6 +6512,12 @@ function nodeSVG(n) {
   } else {
     const rx = { store: 8, state: 12, pill: h / 2, ask: h / 2 }[n.kind] ?? 6;
     out.push(`<rect class="${c}" x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="${r1(rx)}"/>`);
+    // a screen: a window's bar across its top, three dots at its right end; the text below it
+    if (n.kind === 'screen') {
+      out.push(`<path class="sbar" d="M${r1(x)} ${r1(y + SCREEN_BAR)}H${r1(x + w)}"/>`);
+      for (const d of [8, 14, 20]) out.push(`<circle class="sdot" cx="${r1(x + w - d)}" cy="${r1(y + SCREEN_BAR / 2)}" r="1.6"/>`);
+      y += SCREEN_BAR; h -= SCREEN_BAR;
+    }
   }
   let cx = r1(x + w / 2);
   let top = y + (h - n.textH) / 2;
@@ -6475,7 +6675,7 @@ function roomForTitles(rm) {
   const ov = (a, b, m) => a.x < b.x + b.w + m && b.x - m < a.x + a.w && a.y < b.y + b.h + m && b.y - m < a.y + a.h;
   const labBox = r => labelBox(r);
   for (const fr of rm.frames) {
-    if (!fr.f.title || titleSpot(rm, fr, null, undefined, false)) continue;
+    if (!fr.f.title || fr.lane || titleSpot(rm, fr, null, undefined, false)) continue;
     const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
     // first, a link that drops through the title's strip onto a node in this zone slides along that node's side, far
     // enough that the title fits beside it (its stretch before keeps its height: only where it turns down moves)
@@ -6553,7 +6753,7 @@ function alignTitleEdges(rm) {
   const B = 18;
   const groups = new Map();
   for (const fr of rm.frames) {
-    if (!fr.f.title) continue;
+    if (!fr.f.title || fr.lane) continue;
     const k = [fr.f.parent && fr.f.parent.id, Math.round(fr.y / 2)].join('|');
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(fr);
@@ -6684,7 +6884,7 @@ function titleClear(rm, fr, sp, tw = fr.titleFit || fr.f.titleW || fr.f.title.le
 // the other orientation when that gives it one
 /** @param {import('../types').Drawing} rm */
 function sameTitleCorners(rm) {
-  const list = rm.frames.filter(f => f.f.title);
+  const list = rm.frames.filter(f => f.f.title && !f.lane);
   for (const f of list) { delete f.titleCorner; delete f.titleSide; delete f.titleTurn; delete f.titleLevel; delete f.titleEdge; }
   const inside = (g, f) => g !== f && g.x <= f.x + 0.5 && g.y <= f.y + 0.5 && g.x + g.w >= f.x + f.w - 0.5 && g.y + g.h >= f.y + f.h - 0.5;
   const depth = f => rm.frames.filter(g => inside(g, f)).length;
@@ -6879,7 +7079,15 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
     const t = fr.f.tags;
     const color = (t.find(x => PALETTE.light.zones[x === 'gray' ? 'grey' : x]) || 'green').replace('gray', 'grey');
     body.push(`<rect class="zone zone-${color}${t.includes('dashed') ? ' dashed' : ''}" x="${r1(fr.x)}" y="${r1(fr.y)}" width="${r1(fr.w)}" height="${r1(fr.h)}" rx="10"/>`);
-    if (fr.f.title) {
+    if (fr.lane && fr.f.title) {
+      // a lane's title in its header: at its start, level with its middle going right, at its top going down; a title
+      // longer than the header is cut short (the whole title is its tooltip)
+      const room = fr.lane.head - 28, long = (fr.f.titleW || 0) > room + 0.5 && fr.lane.flowH;
+      const n = long ? Math.max(4, Math.floor(fr.f.title.length * room / fr.f.titleW) - 1) : 0;
+      const text = long ? `${esc(fr.f.title.slice(0, n).trimEnd())}…<title>${esc(fr.f.title)}</title>` : esc(fr.f.title);
+      body.push(fr.lane.flowH ? `<text class="ztitle muted" x="${r1(fr.x + 14)}" y="${r1(fr.y + fr.h / 2 + 4)}">${text}</text>`
+        : `<text class="ztitle muted" x="${r1(fr.x + fr.w / 2)}" y="${r1(fr.y + 20)}" text-anchor="middle">${text}</text>`);
+    } else if (fr.f.title) {
       const tw = fr.titleFit || fr.f.titleW || fr.f.title.length * 6.5;
       let sp = (fr.titleEdge && titleSpot(rm, fr, fr.titleEdge)) || titleSpot(rm, fr), out = body;
       if (!sp) {
@@ -7287,6 +7495,8 @@ function renderSVG(rm, { standalone = false, idPrefix = 'tr', theme = null } = {
   }
   for (const rl of rm.rails || []) for (const d of rl.dots || []) body.push(`<circle class="dot" cx="${r1(d.x)}" cy="${r1(d.y)}" r="2.6"/>`);
   for (const n of rm.nodes) body.push(nodeSVG(n));
+  // a journey's steps, numbered on their top left corner (the order a reader follows them in)
+  for (const n of rm.nodes) if (n.step && n.x !== undefined) body.push(`<g class="step"><circle class="nnum" cx="${r1(n.x + 2)}" cy="${r1(n.y + 2)}" r="8"/><text class="nnumt" x="${r1(n.x + 2)}" y="${r1(n.y + 5.2)}" text-anchor="middle">${n.step}</text></g>`);
   body.push(...late, ...labels, ...noteTop);
 
   // legend
@@ -7445,6 +7655,7 @@ function keySVG(k, x, y, pfx) {
     for (const v of t) if (NODE_TAGS.has(v)) cls.push(v);
     const rx = { store: 5, state: 7, pill: 9, ask: 9, final: 5 }[k.shape] ?? 4;
     out.push(`<rect class="${cls.join(' ')}" x="${x}" y="${y + 1}" width="34" height="18" rx="${rx}"/>`);
+    if (k.shape === 'screen') out.push(`<path class="sbar" d="M${x} ${y + 6}H${x + 34}"/>`);
     if (k.shape === 'final' || k.shape === 'end') out.push(`<rect class="${cls.join(' ')}" x="${x + 3}" y="${y + 4}" width="28" height="12" rx="3"/>`);
   }
   out.push(`<text class="note muted" x="${x + 42}" y="${y + 14}">${esc(k.text)}</text>`);
@@ -7467,6 +7678,7 @@ function placementHinted(model) {
   // links to table rows reach the rows from the side, so a data model flows right (going down they would all reach
   // the table's top edge)
   if (model.edges.some(e => e.aCol || e.bCol)) return true;
+  if (model.swim) return true;   // lanes, one per actor
   if (model.groups.length || model.aligns.length || model.sameSize.length || model.rails.size) return true;
   if ((function lane(c) { return (c.items || []).some(i => i.type === 'lane' || lane(i)); })(model.root)) return true;   // a row or column of zones
   if (model.edges.some(e => e.start && !e.end)) return true;
@@ -7674,7 +7886,7 @@ function drawingCost(rm) {
   }
   // a zone title with no place with room round it (in a corner, or turned up the side)
   // (with no place at all it is drawn over the links on its own ground: as dear as a crossing)
-  for (const fr of rm.frames) if (fr.f && fr.f.title && !titleSpot(rm, fr, null, false)) cost += titleSpot(rm, fr) ? 3 : 5;
+  for (const fr of rm.frames) if (fr.f && fr.f.title && !fr.lane && !titleSpot(rm, fr, null, false)) cost += titleSpot(rm, fr) ? 3 : 5;
   // a link written forward (its source declared first) that the drawing runs backward reads against the story as
   // written (the owner, part 2 rule 8): as dear as a link through a box, as both stop the reader
   if (rm.model && rm.model.nodes) {
@@ -7749,7 +7961,7 @@ async function compile(src, measure, ELK, opts) {
   // room is shared on both sides instead of left on one, and straight links count for less (the owner, December
   // 2026). The whole drawing is made both ways, as the tidy-up after ELK often decides which reads better. A tree is
   // always placed so; a flowchart (decisions) keeps its straight main path; a tuned placement is the author's.
-  if (!off.includes('balance') && !env.TRACE_NOBALANCE && model.mode !== 'sequence' && !isTree(model) && !(model.tuned && model.tuned.place) && ![...model.nodes.values()].some(n => n.kind === 'ask')) {
+  if (!off.includes('balance') && !env.TRACE_NOBALANCE && model.mode !== 'sequence' && !isTree(model) && !model.swim && !(model.tuned && model.tuned.place) && ![...model.nodes.values()].some(n => n.kind === 'ask')) {
     const alt = parse(src);
     alt.balanced = true;
     await prepare(alt);

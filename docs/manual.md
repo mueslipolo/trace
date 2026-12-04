@@ -124,6 +124,8 @@ Kinds:
 | `ask` | fully rounded, for decisions (write the `?` yourself) |
 | `start` | filled dot |
 | `final` (alias `end`) | double border, for terminal states |
+| `screen` | a box with a window's bar, for a step on a screen of a user journey |
+| `system` | the grey `engine` box, by the name a journey gives an automatic step |
 
 Icons: any word in the brackets that is not a tag below names an icon, drawn left of the text:
 
@@ -180,6 +182,7 @@ Tags (in brackets, before the colon or at the end of the label):
 | `muted` | soft grey border |
 | `span` | grows to the full height (direction right) or width (down) of the column or row it links to; one connection point per member, so each link runs straight |
 | `gather` | links into (or out of) it that look the same meet a line first, each joining it in a curve, then one arrow reaches it, label written once; done by itself from five such links (see `gather`), the tag asks for it from two. For a parallel stage closing on a gate, or log links into one collector. When the sources sit in several zones, the links of a zone may first meet on a line just outside it, every zone on the same side, when that draws less line. `join` is its older name |
+| `no-number` | in a `journey`, a step left without its number |
 | `bridge` | sits on the border between its frame and the frame of a node linking into it, with the two frames widened into bands; for firewalls, gateways, anything on two networks |
 
 ### Links
@@ -345,6 +348,49 @@ label gets as much room between its lifelines as it needs.
   group round the messages inside; they nest. Inside an `alt`, a line `else "label"` starts the next
   branch with a dashed divider (`and "label"` inside a `par`).
 - No frames, rows, columns, rails, `align` or `same-width` in a sequence diagram.
+
+### User journeys and lanes
+
+```
+journey
+title "Dépôt d'une demande d'attestation"
+lane usager "Usager" [green] {
+  start s
+  screen e01: Accueil | E01
+  screen e02: Formulaire | E02 · identité, pièces
+  screen e05: Décision | E05 · par courriel
+  end fin
+}
+lane portail "Portail" [blue] {
+  system controle: Contrôle des pièces | automatique
+  ask complet: Complet ?
+}
+lane greffe "Greffe" [orange] {
+  examen: Examen du dossier | greffier·ère, 5 jours
+}
+s ==> e01
+e01 ==> e02 : Commencer
+e02 ==> controle : Envoyer
+controle ==> complet
+complet ==> examen : oui
+complet --> e02 : non, pièce manquante
+examen ==> e05 : décision rendue
+e05 ==> fin
+```
+
+A `lane` is a band the whole length of the diagram for one actor: the user, a portal, a back office. The lanes
+stand in the order written, one under the other when the flow runs right (one beside the other going down), and
+the flow runs across them; each lane's title stands at its start. Every step goes in a lane, and a lane holds steps
+only (no frames, rows or columns in it). Links go between steps, not to a lane. Colours and `dashed` work as on a
+frame.
+
+A line `journey` numbers the steps in the order a reader follows them: from the start, the main path (`==>`) first,
+then the other links in the order written. The number stands on the step's top left corner, so the text of a
+specification can say "at step 4". Starts, ends and steps tagged `[no-number]` have none. A link back to an
+earlier step (`non, pièce manquante` above) is the one drawn going back, whatever the order the steps are written in.
+
+The layout is ELK's, for the whole flow at once: each step is then put in its lane's band, level with the other
+steps of its lane, and ELK routes the links. A diagram with lanes keeps the direction written (right if none).
 
 ### Side zones
 

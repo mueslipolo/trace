@@ -39,6 +39,15 @@ embedded in standalone SVGs; Playwright to lay out Mermaid and score it as Trace
 
 ## Next (wanted by the owner)
 
+0. **User journeys ("parcours utilisateurs"), drawn as a flow in lanes** (the owner chose design A of three, December
+   2026; mock-ups: https://claude.ai/artifact/N1yxvcdWjLX3hTb4WCLJkJ). Done: `lane id "Title" [colour] { ... }`, a band
+   the whole length of the diagram per actor, in the order written, the flow across them (going right or down);
+   `journey` numbers the steps in reading order (from the start, the main path first; a link that closes a loop goes
+   back), `[no-number]`; the `screen` and `system` kinds. ELK lays out the whole flow in reading order, each box is
+   then given its lane's band and ELK routes the links with its interactive strategies (`place/placeLanes.mjs`); a box
+   ELK does not keep in its band is put back and its links rerouted by the router. Left: a long link going back can
+   zigzag when its route is rebuilt (going down); B, screens as wireframes with links leaving from their buttons (a
+   later step, built like tables); C, a journey map (a grid, not a diagram), not chosen.
 1. **One language, fewer names** (from the review of the language, November 2026). Done: `[gather]` on links and
    nodes (`[join]` its older name), `[icon-top]` (`top` its older name), side zones written with `side` in the docs,
    zone titles with a colon, a warning for an arrow inside a link label, dotted names kept for table columns. Left:

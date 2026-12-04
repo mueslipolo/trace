@@ -9,7 +9,7 @@ function alignTitleEdges(rm) {
   const B = 18;
   const groups = new Map();
   for (const fr of rm.frames) {
-    if (!fr.f.title) continue;
+    if (!fr.f.title || fr.lane) continue;
     const k = [fr.f.parent && fr.f.parent.id, Math.round(fr.y / 2)].join('|');
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(fr);
